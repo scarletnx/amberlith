@@ -187,10 +187,15 @@ static void CheckLoadStart(void) {
                "the call gave %d; argc %d (4 expected), the arguments after argv[0] %s", called,
                started.argc, rest ? "a, bc, def" : "not a, bc, def");
     if (ReportStart(SUITE, ARGV0)) {
-        char detail[200];
-        snprintf(detail, sizeof(detail), "argv[0] is \"%.*s\"",
-                 first > 0u ? (int)first - 1 : 0, started.argv);
-        ReportSkip(SUITE, ARGV0, REPORT_REASON_UNREFERENCED, detail);
+        if (called < 0 || started.argc != 4 || !rest) {
+            ReportSkip(SUITE, ARGV0, REPORT_REASON_DEPENDS,
+                       "the module's arguments did not come back as they were given");
+        } else {
+            char detail[200];
+            snprintf(detail, sizeof(detail), "argv[0] is \"%.*s\"", (int)first - 1,
+                     started.argv);
+            ReportSkip(SUITE, ARGV0, REPORT_REASON_UNREFERENCED, detail);
+        }
     }
 }
 
