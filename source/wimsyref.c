@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cores.h"
 #include "coverageref.h"
 #include "fontvga.h"
 #include "roundref.h"
@@ -1425,11 +1426,26 @@ typedef struct {
     uint8_t colour[3];
 } Drawn;
 
-static Corner corners[WIMSY_MESH_VERTICES];
-static Sample samples[TILE * TILE * SAMPLES_MAX];
-static Drawn drawn[TILE * TILE * SAMPLES_MAX];
-static uint8_t tile_low[TILE * TILE][4];
-static uint8_t tile_high[TILE * TILE][4];
+/// What one thread of a frame's work keeps to itself (cores.h), the rest of a scene being read by
+/// all of them: the model it holds turned into the target, and which; the tile in hand, its
+/// samples and its pixels' ranges; the triangle it sets up; and the blades that reach its row of
+/// tiles, in their order, for the scene that made them, since a tile looks at its row's alone, not
+/// at the whole field.
+typedef struct {
+    Corner corners[WIMSY_MESH_VERTICES];
+    Sample samples[TILE * TILE * SAMPLES_MAX];
+    Drawn drawn[TILE * TILE * SAMPLES_MAX];
+    uint8_t tile_low[TILE * TILE][4];
+    uint8_t tile_high[TILE * TILE][4];
+    Triangle triangle;
+    uint32_t blade_row[WIMSY_BLADES_MAX];
+    uint32_t blade_row_count;
+    uint32_t blade_row_down;
+    uint32_t blade_row_scene;
+} Worker;
+
+static Worker workers[CORES_MAX];
+
 static WimsyInstance scene_instance[WIMSY_INSTANCES_MAX];
 static WimsyWorldVertex world_vertices[WIMSY_WORLD_VERTICES_MAX];
 static WimsyWorldDraw world_draws[WIMSY_WORLD_DRAWS_MAX];
@@ -1443,12 +1459,6 @@ static WimsyPuff scene_puffs[WIMSY_PUFFS_MAX];
 static Corner puff_middle[WIMSY_PUFFS_MAX];
 static double puff_reach[WIMSY_PUFFS_MAX][2];
 static uint8_t blade_tiles[WIMSY_BLADES_MAX][4];
-// The blades that reach a row of tiles, in their order, for the scene that made them: a tile looks
-// at its row's alone, not at the whole field, and the tiles go row by row.
-static uint32_t blade_row[WIMSY_BLADES_MAX];
-static uint32_t blade_row_count;
-static uint32_t blade_row_down = UINT32_MAX;
-static uint32_t blade_row_scene;
 // How many scenes have been made, each one's number its own (Scene.made).
 static uint32_t scenes_made;
 static uint8_t sprite_texels[WIMSY_SPRITE_BYTES];
@@ -1476,8 +1486,11 @@ typedef struct {
     uint32_t shown;
     WimsyLight light;
     WimsyMachine machine;
-    /// Which instance `corners` holds, and the target rectangle its corners span; and every
-    /// instance's rectangle, left, right, top and bottom, so one that misses a tile is not held.
+    /// Whose copy of the scene this is: the worker that reads it, and whose state it works in.
+    uint32_t worker;
+    /// Which instance the worker's corners hold, and the target rectangle its corners span; and
+    /// every instance's rectangle, left, right, top and bottom, so one that misses a tile is not
+    /// held.
     uint32_t held;
     double left, right, top, bottom;
     double span[WIMSY_INSTANCES_MAX][4];
@@ -1564,7 +1577,7 @@ static void HoldInstance(Scene *scene, uint32_t index) {
         const double cy = (double)m[1] * x + (double)m[5] * y + (double)m[9] * z + (double)m[13];
         const double cz = (double)m[2] * x + (double)m[6] * y + (double)m[10] * z + (double)m[14];
         const double cw = (double)m[3] * x + (double)m[7] * y + (double)m[11] * z + (double)m[15];
-        Corner *const corner = &corners[v];
+        Corner *const corner = &workers[scene->worker].corners[v];
         corner->clip[0] = cx;
         corner->clip[1] = cy;
         corner->clip[2] = cz;
@@ -2107,16 +2120,16 @@ static void Between(const Corner *a, const Corner *b, double part, Corner *out) 
 static void Emit(const Scene *scene, const Corner *const v[3], const double colour[3],
                  WimsyMaterial material, uint32_t surface, const WimsyWorldDraw *draw, uint32_t x0,
                  uint32_t y0, EachTriangle each) {
-    static Triangle triangle;
+    Triangle *const triangle = &workers[scene->worker].triangle;
     // A triangle the near distance does not cut is its own three corners, which its piece reads
     // where they are rather than from copies.
     if (!Behind(v[0]) && !Behind(v[1]) && !Behind(v[2])) {
-        if (SetUp(scene, v, colour, material, (double)x0, (double)y0, &triangle)) {
-            triangle.surface = surface;
-            triangle.screen = draw != NULL ? draw->screen : WIMSY_SCREEN_COMPUTE;
-            triangle.index = draw != NULL ? draw->index : 0u;
-            triangle.mip = draw != NULL ? draw->mip : 0u;
-            each(scene, &triangle, x0, y0);
+        if (SetUp(scene, v, colour, material, (double)x0, (double)y0, triangle)) {
+            triangle->surface = surface;
+            triangle->screen = draw != NULL ? draw->screen : WIMSY_SCREEN_COMPUTE;
+            triangle->index = draw != NULL ? draw->index : 0u;
+            triangle->mip = draw != NULL ? draw->mip : 0u;
+            each(scene, triangle, x0, y0);
         }
         return;
     }
@@ -2134,18 +2147,20 @@ static void Emit(const Scene *scene, const Corner *const v[3], const double colo
     }
     for (uint32_t i = 1; i + 1u < count; ++i) {
         const Corner *const piece[3] = { &kept[0], &kept[i], &kept[i + 1u] };
-        if (!SetUp(scene, piece, colour, material, (double)x0, (double)y0, &triangle)) {
+        if (!SetUp(scene, piece, colour, material, (double)x0, (double)y0, triangle)) {
             continue;
         }
-        triangle.surface = surface;
-        triangle.screen = draw != NULL ? draw->screen : WIMSY_SCREEN_COMPUTE;
-        triangle.index = draw != NULL ? draw->index : 0u;
-        triangle.mip = draw != NULL ? draw->mip : 0u;
-        each(scene, &triangle, x0, y0);
+        triangle->surface = surface;
+        triangle->screen = draw != NULL ? draw->screen : WIMSY_SCREEN_COMPUTE;
+        triangle->index = draw != NULL ? draw->index : 0u;
+        triangle->mip = draw != NULL ? draw->mip : 0u;
+        each(scene, triangle, x0, y0);
     }
 }
 
 static void OverTile(Scene *scene, uint32_t x0, uint32_t y0, EachTriangle each) {
+    Worker *const worker = &workers[scene->worker];
+    const Corner *const corners = worker->corners;
     for (uint32_t i = 0; i < scene->instances; ++i) {
         if (scene->span[i][1] + 1.0 < (double)x0 || scene->span[i][0] - 1.0 > (double)(x0 + TILE) ||
             scene->span[i][3] + 1.0 < (double)y0 || scene->span[i][2] - 1.0 > (double)(y0 + TILE)) {
@@ -2186,18 +2201,18 @@ static void OverTile(Scene *scene, uint32_t x0, uint32_t y0, EachTriangle each) 
         return;
     }
     const uint32_t across = x0 / TILE, down = y0 / TILE;
-    if (blade_row_scene != scene->made || blade_row_down != down) {
-        blade_row_count = 0;
+    if (worker->blade_row_scene != scene->made || worker->blade_row_down != down) {
+        worker->blade_row_count = 0;
         for (uint32_t b = 0; b < scene->blades; ++b) {
             if (down >= blade_tiles[b][1] && down <= blade_tiles[b][3]) {
-                blade_row[blade_row_count++] = b;
+                worker->blade_row[worker->blade_row_count++] = b;
             }
         }
-        blade_row_scene = scene->made;
-        blade_row_down = down;
+        worker->blade_row_scene = scene->made;
+        worker->blade_row_down = down;
     }
-    for (uint32_t on = 0; on < blade_row_count; ++on) {
-        const uint32_t b = blade_row[on];
+    for (uint32_t on = 0; on < worker->blade_row_count; ++on) {
+        const uint32_t b = worker->blade_row[on];
         const uint8_t *const tiles = blade_tiles[b];
         if (across < tiles[0] || across > tiles[2]) {
             continue;
@@ -2234,6 +2249,7 @@ static void PassNearest(const Scene *scene, const Triangle *t, uint32_t x0, uint
     if (!t->front || !SpanOf(t, (double)x0, (double)y0, &span)) {
         return;
     }
+    Sample *const samples = workers[scene->worker].samples;
     // The pixel's place as doubles, counted rather than converted from its integer at each pixel,
     // which the PPU does through memory: the same whole numbers.
     for (uint32_t py = span.top; py <= span.bottom; ++py) {
@@ -2279,6 +2295,7 @@ static void PassRange(const Scene *scene, const Triangle *t, uint32_t x0, uint32
     if (!t->maybe || !SpanOf(t, (double)x0, (double)y0, &span)) {
         return;
     }
+    Sample *const samples = workers[scene->worker].samples;
     // The pixel's place as doubles, counted rather than converted from its integer at each pixel,
     // which the PPU does through memory: the same whole numbers.
     for (uint32_t py = span.top; py <= span.bottom; ++py) {
@@ -2333,6 +2350,7 @@ static void PassDraw(const Scene *scene, const Triangle *t, uint32_t x0, uint32_
     if (!t->drawn || !SpanOf(t, (double)x0, (double)y0, &span)) {
         return;
     }
+    Drawn *const drawn = workers[scene->worker].drawn;
     // The pixel's place as doubles, counted rather than converted from its integer at each pixel,
     // which the PPU does through memory: the same whole numbers.
     for (uint32_t py = span.top; py <= span.bottom; ++py) {
@@ -2390,6 +2408,11 @@ static void SceneOf(Scene *scene, uint32_t level, uint32_t frame, uint32_t frame
     scene->held = UINT32_MAX;
     scene->nudge = (double)machine->nudge / 128.0;
     SamplePlaces(scene);
+    // Written here, before the frame's work is shared out: a texel lookup on one thread must not
+    // find them half written by another.
+    if (!plaque_lines_made) {
+        MakePlaqueLines();
+    }
     const uint32_t shown = frame >= machine->frames_late ? frame - machine->frames_late : 0u;
     scene->shown = shown;
     if (level == 0u) {
@@ -2492,6 +2515,8 @@ static double PuffFall(uint32_t index, double x, double y) {
 /// shades a pixel once, at its middle or wherever in it), from whether it is surely nearer or
 /// surely farther than what shows there, and a code either way for the blend's rounding.
 static void SmokeOver(const Scene *scene, uint32_t x0, uint32_t y0) {
+    Sample *const samples = workers[scene->worker].samples;
+    Drawn *const drawn = workers[scene->worker].drawn;
     for (uint32_t i = 0; i < scene->puffs; ++i) {
         const double reach_x = puff_reach[i][0], reach_y = puff_reach[i][1];
         const double middle_x = puff_middle[i].x, middle_y = puff_middle[i].y;
@@ -2597,10 +2622,14 @@ static void SmokeOver(const Scene *scene, uint32_t x0, uint32_t y0) {
 }
 
 static void TileRanges(Scene *scene, uint32_t x0, uint32_t y0) {
+    Worker *const worker = &workers[scene->worker];
+    Sample *const samples = worker->samples;
+    uint8_t (*const tile_low)[4] = worker->tile_low;
+    uint8_t (*const tile_high)[4] = worker->tile_high;
     if (scene->level == 0u) {
         SpritesInto(frame_sprites, WIMSY_SPRITES, sprite_texels, (int32_t)x0, (int32_t)y0, TILE,
                     TILE, &tile_low[0][0], TILE);
-        memcpy(tile_high, tile_low, sizeof(tile_high));
+        memcpy(tile_high, tile_low, sizeof(worker->tile_high));
         return;
     }
     // The samples a pixel has: past sample_count, nothing reads one.
@@ -2652,25 +2681,43 @@ static void TileRanges(Scene *scene, uint32_t x0, uint32_t y0) {
     }
 }
 
-void WimsyRender(uint32_t level, uint32_t frame, uint32_t frames, const WimsyMachine *machine,
-                 uint8_t *pixels) {
-    static Scene scene;
-    SceneOf(&scene, level, frame, frames, machine);
-    // The picture lands `shift` pixels to the right: what is drawn at x shows at x + shift.
-    const uint32_t shift = machine->shift < WIMSY_WIDTH ? machine->shift : WIMSY_WIDTH;
-    for (uint32_t y = 0; y < WIMSY_HEIGHT; ++y) {
-        for (uint32_t x = 0; x < shift; ++x) {
-            memcpy(pixels + ((size_t)y * WIMSY_WIDTH + x) * 4u, WIMSY_CLEAR, 4u);
-        }
+/// The scene as each part of a frame's work reads it (cores.h): @p scenes[0], made, copied for
+/// every other part, each with its own worker, which holds no model yet. Returns the parts.
+static uint32_t ShareScene(Scene scenes[CORES_MAX]) {
+    const uint32_t parts = CoresCount();
+    for (uint32_t part = 1; part < parts; ++part) {
+        memcpy(&scenes[part], &scenes[0], sizeof(scenes[part]));
+        scenes[part].worker = part;
+        scenes[part].held = UINT32_MAX;
     }
-    for (uint32_t y0 = 0; y0 < WIMSY_HEIGHT; y0 += TILE) {
+    return parts;
+}
+
+/// A frame to draw, its rows of tiles dealt out to the parts of the work in turn: row r is part
+/// r % parts', so no two parts write a pixel's row and each part's share is about as heavy.
+typedef struct {
+    Scene *scenes;
+    uint32_t parts;
+    uint32_t shift;
+    uint8_t *pixels;
+} RenderJob;
+
+static void RenderPart(uint32_t part, void *context) {
+    const RenderJob *const job = (const RenderJob *)context;
+    Scene *const scene = &job->scenes[part];
+    Worker *const worker = &workers[part];
+    Drawn *const drawn = worker->drawn;
+    uint8_t (*const tile_low)[4] = worker->tile_low;
+    const uint32_t shift = job->shift;
+    uint8_t *const pixels = job->pixels;
+    for (uint32_t y0 = part * TILE; y0 < WIMSY_HEIGHT; y0 += job->parts * TILE) {
         for (uint32_t x0 = 0; x0 < WIMSY_WIDTH; x0 += TILE) {
-            if (level == 0u) {
+            if (scene->level == 0u) {
                 SpritesInto(frame_sprites, WIMSY_SPRITES, sprite_texels, (int32_t)x0, (int32_t)y0,
                             TILE, TILE, &tile_low[0][0], TILE);
             } else {
                 for (uint32_t p = 0; p < TILE * TILE; ++p) {
-                    for (uint32_t s = 0; s < scene.sample_count; ++s) {
+                    for (uint32_t s = 0; s < scene->sample_count; ++s) {
                         Drawn *const at = &drawn[p * SAMPLES_MAX + s];
                         at->depth = FLT_MAX;
                         at->colour[0] = WIMSY_CLEAR[0];
@@ -2678,17 +2725,17 @@ void WimsyRender(uint32_t level, uint32_t frame, uint32_t frames, const WimsyMac
                         at->colour[2] = WIMSY_CLEAR[2];
                     }
                 }
-                OverTile(&scene, x0, y0, PassDraw);
-                SmokeOver(&scene, x0, y0);
+                OverTile(scene, x0, y0, PassDraw);
+                SmokeOver(scene, x0, y0);
                 for (uint32_t p = 0; p < TILE * TILE; ++p) {
                     for (uint32_t k = 0; k < 3u; ++k) {
                         uint32_t sum = 0;
-                        for (uint32_t s = 0; s < scene.sample_count; ++s) {
+                        for (uint32_t s = 0; s < scene->sample_count; ++s) {
                             sum += drawn[p * SAMPLES_MAX + s].colour[k];
                         }
                         // ucas: (x + 2) / 4 and (x + 2) >> 2 equal for every x: u32 in 0..1020.
                         tile_low[p][k] =
-                            (uint8_t)((sum + scene.sample_count / 2u) >> scene.sample_shift);
+                            (uint8_t)((sum + scene->sample_count / 2u) >> scene->sample_shift);
                     }
                     tile_low[p][3] = WIMSY_CLEAR[3];
                 }
@@ -2705,23 +2752,48 @@ void WimsyRender(uint32_t level, uint32_t frame, uint32_t frames, const WimsyMac
     }
 }
 
-void WimsyJudge(uint32_t level, uint32_t frame, uint32_t frames, const uint8_t *got,
-                uint8_t *expected, uint8_t *verdicts, WimsyVerdict *out) {
-    static Scene scene;
-    const WimsyMachine right = WimsyMachineRight(level);
-    SceneOf(&scene, level, frame, frames, &right);
-    scene.judging = true;
+void WimsyRender(uint32_t level, uint32_t frame, uint32_t frames, const WimsyMachine *machine,
+                 uint8_t *pixels) {
+    static Scene scenes[CORES_MAX];
+    SceneOf(&scenes[0], level, frame, frames, machine);
+    // The picture lands `shift` pixels to the right: what is drawn at x shows at x + shift.
+    const uint32_t shift = machine->shift < WIMSY_WIDTH ? machine->shift : WIMSY_WIDTH;
+    for (uint32_t y = 0; y < WIMSY_HEIGHT; ++y) {
+        for (uint32_t x = 0; x < shift; ++x) {
+            memcpy(pixels + ((size_t)y * WIMSY_WIDTH + x) * 4u, WIMSY_CLEAR, 4u);
+        }
+    }
+    RenderJob job = { scenes, ShareScene(scenes), shift, pixels };
+    (void)CoresRun(job.parts, RenderPart, &job);
+}
+
+/// A frame to judge, its rows of tiles dealt out as a frame to draw's are, and what each part of
+/// the work found in its rows.
+typedef struct {
+    Scene *scenes;
+    uint32_t parts;
+    const uint8_t *got;
+    uint8_t *expected;
+    uint8_t *verdicts;
+    WimsyVerdict found[CORES_MAX];
+} JudgeJob;
+
+static void JudgePart(uint32_t part, void *context) {
+    JudgeJob *const job = (JudgeJob *)context;
+    Scene *const scene = &job->scenes[part];
+    const Worker *const worker = &workers[part];
+    WimsyVerdict *const out = &job->found[part];
     memset(out, 0, sizeof(*out));
     out->exact = true;
-    for (uint32_t y0 = 0; y0 < WIMSY_HEIGHT; y0 += TILE) {
+    for (uint32_t y0 = part * TILE; y0 < WIMSY_HEIGHT; y0 += job->parts * TILE) {
         for (uint32_t x0 = 0; x0 < WIMSY_WIDTH; x0 += TILE) {
-            TileRanges(&scene, x0, y0);
+            TileRanges(scene, x0, y0);
             for (uint32_t y = 0; y < TILE && y0 + y < WIMSY_HEIGHT; ++y) {
                 for (uint32_t x = 0; x < TILE; ++x) {
                     const size_t at = (size_t)(y0 + y) * WIMSY_WIDTH + x0 + x;
-                    const uint8_t *const pixel = got + at * 4u;
-                    const uint8_t *const low = tile_low[y * TILE + x];
-                    const uint8_t *const high = tile_high[y * TILE + x];
+                    const uint8_t *const pixel = job->got + at * 4u;
+                    const uint8_t *const low = worker->tile_low[y * TILE + x];
+                    const uint8_t *const high = worker->tile_high[y * TILE + x];
                     uint32_t outside = 0, widest = 0;
                     uint8_t nearest[4];
                     for (uint32_t k = 0; k < 4u; ++k) {
@@ -2750,15 +2822,47 @@ void WimsyJudge(uint32_t level, uint32_t frame, uint32_t frames, const uint8_t *
                     } else {
                         ++out->held;
                     }
-                    if (expected != NULL) {
-                        memcpy(expected + at * 4u, nearest, 4u);
+                    if (job->expected != NULL) {
+                        memcpy(job->expected + at * 4u, nearest, 4u);
                     }
-                    if (verdicts != NULL) {
-                        verdicts[at] = verdict;
+                    if (job->verdicts != NULL) {
+                        job->verdicts[at] = verdict;
                     }
                 }
             }
         }
+    }
+}
+
+void WimsyJudge(uint32_t level, uint32_t frame, uint32_t frames, const uint8_t *got,
+                uint8_t *expected, uint8_t *verdicts, WimsyVerdict *out) {
+    static Scene scenes[CORES_MAX];
+    static JudgeJob job;
+    const WimsyMachine right = WimsyMachineRight(level);
+    SceneOf(&scenes[0], level, frame, frames, &right);
+    scenes[0].judging = true;
+    job.scenes = scenes;
+    job.parts = ShareScene(scenes);
+    job.got = got;
+    job.expected = expected;
+    job.verdicts = verdicts;
+    (void)CoresRun(job.parts, JudgePart, &job);
+    // The parts' findings as one thread's going down the frame: the counts added, and the first
+    // wrong pixel the one in the highest row of tiles, which only one part has.
+    *out = job.found[0];
+    for (uint32_t part = 1; part < job.parts; ++part) {
+        const WimsyVerdict *const found = &job.found[part];
+        const bool first = found->wrong != 0u &&
+                           (out->wrong == 0u || found->wrong_y / TILE < out->wrong_y / TILE);
+        const WimsyVerdict before = *out;
+        if (first) {
+            *out = *found;
+        }
+        out->exact = before.exact && found->exact;
+        out->wrong = before.wrong + found->wrong;
+        out->edge = before.edge + found->edge;
+        out->held = before.held + found->held;
+        out->farthest = before.farthest > found->farthest ? before.farthest : found->farthest;
     }
 }
 
