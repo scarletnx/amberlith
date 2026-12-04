@@ -77,7 +77,9 @@ runs at once for a program, a core's hardware threads counted each (`cores` in i
 every case runs on them:
 
 - work the engine can share out is shared out (`CoresRun` in `source/cores.h`, up to `CORES_MAX` parts, each on a
-  pthread), and its lines are held to the answers one thread gives, so threads that give another fail them;
+  pthread): the Wimsy reference deals a frame's rows of tiles to the parts in turn, each part with its own tile,
+  held model and triangle, and its lines are held to the answers one thread gives, so threads that give another
+  frame fail them;
 - the frontend's own suites ask what only several cores can answer: two threads after one counter, a lock one
   holds while the other asks, another processor's memory.
 

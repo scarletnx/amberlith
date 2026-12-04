@@ -9,7 +9,9 @@
 
 #include "../astcref.h"
 #include "../check.h"
+#include "../cores.h"
 #include "../gameref.h"
+#include "../md5.h"
 #include "../report.h"
 #include "../wimsymesh.h"
 #include "../mode.h"
@@ -1315,6 +1317,95 @@ static void CheckSaid(void) {
     Report("wimsy: what a line says of a verdict", &t);
 }
 
+/// What one way of sharing out a frame's work left: the frame a machine wrong in several ways
+/// draws, hashed, and what the judge makes of it, its verdict and its map of the pixels, hashed.
+typedef struct {
+    uint8_t drawn[16];
+    uint8_t judged[16];
+    WimsyVerdict verdict;
+} CoresAnswer;
+
+static void CoresAnswerOf(uint32_t level, uint32_t parts, CoresAnswer *out) {
+    CoresAsk(parts, false);
+    // Wrong where every row of tiles shows it: the picture three pixels to the right, unlit,
+    // with the frame before's buffers.
+    WimsyMachine machine = WimsyMachineRight(level);
+    machine.shift = 3u;
+    machine.lit = false;
+    machine.frames_late = 1u;
+    WimsyRender(level, 137u, 600u, &machine, frame);
+    MD5_CTX hash;
+    MD5_Init(&hash);
+    MD5_Update(&hash, frame, sizeof(frame));
+    MD5_Final(out->drawn, &hash);
+    WimsyJudge(level, 137u, 600u, frame, NULL, verdicts, &out->verdict);
+    MD5_Init(&hash);
+    MD5_Update(&hash, verdicts, sizeof(verdicts));
+    MD5_Final(out->judged, &hash);
+}
+
+static bool SameVerdict(const WimsyVerdict *a, const WimsyVerdict *b) {
+    return a->held == b->held && a->edge == b->edge && a->wrong == b->wrong &&
+           a->wrong_x == b->wrong_x && a->wrong_y == b->wrong_y &&
+           memcmp(a->wrong_got, b->wrong_got, 4u) == 0 &&
+           memcmp(a->wrong_low, b->wrong_low, 4u) == 0 &&
+           memcmp(a->wrong_high, b->wrong_high, 4u) == 0 && a->farthest == b->farthest &&
+           a->exact == b->exact;
+}
+
+/// The frame's work shared out over the cores (cores.h) against the same work on one thread: the
+/// sprites' level and a heavy one, whose crowd, grass, smoke and screens each thread keeps a
+/// share of. On every count of threads from two to what the run has, each row of tiles dealt to
+/// a thread of its own in turn, the frame drawn is the one thread's byte for byte, and the judge
+/// counts the same pixels, names the same first wrong one and marks the same map.
+static void CheckCores(void) {
+    static const char *const NAME =
+        "wimsy: a frame drawn and judged on every core is the frame one thread draws and judges";
+    const uint32_t cores = CoresCount();
+    if (CoresDeterministic()) {
+        ReportSkip(SUITE, NAME, REPORT_REASON_ASKED,
+                   "deterministic: the run has one thread of one core, and the case asks whether "
+                   "several give the frame one gives");
+        return;
+    }
+    if (cores < 2u) {
+        ReportSkip(SUITE, NAME, REPORT_REASON_UNAVAILABLE,
+                   "this build spreads no work over its machine's cores yet, so there is one "
+                   "thread and nothing to hold it to");
+        return;
+    }
+    static const uint32_t LEVELS[2] = { 0u, 3u };
+    uint32_t wrong = 0, first_level = 0, first_parts = 0;
+    const char *first = "none";
+    uint32_t counted = 0;
+    for (uint32_t l = 0; l < 2u; ++l) {
+        static CoresAnswer one, several;
+        CoresAnswerOf(LEVELS[l], 1u, &one);
+        counted += one.verdict.wrong;
+        for (uint32_t parts = 2u; parts <= cores; ++parts) {
+            CoresAnswerOf(LEVELS[l], parts, &several);
+            const char *const differs =
+                memcmp(one.drawn, several.drawn, sizeof(one.drawn)) != 0 ? "the frame drawn"
+                : !SameVerdict(&one.verdict, &several.verdict)          ? "the judge's verdict"
+                : memcmp(one.judged, several.judged, sizeof(one.judged)) != 0
+                    ? "the judge's map of the pixels"
+                    : NULL;
+            if (differs != NULL && wrong++ == 0u) {
+                first = differs;
+                first_level = LEVELS[l];
+                first_parts = parts;
+            }
+        }
+    }
+    CoresAsk(cores, false);
+    // The machine made to order has to be refused on one thread too, or the map compared is empty
+    CHECK_TRUE(SUITE, NAME, CHECK_NONE, wrong == 0u && counted != 0u,
+               "%u of the frames shared out differ from one thread's, the first %s at level %u on "
+               "%u threads; one thread's judge found %u wrong pixels in the two frames",
+               (unsigned)wrong, first, (unsigned)first_level, (unsigned)first_parts,
+               (unsigned)counted);
+}
+
 void RunReferenceWimsy(void) {
     // The references are the levels as they were made: the shape the run's mode file asked waits
     // for the levels' own step, after the judge's.
@@ -1338,5 +1429,6 @@ void RunReferenceWimsy(void) {
     CheckGameFrame();
     CheckShape();
     CheckSaid();
+    CheckCores();
     WimsyShapeAsk(&asked);
 }
