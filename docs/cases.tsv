@@ -881,6 +881,7 @@ reference	clocks: a clock in coarse steps is held to 500 parts in a million and 
 reference	autotests: a float's decimal after its 8 hex digits is left out, any other kept	judge	none	-	host,ps2
 reference	autotests: lines alike but for CRLF and floats' decimals are the same; other decimals count	judge	none	-	host,ps2
 reference	autotests: a different bit, an early end and a longer output are named at their line	judge	none	-	host,ps2
+reference	wimsy: a frame drawn and judged on every core is the frame one thread draws and judges	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
