@@ -2121,7 +2121,8 @@ _Static_assert(WIMSY_LEVELS == 6u, "the widest mode below names every level ther
 /// in MODE_KEY_MAX, the run and chosen records hold it, and a launch after a crash goes on with
 /// the run in that mode rather than starting over with an empty key.
 static void CheckWidestMode(void) {
-    static const char WIDEST[] = "quick all audio cpu demo display fatal frames=36000 framework fs "
+    static const char WIDEST[] = "quick all audio cpu demo deterministic display fatal "
+                                 "frames=36000 framework fs "
                                  "game graphics hang hooks images jni kernel level=1 level=2 "
                                  "level=0 level=4 level=5 level=3 libc listen crowd=383 "
                                  "parts=1 submits=64 ring=4 binds=changed materials=1 "
@@ -2131,7 +2132,8 @@ static void CheckWidestMode(void) {
                                  "notime nvn pace pad retry service skip=abcdefghijklmnop "
                                  "skip=bcdefghijklmnopq skip=cdefghijklmnopqr "
                                  "skip=defghijklmnopqrs stress unban video vram=1048576";
-    static const char KEY[] = "all audio binds=changed cpu crowd=383 demo display fatal "
+    static const char KEY[] = "all audio binds=changed cpu crowd=383 demo deterministic display "
+                              "fatal "
                               "frames=36000 framework fs game "
                               "graphics hang hooks images jni kernel level=0 level=1 level=2 "
                               "level=3 level=4 level=5 libc listen "

@@ -7,9 +7,9 @@ family reports can be believed without them.
 | Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF |
 |---|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 |
-| support | 264 | 244 | 237 | 263 | 39 |
-| reference | 590 | 573 | 547 | 590 | 14 |
-| **All** | **870** | **833** | **800** | **869** | **69** |
+| support | 267 | 244 | 237 | 266 | 39 |
+| reference | 591 | 573 | 547 | 591 | 14 |
+| **All** | **874** | **833** | **800** | **873** | **69** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -230,7 +230,7 @@ family reports can be believed without them.
     1024 frames, the frame times' mean, 99th percentile, longest and hitches on runs made to order,
     the audio thread's limit, the timed cases the warm-up is left out of, and the notes they end on
     (see [The game family](Game.md));
-  - fifteen on the game family's levels, `source/wimsyref.c`: the model's turn in whole numbers
+  - sixteen on the game family's levels, `source/wimsyref.c`: the model's turn in whole numbers
     against the C library's sine and cosine, the frames of a run that are judged and the path that
     ends with it, the sprite as the model seen from the front, sprites over one another, mirrored,
     doubled and cut by the target's edges, level 0's frames bit for bit, the model's transform and
@@ -246,7 +246,11 @@ family reports can be believed without them.
     their smoke, its puffs by the frame's number, and the machines that draw none or draw it over
     what is nearer refused; their walls, the screens and plaques on them, a compute texel and a
     chain of targets worked out by hand, and the machine whose screens are a frame late
-    refused; then what a line says of a verdict (see [The levels](Game.md#the-levels));
+    refused; what a line says of a verdict; then the sprites' frame and a heavy one drawn and
+    judged with their rows of tiles dealt out to every core the run has, from two up, each the
+    frame, the verdict and the map of the pixels one thread gives, skipped on a build that names
+    no cores and under `deterministic` (see [The levels](Game.md#the-levels) and
+    [The cores](../Frontends.md#the-cores));
   - one on the demo family's times, `source/demoref.c`: the warm-up left out, the means,
     percentiles, longest and hitches of a run made to order, the case names carrying the frames
     asked for, the note, and the run a step gives a demo (see [The demo family](Demo.md));

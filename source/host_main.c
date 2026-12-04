@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cores.h"
 #include "report.h"
 #include "tests/tests.h"
 
@@ -13,6 +14,9 @@
 // runs the reference suite alone, which the build with the processor reference's 128-bit integers
 // in two words runs (host.mk), and "support" the support suite alone.
 int main(int argc, char **argv) {
+    // A PC's cores, as many as a case's work is spread over: every pull request's build shares
+    // that work out as a machine with several does.
+    CoresAsk(CORES_MAX, false);
     if (argc > 1 && strcmp(argv[1], "reference") == 0) {
         ReportOpen("amberlith-host-reference.jsonl");
         RunReference();

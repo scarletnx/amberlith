@@ -36,7 +36,7 @@ judge no machine, so the last line leaves them out.
 | System and services | [Clocks](Clocks.md) | 1 | 36 | 30 | 0 | 0 | 0 | 0 | 30 | 1 | 5 |
 | Input | [Pad](Pad.md) | 2 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Speed | [Pace](Pace.md) | 7 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 52 | 0 |
-| The judge and the tools | [The judge](Judge.md) | 3 | 870 | - | - | - | - | - | - | - | - |
+| The judge and the tools | [The judge](Judge.md) | 3 | 874 | - | - | - | - | - | - | - | - |
 | **On a machine** | | **123** | **1819** | **1419** | **45** | **18** | **210** | **117** | **1029** | **317** | **83** |
 <!-- /counts -->
 
