@@ -90,11 +90,12 @@ test module of Amberlith's own (`ps2/iop/amberlith_iop.c`, built with ps2dev's I
 loaded from a buffer with three arguments, what the module saw at its start, the errors of a module that is missing
 or no module at all, and buffers of 0 to 65536 bytes sent to the module's RPC server and back reversed. Every
 wait for the IOP ends after 120 vertical blanks (two seconds of the EE's clock where none arrives), and a case that
-waited that long says so and how many went by: on a machine that runs no IOP code, the module's server never binds.
+waited that long says so and how many went by: on a machine that runs no IOP code, the module never answers.
 
-What ps2sdk's headers document is judged by them (SIFINIT in SMFLAG, a resident module's start, an error for a
-missing module); what only a console can say (the whole of SMFLAG, `argv[0]` of a module from a buffer, which error
-a missing module gives) is skipped as `unreferenced`, with the value, until a console's run gives the reference.
+What ps2sdk documents is judged by it (CMDINIT in SMFLAG, which its `sceSifInitCmd` waits for, a resident module's
+start, an error for a missing module); what only a console can say (the whole of SMFLAG, `argv[0]` of a module from a
+buffer, which error a missing module gives) is skipped as `unreferenced`, with the value, until a console's run gives
+the reference.
 
 ## Where it leaves its report
 

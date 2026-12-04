@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The PS2's iop step (docs/PS2.md): the SIF and the IOP's modules from the EE, and what the test
-// module (ps2/iop/amberlith_iop.c), loaded from a buffer, answers over its RPC server. A value whose
-// meaning ps2sdk's headers document is judged against them; a value no console has given yet is
+// module (ps2/iop/amberlith_iop.c), loaded from a buffer, answers over its RPC server. A value
+// whose meaning ps2sdk documents is judged against it; a value no console has given yet is
 // skipped as unreferenced, with the value. Every wait counts vertical blanks and gives up at its
-// limit, saying how many it waited: on a machine where the module's code never runs, its server
-// never binds.
+// limit, saying how many it waited: on a machine where the module's code never runs, it never
+// answers.
 
 #include <kernel.h>
 #include <loadfile.h>
@@ -110,16 +110,17 @@ static void SkipUnbound(const char *name) {
     ReportSkip(SUITE, name, REPORT_REASON_UNAVAILABLE, detail);
 }
 
-// After SifInitRpc the IOP has set SIFINIT in SMFLAG: the EE's sceSifInitCmd waits for it
-// (ps2sdk's sifdma.h names the bits); the rest of the register is the console's to say.
+// After SifInitRpc the IOP has set CMDINIT in SMFLAG: ps2sdk's sceSifInitCmd reads SMFLAG until
+// that bit is up before it goes on (libkernel's sif_cmd_main.o; sifdma.h names the bits); the rest
+// of the register is the console's to say.
 static void CheckSifInit(void) {
-    static const char NAME[] = "sif.init: SMFLAG has SIFINIT once the EE's RPC is up";
+    static const char NAME[] = "sif.init: SMFLAG has CMDINIT once the EE's RPC is up";
     static const char WHOLE[] = "sif.init: the whole of SMFLAG once the EE's RPC is up";
     const uint32_t flag = (uint32_t)SifGetReg(SIF_REG_SMFLAG);
     if (ReportStart(SUITE, NAME)) {
-        CHECK_TRUE(SUITE, NAME, CHECK_NONE, (flag & SIF_STAT_SIFINIT) != 0u,
-                   "SMFLAG is 0x%08lx, without SIFINIT (0x%08x)", (unsigned long)flag,
-                   SIF_STAT_SIFINIT);
+        CHECK_TRUE(SUITE, NAME, CHECK_NONE, (flag & SIF_STAT_CMDINIT) != 0u,
+                   "SMFLAG is 0x%08lx, without CMDINIT (0x%08x)", (unsigned long)flag,
+                   SIF_STAT_CMDINIT);
     }
     if (ReportStart(SUITE, WHOLE)) {
         char detail[160];
@@ -171,7 +172,8 @@ static void CheckLoadStart(void) {
                  "blanks", (unsigned long)waited);
         ReportSkip(SUITE, ARGS, REPORT_REASON_UNAVAILABLE, detail);
         if (ReportStart(SUITE, ARGV0)) {
-            ReportSkip(SUITE, ARGV0, REPORT_REASON_DEPENDS, "the arguments' call did not come back");
+            ReportSkip(SUITE, ARGV0, REPORT_REASON_DEPENDS,
+                       "the arguments' call did not come back");
         }
         return;
     }
