@@ -14,6 +14,7 @@ source/hang.c
 source/bans.c
 source/banlist.c
 source/check.c
+source/cores.c
 source/mode.c
 source/picture.c
 source/ui.c
