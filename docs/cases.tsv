@@ -5,35 +5,37 @@
 # host: Amberlith host build
 # nro: Amberlith 1.2.0 (v1.2.0-35-g3c867ac), machine scarletnx ec3b863
 # ounce: edenprobe 0.18.1 (v0.18.1-5-gafd862f)
+# ps2: Amberlith 1.4.1 (v1.4.1-9-gc6b2d81)
+# ps2: Amberlith 1.4.1 (v1.4.1-9-gc6b2d81-dirty)
 suite	case	family	judge	from	builds
-selfcheck	integer arithmetic	judge	none	-	nro,ounce,host
-selfcheck	ulp neighbours are one apart	judge	none	-	nro,ounce,host
-selfcheck	ulp zero tolerance rejects a neighbour	judge	none	-	nro,ounce,host
-selfcheck	the ulp measure counts one between neighbours	judge	none	-	nro,ounce,host
-selfcheck	three units below a power of two is six representable values	judge	none	-	nro,ounce,host
-selfcheck	and the seventh is outside it	judge	none	-	nro,ounce,host
-selfcheck	three units above a power of two is three representable values	judge	none	-	nro,ounce,host
-selfcheck	signed zeroes compare equal	judge	none	-	nro,ounce,host
-selfcheck	nan never compares equal	judge	none	-	nro,ounce,host
-selfcheck	no budget is large enough to accept a nan	judge	none	-	nro,ounce,host
-selfcheck	absolute tolerance accepts within	judge	none	-	nro,ounce,host
-selfcheck	absolute tolerance rejects beyond	judge	none	-	nro,ounce,host
-selfcheck	absolute tolerance never accepts a nan	judge	none	-	nro,ounce,host
-selfcheck	absolute tolerance is symmetric	judge	none	-	nro,ounce,host
-selfcheck	channel threshold accepts within	judge	none	-	nro,ounce,host
-selfcheck	channel threshold rejects beyond	judge	none	-	nro,ounce,host
+selfcheck	integer arithmetic	judge	none	-	nro,ounce,host,ps2
+selfcheck	ulp neighbours are one apart	judge	none	-	nro,ounce,host,ps2
+selfcheck	ulp zero tolerance rejects a neighbour	judge	none	-	nro,ounce,host,ps2
+selfcheck	the ulp measure counts one between neighbours	judge	none	-	nro,ounce,host,ps2
+selfcheck	three units below a power of two is six representable values	judge	none	-	nro,ounce,host,ps2
+selfcheck	and the seventh is outside it	judge	none	-	nro,ounce,host,ps2
+selfcheck	three units above a power of two is three representable values	judge	none	-	nro,ounce,host,ps2
+selfcheck	signed zeroes compare equal	judge	none	-	nro,ounce,host,ps2
+selfcheck	nan never compares equal	judge	none	-	nro,ounce,host,ps2
+selfcheck	no budget is large enough to accept a nan	judge	none	-	nro,ounce,host,ps2
+selfcheck	absolute tolerance accepts within	judge	none	-	nro,ounce,host,ps2
+selfcheck	absolute tolerance rejects beyond	judge	none	-	nro,ounce,host,ps2
+selfcheck	absolute tolerance never accepts a nan	judge	none	-	nro,ounce,host,ps2
+selfcheck	absolute tolerance is symmetric	judge	none	-	nro,ounce,host,ps2
+selfcheck	channel threshold accepts within	judge	none	-	nro,ounce,host,ps2
+selfcheck	channel threshold rejects beyond	judge	none	-	nro,ounce,host,ps2
 support	the services a machine may answer in a game's code are asked the way the mode file says	judge	none	-	nro,ounce
-support	a case name becomes the file name it reads like	judge	none	-	nro,ounce,host
-support	punctuation and case leave the file name alone	judge	none	-	nro,ounce,host
-support	a name with nothing usable in it still names a file	judge	none	-	nro,ounce,host
-support	two names that agree for longer than a stem still get one each	judge	none	-	nro,ounce,host
-support	a name with no room for its number gives characters up instead	judge	none	-	nro,ounce,host
-support	a case named after another's expected picture does not land on it	judge	none	-	nro,ounce,host
-support	and not the other way round either	judge	none	-	nro,ounce,host
-support	a hundred cases spelling one name never share a file	judge	none	-	nro,ounce,host
-support	a root too long to hold whole is refused and nothing is written	judge	none	-	nro,ounce,host
-support	a root that fits is taken	judge	none	-	nro,ounce,host
-support	there is a corner of the memory card to write in and read back	judge	none	-	nro,ounce,host
+support	a case name becomes the file name it reads like	judge	none	-	nro,ounce,host,ps2
+support	punctuation and case leave the file name alone	judge	none	-	nro,ounce,host,ps2
+support	a name with nothing usable in it still names a file	judge	none	-	nro,ounce,host,ps2
+support	two names that agree for longer than a stem still get one each	judge	none	-	nro,ounce,host,ps2
+support	a name with no room for its number gives characters up instead	judge	none	-	nro,ounce,host,ps2
+support	a case named after another's expected picture does not land on it	judge	none	-	nro,ounce,host,ps2
+support	and not the other way round either	judge	none	-	nro,ounce,host,ps2
+support	a hundred cases spelling one name never share a file	judge	none	-	nro,ounce,host,ps2
+support	a root too long to hold whole is refused and nothing is written	judge	none	-	nro,ounce,host,ps2
+support	a root that fits is taken	judge	none	-	nro,ounce,host,ps2
+support	there is a corner of the memory card to write in and read back	judge	none	-	nro,ounce,host,ps2
 support	a picture is written where the line says it is	judge	none	-	nro,ounce,host
 support	a colour picture keeps no raw file beside it	judge	none	-	nro,ounce,host
 support	the picture parses back as the image its header claims	judge	none	-	nro,ounce,host
@@ -229,34 +231,34 @@ support	baseline: a made-up timed suite's case that draws nothing	judge	none	-	n
 support	baseline: a made-up timed suite's case that draws twice	judge	none	-	nro,ounce,host
 support	baseline: a timed suite's verdict pass alone is kept, at its lines' times	judge	none	-	nro,ounce,host
 support	this suite takes its own files away again	judge	none	-	nro,ounce,host
-support	the median is the middle value, or between the two middle ones	judge	none	-	nro,ounce,host
-support	a case's number is the smallest of its samples	judge	none	-	nro,ounce,host
-support	a suite's summary counts, adds and orders its cases' times	judge	none	-	nro,ounce,host
-support	a suite that timed nothing sums up to nothing	judge	none	-	nro,ounce,host
-support	a case reads the work it has done so far, outside the timed passes too	judge	none	-	nro,ounce,host
-support	only the verdict pass hands a time to a line	judge	none	-	nro,ounce,host
-support	the time is the smallest sample, rounded to the microsecond	judge	none	-	nro,ounce,host
-support	a case that put nothing on the graphics unit reports no time	judge	none	-	nro,ounce,host
-support	the perf line sums up the times the verdict pass reported	judge	none	-	nro,ounce,host
-support	a case inherits neither another case's samples nor a pass's leftovers	judge	none	-	nro,ounce,host
-support	times round to the nearest microsecond, never below one	judge	none	-	nro,ounce,host
-support	untimed suites report no time	judge	none	-	nro,ounce,host
-support	a timed line is the untimed line with its time last	judge	none	-	nro,ounce,host
-support	the time comes after the pictures a case names	judge	none	-	nro,ounce,host
-support	a time with no room on its line is left off, never cut	judge	none	-	nro,ounce,host
-support	a perf line says what the summary says, or nothing at all	judge	none	-	nro,ounce,host
-support	a rehearsal leaves no count and no picture behind	judge	none	-	nro,ounce,host
-support	a rehearsal knows each case's name from the pass before it	judge	none	-	nro,ounce,host
-support	the log line before a rehearsed case names the suite, pass and case	judge	none	-	nro,ounce,host
-support	the word notime turns the timing passes off and says so	judge	none	-	nro,ounce,host
-support	a readback slot is filled with the preset and nothing past it	judge	none	-	nro,ounce,host
-support	a slot has arrived once any of its bytes is not the preset	judge	none	-	nro,ounce,host
-support	a slot of no bytes has nothing to wait for	judge	none	-	nro,ounce,host
-support	the preset is not the zero a cleared pixel holds	judge	none	-	nro,ounce,host
-support	a run whose copies all landed by the idle says nothing	judge	none	-	nro,ounce,host
-support	a late copy is counted, with the longest wait rounded up	judge	none	-	nro,ounce,host
-support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host
-support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host
+support	the median is the middle value, or between the two middle ones	judge	none	-	nro,ounce,host,ps2
+support	a case's number is the smallest of its samples	judge	none	-	nro,ounce,host,ps2
+support	a suite's summary counts, adds and orders its cases' times	judge	none	-	nro,ounce,host,ps2
+support	a suite that timed nothing sums up to nothing	judge	none	-	nro,ounce,host,ps2
+support	a case reads the work it has done so far, outside the timed passes too	judge	none	-	nro,ounce,host,ps2
+support	only the verdict pass hands a time to a line	judge	none	-	nro,ounce,host,ps2
+support	the time is the smallest sample, rounded to the microsecond	judge	none	-	nro,ounce,host,ps2
+support	a case that put nothing on the graphics unit reports no time	judge	none	-	nro,ounce,host,ps2
+support	the perf line sums up the times the verdict pass reported	judge	none	-	nro,ounce,host,ps2
+support	a case inherits neither another case's samples nor a pass's leftovers	judge	none	-	nro,ounce,host,ps2
+support	times round to the nearest microsecond, never below one	judge	none	-	nro,ounce,host,ps2
+support	untimed suites report no time	judge	none	-	nro,ounce,host,ps2
+support	a timed line is the untimed line with its time last	judge	none	-	nro,ounce,host,ps2
+support	the time comes after the pictures a case names	judge	none	-	nro,ounce,host,ps2
+support	a time with no room on its line is left off, never cut	judge	none	-	nro,ounce,host,ps2
+support	a perf line says what the summary says, or nothing at all	judge	none	-	nro,ounce,host,ps2
+support	a rehearsal leaves no count and no picture behind	judge	none	-	nro,ounce,host,ps2
+support	a rehearsal knows each case's name from the pass before it	judge	none	-	nro,ounce,host,ps2
+support	the log line before a rehearsed case names the suite, pass and case	judge	none	-	nro,ounce,host,ps2
+support	the word notime turns the timing passes off and says so	judge	none	-	nro,ounce,host,ps2
+support	a readback slot is filled with the preset and nothing past it	judge	none	-	nro,ounce,host,ps2
+support	a slot has arrived once any of its bytes is not the preset	judge	none	-	nro,ounce,host,ps2
+support	a slot of no bytes has nothing to wait for	judge	none	-	nro,ounce,host,ps2
+support	the preset is not the zero a cleared pixel holds	judge	none	-	nro,ounce,host,ps2
+support	a run whose copies all landed by the idle says nothing	judge	none	-	nro,ounce,host,ps2
+support	a late copy is counted, with the longest wait rounded up	judge	none	-	nro,ounce,host,ps2
+support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host,ps2
+support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host,ps2
 support	the running screen composed on a thread of its own leaves this thread's screens as they were, and they it	judge	none	-	host
 support	a backward seek drops a buffered line, and a report line never seeks back	judge	none	-	host
 support	a case that ends the program costs it alone: the next launch skips it and runs on	judge	none	-	host
@@ -837,8 +839,8 @@ reference	pace: the integer loop leaves the sums worked out apart	judge	none	-	n
 reference	pace: the floating point loop leaves the sums worked out apart	judge	none	-	nro,ounce,host
 reference	pace: the vector loop leaves the sums worked out apart	judge	none	-	nro,ounce,host
 reference	pace: the memory walk reads every slot once before it is back at its start	judge	none	-	nro,ounce,host
-reference	libc: the tied sort hands over ids 0 to 15, four to a key, marks from 0xa0	judge	none	-	nro,host
-reference	libc: the tied sort judge takes the ties in any order and refuses a torn, lost or unsorted record	judge	none	-	nro,host
+reference	libc: the tied sort hands over ids 0 to 15, four to a key, marks from 0xa0	judge	none	-	nro,host,ps2
+reference	libc: the tied sort judge takes the ties in any order and refuses a torn, lost or unsorted record	judge	none	-	nro,host,ps2
 reference	gbavideo: the line and flag judges pass the GBA's frames and refuse five wrong ones, each with its sentence	judge	none	-	nro,host
 reference	gbavideo: the frame judge takes 280896 cycles within 128 and refuses lines of 1228 cycles	judge	none	-	nro,host
 reference	gbavideo: the interrupt judges take one a line and one a frame on its line, and refuse one late, one more and one lost	judge	none	-	nro,host
@@ -864,18 +866,18 @@ reference	game: the work note says each frame's draws, dispatches and submission
 reference	wimsy: the game level's crowd, its world, its drawings' textures, and the machine that draws it as asked	judge	none	-	nro,host
 reference	wimsy: the game level's shape: its keys' words, the line, the names' tag, a model's draws, a small crowd	judge	none	-	nro,host
 reference	the references' own floor and ceil are C's, each zero's sign and NaN too	judge	none	-	host
-reference	clocks: a rate is written whole, or to four places, or as no reference	judge	none	-	host
-reference	clocks: a counter narrower than 64 bits moves forward across its wrap, and a count that comes back lower is a step back	judge	none	-	host
-reference	clocks: the step judge takes a counter's step from fast and slow reads, and refuses a coarse, still or backward one	judge	none	-	host
-reference	clocks: a blank's length is fitted over every edge, so a late last edge moves it less than end to end	judge	none	-	host
-reference	clocks: the rate judge holds sources and blanks to 500 parts in a million, and a rate no document gives is unreferenced	judge	none	-	host
-reference	clocks: sources agree over a stretch, one on another clock or speed does not; a reported rate is the documented one	judge	none	-	host
-reference	clocks: the sleep judge refuses a try that ends early and a middle try 2 ms late, and takes one late try	judge	none	-	host
-reference	clocks: the date judge takes a second at a time with the first source, and refuses another speed, a jump or a step back	judge	none	-	host
-reference	clocks: a clock in coarse steps is held to 500 parts in a million and a step's share of its count	judge	none	-	host
-reference	autotests: a float's decimal after its 8 hex digits is left out, any other kept	judge	none	-	host
-reference	autotests: lines alike but for CRLF and floats' decimals are the same; other decimals count	judge	none	-	host
-reference	autotests: a different bit, an early end and a longer output are named at their line	judge	none	-	host
+reference	clocks: a rate is written whole, or to four places, or as no reference	judge	none	-	host,ps2
+reference	clocks: a counter narrower than 64 bits moves forward across its wrap, and a count that comes back lower is a step back	judge	none	-	host,ps2
+reference	clocks: the step judge takes a counter's step from fast and slow reads, and refuses a coarse, still or backward one	judge	none	-	host,ps2
+reference	clocks: a blank's length is fitted over every edge, so a late last edge moves it less than end to end	judge	none	-	host,ps2
+reference	clocks: the rate judge holds sources and blanks to 500 parts in a million, and a rate no document gives is unreferenced	judge	none	-	host,ps2
+reference	clocks: sources agree over a stretch, one on another clock or speed does not; a reported rate is the documented one	judge	none	-	host,ps2
+reference	clocks: the sleep judge refuses a try that ends early and a middle try 2 ms late, and takes one late try	judge	none	-	host,ps2
+reference	clocks: the date judge takes a second at a time with the first source, and refuses another speed, a jump or a step back	judge	none	-	host,ps2
+reference	clocks: a clock in coarse steps is held to 500 parts in a million and a step's share of its count	judge	none	-	host,ps2
+reference	autotests: a float's decimal after its 8 hex digits is left out, any other kept	judge	none	-	host,ps2
+reference	autotests: lines alike but for CRLF and floats' decimals are the same; other decimals count	judge	none	-	host,ps2
+reference	autotests: a different bit, an early end and a longer output are named at their line	judge	none	-	host,ps2
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
@@ -2136,31 +2138,57 @@ friend	the blocked user list is the backend's	net	unknown	-	nro
 friend	a profile the backend knows comes back valid with its name and picture	net	unknown	-	nro
 friend	a profile the backend does not know comes back invalid, in its own slot	net	unknown	-	nro
 friend	a picture url comes back with every {size} replaced	net	unknown	-	nro
-libc	snprintf formats integers with widths, precisions and flags	libc	exact	spec	nro,host
-libc	snprintf rounds floats to their precision, and words infinities and NaNs as C says	libc	exact	spec	nro,host
-libc	sscanf reads an int, a double, a word, hex and the count	libc	exact	spec	nro,host
-libc	strtod and strtol read hex floats, overflow with ERANGE and take base 0's prefixes	libc	exact	spec	nro,host
-libc	the string functions compare, copy, search, span and move overlapping bytes	libc	exact	spec	nro,host
-libc	qsort orders sixteen integers and bsearch finds each	libc	exact	spec	nro,host
-libc	setjmp returns twice, with longjmp's value, and 1 for 0	libc	exact	spec	nro,host
-libc	gmtime_r and strftime write a fixed time in the C locale	libc	exact	spec	nro,host
-libc	libm is within 1 ulp of the correctly rounded results	libc	ulp	spec	nro,host
-libc	qsort sorts three-byte records by a key four share, each record whole and kept once	libc	exact	spec	nro,host
-system	four threads add under one mutex, a key's destructor runs for each, each keeps its own thread-local	libc	exact	spec	nro,host
-system	the monotonic clock moves forward over a 20 ms sleep	libc	exact	spec	nro,host
+libc	snprintf formats integers with widths, precisions and flags	libc	exact	spec	nro,host,ps2
+libc	snprintf rounds floats to their precision, and words infinities and NaNs as C says	libc	exact	spec	nro,host,ps2
+libc	sscanf reads an int, a double, a word, hex and the count	libc	exact	spec	nro,host,ps2
+libc	strtod and strtol read hex floats, overflow with ERANGE and take base 0's prefixes	libc	exact	spec	nro,host,ps2
+libc	the string functions compare, copy, search, span and move overlapping bytes	libc	exact	spec	nro,host,ps2
+libc	qsort orders sixteen integers and bsearch finds each	libc	exact	spec	nro,host,ps2
+libc	setjmp returns twice, with longjmp's value, and 1 for 0	libc	exact	spec	nro,host,ps2
+libc	gmtime_r and strftime write a fixed time in the C locale	libc	exact	spec	nro,host,ps2
+libc	libm is within 1 ulp of the correctly rounded results	libc	ulp	spec	nro,host,ps2
+libc	qsort sorts three-byte records by a key four share, each record whole and kept once	libc	exact	spec	nro,host,ps2
+system	four threads add under one mutex, a key's destructor runs for each, each keeps its own thread-local	libc	exact	spec	nro,host,ps2
+system	the monotonic clock moves forward over a 20 ms sleep	libc	exact	spec	nro,host,ps2
 socket	a TCP socket listens on loopback, connects and echoes	libc	exact	spec	nro,host
 socket	a UDP datagram goes over loopback and comes back	libc	exact	spec	nro,host
 socket	a connection to a closed loopback port is refused	libc	exact	spec	nro,host
-clocks	clock_gettime(CLOCK_MONOTONIC) never goes back over 20000 reads	clocks	exact	spec	host
+clocks	clock_gettime(CLOCK_MONOTONIC) never goes back over 20000 reads	clocks	exact	spec	host,ps2
 clocks	clock_gettime(CLOCK_MONOTONIC) moves 1 at a time	clocks	exact	spec	host
-clocks	clock_gettime(CLOCK_REALTIME) never goes back over 20000 reads	clocks	exact	spec	host
+clocks	clock_gettime(CLOCK_REALTIME) never goes back over 20000 reads	clocks	exact	spec	host,ps2
 clocks	clock_gettime(CLOCK_REALTIME) moves 1 at a time	clocks	exact	spec	host
-clocks	every time source is read together over a stretch of two seconds	clocks	none	-	host
+clocks	every time source is read together over a stretch of two seconds	clocks	none	-	host,ps2
 clocks	clock_gettime(CLOCK_REALTIME) agrees with clock_gettime(CLOCK_MONOTONIC) over the stretch	clocks	level	spec	host
 clocks	nanosleep of 1 ms never ends early and ends within 2 ms of it, timed by clock_gettime(CLOCK_MONOTONIC)	clocks	level	spec	host
 clocks	nanosleep of 5 ms never ends early and ends within 2 ms of it, timed by clock_gettime(CLOCK_MONOTONIC)	clocks	level	spec	host
 clocks	nanosleep of 20 ms never ends early and ends within 2 ms of it, timed by clock_gettime(CLOCK_MONOTONIC)	clocks	level	spec	host
 clocks	time() moves one second at a time, as clock_gettime(CLOCK_MONOTONIC)'s seconds go	clocks	level	spec	host
+clocks	timer 1 at a 256th of the bus clock never goes back over 20000 reads	clocks	exact	spec	ps2
+clocks	timer 1 at a 256th of the bus clock moves 1 at a time	clocks	exact	spec	ps2
+clocks	timer 0 at the bus clock never goes back over 20000 reads	clocks	exact	spec	ps2
+clocks	timer 0 at the bus clock moves 1 at a time	clocks	exact	spec	ps2
+clocks	GetTimerSystemTime never goes back over 20000 reads	clocks	exact	spec	ps2
+clocks	GetTimerSystemTime moves by a step no document gives yet	clocks	unknown	-	ps2
+clocks	the EE core's Count never goes back over 20000 reads	clocks	exact	spec	ps2
+clocks	the EE core's Count moves by a step no document gives yet	clocks	exact	spec	ps2
+clocks	clock_gettime(CLOCK_MONOTONIC) moves by a step no document gives yet	clocks	unknown	-	ps2
+clocks	clock_gettime(CLOCK_REALTIME) moves by a step no document gives yet	clocks	unknown	-	ps2
+clocks	the GS's VSINT comes 59.9401 times a second, timed by timer 1 at a 256th of the bus clock	clocks	level	spec	ps2
+clocks	timer 1 at a 256th of the bus clock counts 576000 a second against the GS's VSINT	clocks	level	spec	ps2
+clocks	timer 0 at the bus clock counts 147456000 a second against the GS's VSINT	clocks	level	spec	ps2
+clocks	timer 0 at the bus clock agrees with timer 1 at a 256th of the bus clock over the stretch	clocks	level	spec	ps2
+clocks	GetTimerSystemTime counts 147456000 a second against the GS's VSINT	clocks	level	spec	ps2
+clocks	GetTimerSystemTime agrees with timer 1 at a 256th of the bus clock over the stretch	clocks	level	spec	ps2
+clocks	the EE core's Count counts at a rate no document gives yet against the GS's VSINT	clocks	unknown	-	ps2
+clocks	the EE core's Count agrees with timer 1 at a 256th of the bus clock over the stretch	clocks	unknown	-	ps2
+clocks	clock_gettime(CLOCK_MONOTONIC) counts 1000000000 a second against the GS's VSINT	clocks	level	spec	ps2
+clocks	clock_gettime(CLOCK_MONOTONIC) agrees with timer 1 at a 256th of the bus clock over the stretch	clocks	level	spec	ps2
+clocks	clock_gettime(CLOCK_REALTIME) counts 1000000000 a second against the GS's VSINT	clocks	level	spec	ps2
+clocks	clock_gettime(CLOCK_REALTIME) agrees with timer 1 at a 256th of the bus clock over the stretch	clocks	level	spec	ps2
+clocks	nanosleep of 1 ms never ends early and ends within 2 ms of it, timed by timer 1 at a 256th of the bus clock	clocks	level	spec	ps2
+clocks	nanosleep of 5 ms never ends early and ends within 2 ms of it, timed by timer 1 at a 256th of the bus clock	clocks	level	spec	ps2
+clocks	nanosleep of 20 ms never ends early and ends within 2 ms of it, timed by timer 1 at a 256th of the bus clock	clocks	level	spec	ps2
+clocks	time() moves one second at a time, as timer 1 at a 256th of the bus clock's seconds go	clocks	level	spec	ps2
 game	a graphics device, a way to the display, the renderer and the card's file come up	game	none	-	nro
 game	600 frames draw the image the processor works out, every frame	game	exact	spec	nro
 game	the audio thread's tone keeps the level the renderer's model gives	game	level	spec	nro
@@ -2614,3 +2642,58 @@ nvn2	a DLSS network builder gives back what it was set	nvn2	exact	driver	ounce
 nvn2	the parameters of a DLSS evaluation give back what they were set	nvn2	exact	driver	ounce
 nvn2	a DLSS builder's render sizes are in order within its output, and a network is resized within it alone	nvn2	exact	spec	ounce
 nvn2	a DLSS evaluation of a smooth picture into four times its side is within a tenth of a plain filter	nvn2	bound	spec	ounce
+ps2autotests	cpu/ee/alu	cpu	exact	console	ps2
+ps2autotests	cpu/ee/branch	cpu	exact	console	ps2
+ps2autotests	cpu/ee/branchdelay	cpu	exact	console	ps2
+ps2autotests	cpu/ee/lsu	cpu	exact	console	ps2
+ps2autotests	cpu/ee/lsudelay	cpu	exact	console	ps2
+ps2autotests	cpu/ee/muldiv	cpu	exact	console	ps2
+ps2autotests	cpu/ee_cop0/performance	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/arithmetic	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/branch	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/branchdelay	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/compare	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/convert	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/fcr	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/muldiv	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/sqrt	cpu	exact	console	ps2
+ps2autotests	cpu/ee_fpu/transfer	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/arithmetic	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/compare	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/funnel	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/logic	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/muldiv	cpu	exact	console	ps2
+ps2autotests	cpu/ee_simd/shuffle	cpu	exact	console	ps2
+ps2autotests	cpu/vu0_macro/integer	cpu	exact	console	ps2
+ps2autotests	cpu/vu0_macro/transfer	cpu	exact	console	ps2
+ps2autotests	cpu/iop/alu	cpu	exact	console	ps2
+ps2autotests	cpu/iop/branch	cpu	exact	console	ps2
+ps2autotests	cpu/iop/branchdelay	cpu	exact	console	ps2
+ps2autotests	cpu/iop/hilodelay	cpu	exact	console	ps2
+ps2autotests	cpu/iop/lsu	cpu	exact	console	ps2
+ps2autotests	cpu/iop/lsudelay	cpu	exact	console	ps2
+ps2autotests	cpu/iop/muldiv	cpu	exact	console	ps2
+ps2autotests-kernel	kernel/iop/eventflag/delete	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/eventflag/poll	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/interrupt/register	kernel	unknown	-	ps2
+ps2autotests-kernel	kernel/iop/interrupt/release	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/libc/sprintf	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/libc/strtok	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/messagebox/poll	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/messagebox/receive	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/messagebox/send	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/thread/cancelwakeup	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/thread/delete	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/thread/releasewait	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/thread/stat	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/vpool/create	kernel	exact	console	ps2
+ps2autotests-kernel	kernel/iop/vpool/pallocate	kernel	exact	console	ps2
+iop	sif.init: SMFLAG has CMDINIT once the EE's RPC is up	kernel	none	-	ps2
+iop	sif.init: the whole of SMFLAG once the EE's RPC is up	kernel	unknown	-	ps2
+iop	module.load_start: the test module loads from a buffer and stays resident	kernel	none	-	ps2
+iop	module.load_start: the module's argv holds the three arguments	kernel	none	-	ps2
+iop	module.load_start: argv[0] of a module loaded from a buffer	kernel	unknown	-	ps2
+iop	module.load_missing: a missing path and a buffer that is no module fail	kernel	none	-	ps2
+iop	module.load_missing: the errors a missing module gives	kernel	unknown	-	ps2
+iop	rpc.roundtrip: buffers of 0 to 65536 bytes come back reversed, each call polled	kernel	none	-	ps2
+iop	rpc.roundtrip: the same with calls that wait for their answer	kernel	none	-	ps2

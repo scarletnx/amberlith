@@ -18,8 +18,8 @@ judge no machine, so the last line leaves them out.
 <!-- counts: families -->
 | Category | Family | Suites | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| CPU and kernel | [The processor](Cpu.md) | 1 | 38 | 36 | 0 | 0 | 25 | 0 | 11 | 0 | 2 |
-| CPU and kernel | [Kernel](Kernel.md) | 2 | 30 | 28 | 0 | 0 | 21 | 0 | 7 | 2 | 0 |
+| CPU and kernel | [The processor](Cpu.md) | 2 | 69 | 67 | 31 | 0 | 25 | 0 | 11 | 0 | 2 |
+| CPU and kernel | [Kernel](Kernel.md) | 4 | 54 | 42 | 14 | 0 | 21 | 0 | 7 | 8 | 4 |
 | GPU and NVN | [Graphics](Graphics.md) | 44 | 869 | 751 | 0 | 0 | 158 | 0 | 593 | 118 | 0 |
 | GPU and NVN | [nvn](Nvn.md) | 1 | 225 | 210 | 0 | 13 | 0 | 0 | 197 | 9 | 6 |
 | GPU and NVN | [nvn2](Nvn2.md) | 1 | 34 | 31 | 0 | 5 | 0 | 0 | 26 | 3 | 0 |
@@ -33,11 +33,11 @@ judge no machine, so the last line leaves them out.
 | System and services | [Service](Service.md) | 40 | 125 | 109 | 0 | 0 | 0 | 108 | 1 | 14 | 2 |
 | System and services | [Net](Net.md) | 6 | 53 | 19 | 0 | 0 | 0 | 0 | 19 | 5 | 29 |
 | System and services | [libc](Libc.md) | 3 | 15 | 15 | 0 | 0 | 0 | 0 | 15 | 0 | 0 |
-| System and services | [Clocks](Clocks.md) | 1 | 10 | 9 | 0 | 0 | 0 | 0 | 9 | 1 | 0 |
+| System and services | [Clocks](Clocks.md) | 1 | 36 | 30 | 0 | 0 | 0 | 0 | 30 | 1 | 5 |
 | Input | [Pad](Pad.md) | 2 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Speed | [Pace](Pace.md) | 7 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 52 | 0 |
 | The judge and the tools | [The judge](Judge.md) | 3 | 870 | - | - | - | - | - | - | - | - |
-| **On a machine** | | **120** | **1738** | **1353** | **0** | **18** | **210** | **117** | **1008** | **311** | **74** |
+| **On a machine** | | **123** | **1819** | **1419** | **45** | **18** | **210** | **117** | **1029** | **317** | **83** |
 <!-- /counts -->
 
 - **[The judge](./Judge.md)** - selfcheck, support and reference, no hardware involved
