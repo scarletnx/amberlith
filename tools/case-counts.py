@@ -46,7 +46,7 @@ UI = "source/ui.c"
 ORIGIN = "source/origin.c"
 DOCS = "docs"
 
-BUILDS = ("nro", "ounce", "mod", "apk", "host")
+BUILDS = ("nro", "ounce", "mod", "apk", "host", "ps2")
 # The program's name opening a report's first note, and the host build's note: Amberlith's, then
 # edenprobe's, which the reports of builds before 1.0.0 have.
 PROGRAM_NAMES = ("Amberlith ", "edenprobe ")
@@ -59,6 +59,7 @@ BUILD_WORDS = {
     "mod": "the mod",
     "apk": "Android",
     "host": "the host build",
+    "ps2": "the PS2's ELF",
 }
 # Where a case's expected answer comes from, the strongest first: the words of source/report.c's FROM_WORDS and
 # origin.c's REPORT_FROM_* names, what a count calls each, and the column a table counts it in (astcenc's is one
@@ -82,7 +83,8 @@ COLUMNS = (
 
 # Suites ui.c's FAMILIES has no row for: the Switch 2 build's own family, Android's two and its C library's
 # suite, the mod's own, whose cases bring the game's NVN driver up, the Vita's GPU suite, the GBA's video suite and
-# the PS2's port of the console's own suite, its cpu and kernel areas, and the PS1's port of ps1-tests (docs/Autotests.md).
+# the PS2's port of the console's own suite, its cpu and kernel areas, the PS2's iop step (docs/PS2.md), and the PS1's
+# port of ps1-tests (docs/Autotests.md).
 EXTRA_FAMILIES = {
     "nvn2": "nvn2",
     "jni": "jni",
@@ -93,6 +95,7 @@ EXTRA_FAMILIES = {
     "gbavideo": "graphics",
     "ps2autotests": "cpu",
     "ps2autotests-kernel": "kernel",
+    "iop": "kernel",
     "ps1tests": "cpu",
 }
 # What a family is called in a table, and its page under docs/families/.

@@ -44,6 +44,7 @@ ORIGIN = """static const struct { const char *suite; ReportFrom from; } ORIGINS[
     { "gbavideo", REPORT_FROM_SPEC },
     { "ps2autotests", REPORT_FROM_CONSOLE },
     { "ps2autotests-kernel", REPORT_FROM_CONSOLE },
+    { "iop", REPORT_FROM_SPEC },
     { "ps1tests", REPORT_FROM_CONSOLE },
 };
 """
@@ -140,6 +141,17 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(rows[("depth", "less at a half")][3:5], ("ulp", "console"))
         self.assertEqual(rows[("fs", "a read past the end")][2:4], ("fs", "unknown"))
         self.assertIn("# nro: Amberlith 9.9.9 (x), machine scarletnx abc1234", self.tree.read("docs", "cases.tsv"))
+
+    def test_the_ps2_s_report_gives_its_cases_the_ps2_build_beside_the_others(self):
+        ps2 = report(
+            self.tree.path("ps2.jsonl"),
+            [("selfcheck", "integer arithmetic", "none", "pass"), ("fs", "an iop only read", "exact", "fail")],
+        )
+        rows = self.tree.catalogue({"nro": [self.nro], "host": [self.host], "ps2": [ps2]})
+        self.assertEqual(rows[("selfcheck", "integer arithmetic")].builds, ("nro", "host", "ps2"))
+        self.assertEqual(rows[("fs", "an iop only read")][2:4], ("fs", "exact"))
+        self.assertEqual(rows[("fs", "an iop only read")].builds, ("ps2",))
+        self.assertIn("# ps2: Amberlith 9.9.9 (x), machine scarletnx abc1234", self.tree.read("docs", "cases.tsv"))
 
     def test_a_report_of_a_build_from_before_amberlith_reads_as_one_of_amberlith(self):
         old_nro = report(self.tree.path("old.jsonl"), [("fs", "a read", "exact", "pass")], name="edenprobe")

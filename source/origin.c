@@ -23,6 +23,9 @@ static const struct {
     // (docs/Autotests.md)
     { "ps2autotests", REPORT_FROM_CONSOLE },
     { "ps2autotests-kernel", REPORT_FROM_CONSOLE },
+    // The PS2's iop step: what ps2sdk documents of the SIF and of LOADFILE; what only a console
+    // can say is skipped as unreferenced, with the value (docs/PS2.md, "The IOP")
+    { "iop", REPORT_FROM_SPEC },
     // A console's own suite: each program against what a console printed for it, its psx.log
     // (docs/Autotests.md)
     { "ps1tests", REPORT_FROM_CONSOLE },

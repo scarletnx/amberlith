@@ -279,7 +279,7 @@ python3 tools/case-counts.py write
 ```
 
 and commit `docs/cases.tsv` with the blocks. A case only a machine runs reaches the catalogue from that machine's
-report (`nro=<report.jsonl>`), and every case is counted again on the commit to be released
+report (`nro=<report.jsonl>`, the PS2's `ps2=<report.jsonl>`), and every case is counted again on the commit to be released
 ([Counting the cases](Releases.md#counting-the-cases)).
 
 On a machine: `make` builds the NRO; `make run EMULATOR=<path> MODE="quick libc"` runs it under an emulator ([Under an

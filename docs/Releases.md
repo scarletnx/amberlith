@@ -103,7 +103,8 @@ shows at once; the cases only a machine runs are counted again before each relea
 ```sh
 make run EMULATOR=/path/to/emulator TIMEOUT=3600 MODE="quick hooks all pad nvn demo music pace game stress level=0 level=1 level=2 level=3 level=4 level=5"
 make -f host.mk host-run
-python3 tools/case-counts.py catalogue nro=<that run's report.jsonl> host=amberlith-host-report.jsonl
+python3 tools/case-counts.py catalogue nro=<that run's report.jsonl> host=amberlith-host-report.jsonl \
+    ps2=<the PS2's ELF's report.jsonl, tools/ps2-report.py's from a run's tty: lines>
 python3 tools/case-counts.py write
 ```
 
