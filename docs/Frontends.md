@@ -4,6 +4,7 @@
 
 * [What the engine is](#what-the-engine-is)
 * [What a frontend gives it](#what-a-frontend-gives-it)
+  * [The cores](#the-cores)
 * [The frontends there are](#the-frontends-there-are)
 * [A new frontend](#a-new-frontend)
 
@@ -20,6 +21,9 @@ Portable C, the same sources in every build (`source/portable.txt` lists them):
 - **the journal and the crash list** (`journal.c`): where a run is, so a crash costs one case and the next launch
   goes on after it ([When the program ends in the middle](Crashes.md));
 - **the mode file** (`mode.c`): the words that choose the families ([The mode file](ModeFile.md));
+- **the cores** (`cores.c`): a case's work spread over the threads a frontend's machine runs at once, each part on
+  a thread of its own, and on the run's own thread, part after part, under the mode word `deterministic`
+  ([The cores](#the-cores));
 - **the run** (`runner.c`): the mode file read, the run's folder made, the journal of the run before read and the
   plan made from it, the steps run in their order with the journal written between them, the summary, and
   `AMBERLITH DONE` on the log;
@@ -27,7 +31,8 @@ Portable C, the same sources in every build (`source/portable.txt` lists them):
 - **the cases every frontend runs**: the libc family's suites, the C library and what it asks of the system
   ([libc](families/Libc.md)).
 
-The engine uses no thread, no drawing and no network of its own, and the heap only to keep a detailed run's cases
+The engine uses no drawing and no network of its own, a thread of its own only for a share of a case's work on a
+frontend that names its cores, and the heap only to keep a detailed run's cases
 for its screens. It writes files with stdio; a machine with no file system gets its report on the log alone.
 
 ## What a frontend gives it
@@ -51,8 +56,9 @@ The rest is the frontend's own code, around the runner's calls (`runner.h`):
 
 - a `RunnerFrontend`: the root folder (the mode file, the crash list, `runs/` and `baseline/` go under it), the
   version, the build and the hash, its steps in their order, the families they make up, and of those the ones that
-  run only when the mode file names them, and what it writes into the report after each step (the console notes
-  what the SDK's own code answered in it, [The hooks mode](Hooks.md));
+  run only when the mode file names them, what it writes into the report after each step (the console notes
+  what the SDK's own code answered in it, [The hooks mode](Hooks.md)), and its machine's cores
+  ([The cores](#the-cores));
 - its own suites: the console's are its processor, deko3d, its services; Android's its Java framework, JNI, GLES and
   bionic's own;
 - its screens, when it has a display: a `ScreenBackend` (`source/screens.h`), which is a frame to compose into and a
@@ -62,6 +68,24 @@ The rest is the frontend's own code, around the runner's calls (`runner.h`):
   and the results after the report is closed; `source/ui.c` composes their frames and decides each step. The
   console's backend is in `source/viewer.c`, beside its browser, the mod's in `mod/screen.c`, the PS3's in
   `ps3/screen.c`. A frontend without a display runs as a quick run does, and a quick run draws nothing anywhere.
+
+### The cores
+
+A program on these machines runs on several cores at once, sharing memory, locks and caches, so a run that keeps
+to one thread asks a machine, and its emulator, less than its programs do. A frontend names the threads its machine
+runs at once for a program, a core's hardware threads counted each (`cores` in its `RunnerFrontend`), and by default
+every case runs on them:
+
+- work the engine can share out is shared out (`CoresRun` in `source/cores.h`, up to `CORES_MAX` parts, each on a
+  pthread), and its lines are held to the answers one thread gives, so threads that give another fail them;
+- the frontend's own suites ask what only several cores can answer: two threads after one counter, a lock one
+  holds while the other asks, another processor's memory.
+
+The mode word `deterministic` makes a run one thread of one core, for a run that must repeat exactly
+([The mode file](ModeFile.md)): shared work is done on the run's own thread, part after part, and a case whose
+question is a second thread or another processor skips itself, reason `asked` (`CoresDeterministic`). It is never
+the default. A frontend that names no cores spreads nothing: its cases run on the threads they always had, and the
+word changes nothing there, which its report says. The host build names four, so every pull request's build checks the split.
 
 ## The frontends there are
 

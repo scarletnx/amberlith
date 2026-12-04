@@ -39,6 +39,11 @@ extern "C" {
 ///             whether they still end it. The start screen cannot turn this on.
 ///   nojournal nothing written between cases: no journal, so a crash costs the rest of the run.
 ///             For measuring what the journal costs, and for a card that must not be written.
+///   deterministic every case on one thread of one core, for a run that must repeat exactly: the
+///             work a case spreads over the machine's cores (cores.h) is done on the run's own
+///             thread, and a case whose question is a second thread or another processor is
+///             skipped as asked. Never the default: without it every case runs on every core the
+///             frontend names. The start screen cannot turn this on.
 ///   browse    the browser (docs/UI.md) instead of the start screen, on its suites tab: a person
 ///             chooses, runs and reads one thing at a time. Only in a detailed run: beside quick it
 ///             is refused in the mode line, quick being a script's. Nothing pressed on its first
@@ -148,6 +153,11 @@ extern "C" {
     "the mode word fatal changes nothing now: every case runs, and one that ends the program is " \
     "skipped on the next launch"
 
+/// What the mode line says for the word `deterministic`.
+#define MODE_DETERMINISTIC_SAID                                                                    \
+    "deterministic: every case on one thread of one core, and a case that asks a second thread "  \
+    "or another processor skipped as asked"
+
 /// The suite families, one bit each.
 enum {
     MODE_FAMILY_GRAPHICS = 1u << 0,
@@ -225,9 +235,9 @@ typedef enum {
 /// Room for every word ModeKey writes with all of them on, `frames=` and `vram=` at their widest,
 /// `machine=` with a name and a version as long as they may be, MODE_SKIPS_MAX `skip=` words at
 /// their longest, six `level=` words, every key of the game level's shape off its default at its
-/// widest, `demo`, `music` and `pace`, 471 characters: the support suite holds the widest to it,
-/// and the journal's fields are sized from it (journal.h, JOURNAL_MODE_MAX).
-#define MODE_KEY_MAX 480u
+/// widest, `demo`, `deterministic`, `music` and `pace`, 485 characters: the support suite holds the
+/// widest to it, and the journal's fields are sized from it (journal.h, JOURNAL_MODE_MAX).
+#define MODE_KEY_MAX 496u
 
 /// How many `skip=<suite>` words a mode file may have, and the longest suite name one takes: every
 /// suite Amberlith has fits, the longest today twelve characters.
@@ -308,6 +318,8 @@ typedef struct {
     bool saved_by_screen;
     /// The word `nojournal`: no journal, and no run that goes on after a crash.
     bool no_journal;
+    /// The word `deterministic`: every case on one thread of one core.
+    bool deterministic;
     /// The word `noprogress`: no running screen.
     bool no_progress;
     /// The word `nowindow`: the mod opens no window of its own.

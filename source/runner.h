@@ -53,6 +53,10 @@ typedef struct {
     /// Called with a step's name once it has run, before the journal says it is done, so what it
     /// writes into the report belongs to that step; NULL for nothing.
     void (*step_done)(const char *name);
+    /// The threads the machine runs at once for the program, a core's hardware threads counted
+    /// each, which a case's work is spread over (cores.h); nought for a frontend that spreads
+    /// nothing yet, whose cases run on the threads they always had.
+    uint32_t cores;
 } RunnerFrontend;
 
 #define RUNNER_ROOT_MAX 160u

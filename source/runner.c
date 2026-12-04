@@ -7,6 +7,7 @@
 
 #include "bans.h"
 #include "baseline.h"
+#include "cores.h"
 #include "journal.h"
 #include "perf.h"
 #include "picture.h"
@@ -303,11 +304,20 @@ void RunnerApplyMode(Runner *runner, const RunMode *mode) {
     }
     ReportSetSkipSuites(skips,
                         mode->skip_count < MODE_SKIPS_MAX ? mode->skip_count : MODE_SKIPS_MAX);
+    CoresAsk(runner->frontend->cores, mode->deterministic);
     if (runner->plan.start == JOURNAL_FRESH) {
         char described[REPORT_NOTE_MAX + 1];
         ModeDescribeOf(described, sizeof(described), mode, runner->frontend->present,
                        runner->frontend->asked);
         ReportNote("%s", described);
+        if (runner->frontend->cores >= 2u && !mode->deterministic) {
+            ReportNote("cores: a case's work is spread over %u threads at once; the mode word "
+                       "deterministic makes it one",
+                       (unsigned)CoresCount());
+        } else if (runner->frontend->cores < 2u && mode->deterministic) {
+            ReportNote("deterministic: this build spreads no case's work over its machine's "
+                       "cores yet, so the word changes nothing a case does here");
+        }
         char bans[REPORT_NOTE_MAX - 8];
         if (BanDescribe(bans, sizeof(bans), mode->machine, mode->machine_version, mode->unban) >
             0u) {

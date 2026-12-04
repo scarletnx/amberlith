@@ -288,6 +288,9 @@ support	the running screen's loop draws at a step, at most every half second bet
 support	the results' loop leaves at ten seconds unattended and walks with the pad	judge	none	-	host
 support	a step's own frame is scaled by whole steps and centred on the screen	judge	none	-	host
 support	every screen's first frame is the one pinned	judge	none	-	host
+support	the word deterministic asks for one thread of one core, and no other does	judge	none	-	host
+support	a run's work is spread over the machine's cores, and deterministic makes them one	judge	none	-	host
+support	a launch spreads its work over its frontend's cores, one under deterministic, and its report says which	judge	none	-	host
 reference	clip space origin is the middle of the target	judge	none	-	nro,ounce,host
 reference	clip space plus y is the top of the target	judge	none	-	nro,ounce,host
 reference	clip space minus y is the bottom of the target	judge	none	-	nro,ounce,host
