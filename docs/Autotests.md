@@ -143,8 +143,9 @@ the IOP's GCC is o32. Where this build differs, and only there:
 - ps2sdk's IOP `libkernel.a` is empty, so each folder's `imports.lst` names every function its programs call, those of
   `at_iop.c` included.
 
-**Every wait for the IOP has a limit.** Each is polled, counting vertical blanks and the EE's cycles as the iop step
-does: two seconds for a bind, the memory's allocation and the module's copy, ten for the load and the program's run. A
+**Every wait for the IOP has a limit.** Each is polled (`ps2/iopload.c`, which the iop step's loads go through too),
+counting vertical blanks and the EE's cycles: two seconds for a bind, the memory's allocation and the module's copy, ten
+for the load and the program's run. A
 program that reaches one is a `skip` with the reason `crashed`, its detail naming the step it hung in, and the program
 after it runs:
 

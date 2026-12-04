@@ -98,7 +98,8 @@ loaded from a buffer with three arguments, what the module saw at its start, the
 or no module at all, and buffers of 0 to 65536 bytes sent to the module's RPC server and back reversed. Every
 wait for the IOP ends after 120 vertical blanks (two seconds of the EE's clock where none arrives), and a case that
 waited that long says so and how many went by: on a machine that runs no IOP code, the module never answers. The
-loads themselves are ps2sdk's calls, which wait for LOADFILE's answer with no limit of their own.
+loads go through `ps2/iopload.c` as ps2autotests' IOP programs do, each wait with its limit: a load that hangs is its
+case's `crashed`, with the step it hung in ([Its IOP programs](Autotests.md#its-iop-programs)), and the next case runs.
 
 What ps2sdk documents is judged by it (CMDINIT in SMFLAG, which its `sceSifInitCmd` waits for, a resident module's
 start, an error for a missing module); what only a console can say (the whole of SMFLAG, `argv[0]` of a module from a

@@ -23,7 +23,7 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The EE's R5900 as ps2sdk's rules build every program: no small-data section, which its link
 # script has no room for
 ARCH    := -G0 -ffunction-sections -fdata-sections
-SOURCES := $(shell grep -v '^\#' source/portable.txt) ps2/platform_ps2.c ps2/frontend.c ps2/iop.c \
+SOURCES := $(shell grep -v '^\#' source/portable.txt) ps2/platform_ps2.c ps2/frontend.c ps2/iop.c ps2/iopload.c \
            $(wildcard ps2/autotests/*.c ps2/autotests/cpu/*.c)
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/iop/amberlith_iop_irx.o
 # ps2sdk's headers as the system's: C23 holds this program's code, not theirs

@@ -6,7 +6,7 @@
 // whose meaning ps2sdk documents is judged against it; a value no console has given yet is
 // skipped as unreferenced, with the value. Every wait counts vertical blanks and gives up at its
 // limit, saying how many it waited: on a machine where the module's code never runs, it never
-// answers.
+// answers. A load that hangs (iopload.h) is its case's crash, and the next case runs.
 
 #include <kernel.h>
 #include <loadfile.h>
@@ -20,6 +20,7 @@
 #include "check.h"
 #include "iop.h"
 #include "iop_protocol.h"
+#include "iopload.h"
 #include "report.h"
 
 static const char *const SUITE = "iop";
@@ -28,17 +29,13 @@ static const char *const SUITE = "iop";
 extern unsigned char amberlith_iop_irx[];
 extern unsigned int size_amberlith_iop_irx;
 
-// The most vertical blanks a wait for the IOP lasts, two seconds at 60 a second, and the same two
-// seconds in the EE's cycles (294.912 MHz, its COP0 Count): the cycles end a wait even where no
-// vertical blank arrives
-#define IOP_WAIT_VBLANKS 120u
-#define IOP_WAIT_CYCLES 589824000u
 // What the IOP's loadcore.h calls MODULE_RESIDENT_END, a module's start staying in memory
 #define IOP_RESIDENT_END 0
 
 static struct {
-    volatile uint32_t vblanks;
-    int handler;
+    // The test module's load, and the two of the missing module's case, each apart: a load that
+    // never answered keeps its clients until its answer comes (iopload.h)
+    IopLoad loads[3];
     SifRpcClientData_t client;
     bool loaded;
     bool bound;
@@ -47,48 +44,33 @@ static struct {
     unsigned char expected[AMBERLITH_IOP_BUFFER];
 } g_iop;
 
-static int CountVblank(int cause) {
-    ++g_iop.vblanks;
-    ExitHandler();
-    return 0;
-}
-
-static uint32_t Cycles(void) {
-    uint32_t count;
-    __asm__ volatile("mfc0 %0, $9" : "=r"(count));
-    return count;
-}
-
-/// Waits until the call or bind under way on the client ends, or IOP_WAIT_VBLANKS vertical blanks
-/// or IOP_WAIT_CYCLES cycles went by; the vertical blanks that went by are in @p waited.
+/// Waits until the call or bind under way on the client ends, IOP_LOAD_WAIT seconds at most; the
+/// vertical blanks that went by are in @p waited.
 static bool WaitForCall(uint32_t *waited) {
-    const uint32_t from = g_iop.vblanks;
-    const uint32_t from_cycles = Cycles();
+    const IopWait wait = IopWaitFrom(IOP_LOAD_WAIT);
     bool done = false;
-    while (!(done = SifCheckStatRpc(&g_iop.client) == 0) &&
-           g_iop.vblanks - from < IOP_WAIT_VBLANKS && Cycles() - from_cycles < IOP_WAIT_CYCLES) {
+    while (!(done = SifCheckStatRpc(&g_iop.client) == 0) && !IopWaitOver(&wait)) {
     }
-    *waited = g_iop.vblanks - from;
+    *waited = IopWaited(&wait);
     return done;
 }
 
 /// Binds the client to the test module's server, as many times as it takes within the wait's
 /// limit: the server is there once a bind comes back with it.
 static bool BindServer(void) {
-    const uint32_t from = g_iop.vblanks;
-    const uint32_t from_cycles = Cycles();
-    while (g_iop.vblanks - from < IOP_WAIT_VBLANKS && Cycles() - from_cycles < IOP_WAIT_CYCLES) {
+    const IopWait wait = IopWaitFrom(IOP_LOAD_WAIT);
+    while (!IopWaitOver(&wait)) {
         uint32_t waited = 0;
         if (SifBindRpc(&g_iop.client, AMBERLITH_IOP_SID, SIF_RPC_M_NOWAIT) < 0 ||
             !WaitForCall(&waited)) {
             break;
         }
         if (g_iop.client.server != NULL) {
-            g_iop.bind_waited = g_iop.vblanks - from;
+            g_iop.bind_waited = IopWaited(&wait);
             return true;
         }
     }
-    g_iop.bind_waited = g_iop.vblanks - from;
+    g_iop.bind_waited = IopWaited(&wait);
     return false;
 }
 
@@ -144,13 +126,31 @@ static void CheckLoadStart(void) {
     }
     g_iop.loaded = true;
     const int patched = sbv_patch_enable_lmb();
-    int result = -1;
-    const int id = SifExecModuleBuffer(amberlith_iop_irx, size_amberlith_iop_irx,
-                                       AMBERLITH_IOP_ARGS_LENGTH, AMBERLITH_IOP_ARGS, &result);
-    CHECK_TRUE(SUITE, LOAD, CHECK_NONE, id > 0 && result == IOP_RESIDENT_END,
-               "SifExecModuleBuffer of %u bytes gave id %d, the module's start %d (resident is "
-               "%d); sbv_patch_enable_lmb gave %d",
-               size_amberlith_iop_irx, id, result, IOP_RESIDENT_END, patched);
+    IopLoadOutcome load;
+    IopLoadBuffer(&g_iop.loads[0], amberlith_iop_irx, size_amberlith_iop_irx, AMBERLITH_IOP_ARGS,
+                  AMBERLITH_IOP_ARGS_LENGTH, IOP_LOAD_RUN, &load);
+    if (load.end != IOP_LOAD_DONE) {
+        char detail[300];
+        IopLoadSay(&load, detail, sizeof(detail));
+        if (load.end == IOP_LOAD_HUNG) {
+            ReportSkip(SUITE, LOAD, REPORT_REASON_CRASHED, detail);
+        } else {
+            CHECK_TRUE(SUITE, LOAD, CHECK_NONE, false, "%s; sbv_patch_enable_lmb gave %d", detail,
+                       patched);
+        }
+        static const char WHY[] = "the test module's load did not end in this run";
+        if (ReportStart(SUITE, ARGS)) {
+            ReportSkip(SUITE, ARGS, REPORT_REASON_DEPENDS, WHY);
+        }
+        if (ReportStart(SUITE, ARGV0)) {
+            ReportSkip(SUITE, ARGV0, REPORT_REASON_DEPENDS, WHY);
+        }
+        return;
+    }
+    CHECK_TRUE(SUITE, LOAD, CHECK_NONE, load.id > 0 && load.result == IOP_RESIDENT_END,
+               "LOADFILE's load of the %u-byte module from a buffer gave id %d, the module's "
+               "start %d (resident is %d); sbv_patch_enable_lmb gave %d",
+               size_amberlith_iop_irx, load.id, load.result, IOP_RESIDENT_END, patched);
     g_iop.bound = BindServer();
     if (!g_iop.bound) {
         SkipUnbound(ARGS);
@@ -208,11 +208,34 @@ static void CheckLoadMissing(void) {
     if (!ReportStart(SUITE, FAIL)) {
         return;
     }
-    const int missing = SifLoadModule("host:none.irx", 0, NULL);
+    IopLoadOutcome loads[2];
+    IopLoadPath(&g_iop.loads[1], "host:none.irx", IOP_LOAD_RUN, &loads[0]);
     static unsigned char NOT_A_MODULE[64] __attribute__((aligned(16)));
     memset(NOT_A_MODULE, 'x', sizeof(NOT_A_MODULE));
-    int result = 0;
-    const int junk = SifExecModuleBuffer(NOT_A_MODULE, sizeof(NOT_A_MODULE), 0, NULL, &result);
+    IopLoadBuffer(&g_iop.loads[2], NOT_A_MODULE, sizeof(NOT_A_MODULE), nullptr, 0, IOP_LOAD_RUN,
+                  &loads[1]);
+    static const char *const WHAT[2] = { "host:none.irx", "the buffer of 64 'x'" };
+    for (int i = 0; i < 2; ++i) {
+        if (loads[i].end == IOP_LOAD_DONE) {
+            continue;
+        }
+        char said[300];
+        IopLoadSay(&loads[i], said, sizeof(said));
+        char detail[360];
+        snprintf(detail, sizeof(detail), "%s: %s", WHAT[i], said);
+        if (loads[i].end == IOP_LOAD_HUNG) {
+            ReportSkip(SUITE, FAIL, REPORT_REASON_CRASHED, detail);
+        } else {
+            CHECK_TRUE(SUITE, FAIL, CHECK_NONE, false, "%s", detail);
+        }
+        if (ReportStart(SUITE, ERRORS)) {
+            ReportSkip(SUITE, ERRORS, REPORT_REASON_DEPENDS,
+                       "a load of the case before did not end");
+        }
+        return;
+    }
+    const int missing = loads[0].id;
+    const int junk = loads[1].id;
     CHECK_TRUE(SUITE, FAIL, CHECK_NONE, missing < 0 && junk < 0,
                "host:none.irx gave %d, the buffer of 64 'x' %d; both should be negative", missing,
                junk);
@@ -286,16 +309,11 @@ static void CheckRoundtrip(void) {
 }
 
 void RunPs2Iop(void) {
-    g_iop.vblanks = 0;
-    g_iop.handler = AddIntcHandler(INTC_VBLANK_S, CountVblank, -1);
-    EnableIntc(INTC_VBLANK_S);
+    IopWaitsBegin();
     SifInitRpc(0);
     CheckSifInit();
     CheckLoadStart();
     CheckLoadMissing();
     CheckRoundtrip();
-    DisableIntc(INTC_VBLANK_S);
-    if (g_iop.handler >= 0) {
-        RemoveIntcHandler(INTC_VBLANK_S, g_iop.handler);
-    }
+    IopWaitsEnd();
 }

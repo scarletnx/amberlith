@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "autotestsref.h"
+#include "iopload.h"
 #include "report.h"
 
 // The largest output the console printed for one of the suite's programs is 93677 bytes
@@ -33,20 +34,8 @@
 #define AT_IOP_CAPTURE (16u * 1024u)
 // The EE's addresses as the IOP's DMA takes them: physical
 #define AT_PHYSICAL 0x1FFFFFFFu
-// The IOP's servers a load from a buffer asks, as ps2sdk's SifExecModuleBuffer does (iopheap.c,
-// loadfile.c): the heap's, function 1 an allocation and 2 its release, and LOADFILE's
-#define AT_IOP_HEAP 0x80000003u
-#define AT_IOP_HEAP_ALLOC 1
-#define AT_IOP_HEAP_FREE 2
-#define AT_IOP_LOADFILE 0x80000006u
-// Every wait for the IOP counts vertical blanks and the EE's cycles (294.912 MHz, its COP0 Count),
-// as the iop step's do (ps2/iop.c), and ends at the first limit reached: two seconds for a bind, an
-// allocation or the module's copy, ten for a module's load and its program's run, whose longest
-// on the console's side is a few lines' printing
+// A second in vertical blanks (NTSC), for a hang's sentence
 #define AT_IOP_VBLANKS 60u
-#define AT_IOP_CYCLES 294912000u
-#define AT_IOP_WAIT 2u
-#define AT_IOP_RUN 10u
 // The loads kept apart: one that never answered keeps its client, its call's buffer and its
 // block, which the IOP may still write, until its answer comes. ps2sdk has 32 RPC packets in all,
 // and a call without its answer holds one
@@ -72,22 +61,15 @@ static struct {
     size_t derived_count;
     char console[AT_CAPTURE];
     // Whether the BIOS's LOADFILE takes a module from a buffer yet (ps2sdk's sbv_patch_enable_lmb,
-    // with what it gave), and the vertical blanks counted while the IOP's programs run
+    // with what it gave)
     bool iop_ready;
     int iop_patch;
-    volatile uint32_t iop_vblanks;
-    // An IOP program's load: its clients of the heap's server and of LOADFILE, the buffers of their
-    // calls, the module's address on the IOP while it is not released, where the program's block
-    // lands, and the program and step it holds the load for while a call of it has no answer
+    // An IOP program's load (iopload.h), where the program's block lands, and the program and step
+    // it holds the load for while a call of it has no answer
     struct {
-        SifRpcClientData_t heap;
-        SifRpcClientData_t loadfile;
-        bool bound;
-        uint32_t module;
+        IopLoad load;
         char held[64];
         char step[16];
-        alignas(64) uint32_t word[16];
-        alignas(64) struct _lf_module_buffer_load_arg call;
         alignas(64) unsigned char block[AT_IOP_HEAD + AT_IOP_CAPTURE];
     } iop[AT_IOP_LOADS];
 } g_autotests;
@@ -238,53 +220,6 @@ static const char *Caught(void (*program)(void)) {
     return g_autotests.capture;
 }
 
-static int CountVblank(int cause) {
-    ++g_autotests.iop_vblanks;
-    ExitHandler();
-    return 0;
-}
-
-static uint32_t Cycles(void) {
-    uint32_t count;
-    __asm__ volatile("mfc0 %0, $9" : "=r"(count));
-    return count;
-}
-
-// A wait for the IOP: when it began, and its limit in seconds
-typedef struct {
-    uint32_t vblanks;
-    uint32_t cycles;
-    uint32_t seconds;
-} AtIopWait;
-
-static AtIopWait WaitFrom(uint32_t seconds) {
-    return (AtIopWait){ g_autotests.iop_vblanks, Cycles(), seconds };
-}
-
-static bool WaitOver(const AtIopWait *wait) {
-    return g_autotests.iop_vblanks - wait->vblanks >= wait->seconds * AT_IOP_VBLANKS ||
-           Cycles() - wait->cycles >= wait->seconds * AT_IOP_CYCLES;
-}
-
-// How a step of a load ended: the IOP answered, ps2sdk or the IOP refused it (a failure, with the
-// value in the detail), or the wait's limit came first
-typedef enum {
-    AT_IOP_ANSWERED,
-    AT_IOP_REFUSED,
-    AT_IOP_SILENT,
-} AtIopAnswer;
-
-// Waits until the call or bind under way on @p client ends, @p seconds at most
-static AtIopAnswer Answer(SifRpcClientData_t *client, uint32_t seconds) {
-    const AtIopWait wait = WaitFrom(seconds);
-    while (SifCheckStatRpc(client) != 0) {
-        if (WaitOver(&wait)) {
-            return AT_IOP_SILENT;
-        }
-    }
-    return AT_IOP_ANSWERED;
-}
-
 // What CaughtIop hands back beside the text: the program's output, a failure, or a wait that
 // reached its limit, each with its sentence in g_autotests.detail
 typedef enum {
@@ -307,7 +242,7 @@ static AtIopEnd Hung(size_t load, const AtIopProgram *program, const char *step,
     // A console's LOADFILE runs one start at a time: behind a program that never returned, the
     // next one's never begins
     for (size_t i = 0u; i < AT_IOP_LOADS && wrote > 0 && (size_t)wrote < sizeof(g_autotests.detail); ++i) {
-        if (i != load && SifCheckStatRpc(&g_autotests.iop[i].loadfile) != 0) {
+        if (i != load && IopLoadBusy(&g_autotests.iop[i].load)) {
             snprintf(g_autotests.detail + wrote, sizeof(g_autotests.detail) - (size_t)wrote,
                      "; %s, hung in the %s before it, has not come back either", g_autotests.iop[i].held,
                      g_autotests.iop[i].step);
@@ -317,18 +252,9 @@ static AtIopEnd Hung(size_t load, const AtIopProgram *program, const char *step,
     return AT_IOP_HUNG;
 }
 
-// One call of the heap's server on @p load, its word sent and its answer's word in the same place
-static AtIopAnswer Heap(size_t load, int function, uint32_t word, int *called) {
-    SifRpcClientData_t *const heap = &g_autotests.iop[load].heap;
-    uint32_t *const buffer = g_autotests.iop[load].word;
-    buffer[0] = word;
-    *called = SifCallRpc(heap, function, SIF_RPC_M_NOWAIT, buffer, 4, buffer, 4, nullptr, nullptr);
-    return *called < 0 ? AT_IOP_REFUSED : Answer(heap, AT_IOP_WAIT);
-}
-
 // Loads @p program's module from its buffer as ps2sdk's SifExecModuleBuffer does, each of its
-// waits polled to a limit, and hands back what it printed, or nullptr with the reason in
-// g_autotests.detail and what kind of reason in @p end
+// waits polled to a limit (iopload.h), and hands back what it printed, or nullptr with the reason
+// in g_autotests.detail and what kind of reason in @p end
 static const char *CaughtIop(const AtIopProgram *program, AtIopEnd *end) {
     if (!g_autotests.iop_ready) {
         SifInitRpc(0);
@@ -338,8 +264,7 @@ static const char *CaughtIop(const AtIopProgram *program, AtIopEnd *end) {
     *end = AT_IOP_FAILED;
     // A load none of whose calls waits for an answer
     size_t load = 0u;
-    while (load < AT_IOP_LOADS && (SifCheckStatRpc(&g_autotests.iop[load].heap) != 0 ||
-                                   SifCheckStatRpc(&g_autotests.iop[load].loadfile) != 0)) {
+    while (load < AT_IOP_LOADS && IopLoadBusy(&g_autotests.iop[load].load)) {
         ++load;
     }
     if (load == AT_IOP_LOADS) {
@@ -350,122 +275,40 @@ static const char *CaughtIop(const AtIopProgram *program, AtIopEnd *end) {
         *end = AT_IOP_NOT_LOADED;
         return nullptr;
     }
-    SifRpcClientData_t *const heap = &g_autotests.iop[load].heap;
-    SifRpcClientData_t *const loadfile = &g_autotests.iop[load].loadfile;
-    uint32_t *const word = g_autotests.iop[load].word;
-    int called = 0;
-    if (!g_autotests.iop[load].bound) {
-        if (SifBindRpc(heap, (int)AT_IOP_HEAP, SIF_RPC_M_NOWAIT) >= 0 &&
-            Answer(heap, AT_IOP_WAIT) == AT_IOP_SILENT) {
-            *end = Hung(load, program, "bind", AT_IOP_WAIT,
-                        "the bind to the IOP heap's server did not end");
-            return nullptr;
-        }
-        if (SifBindRpc(loadfile, (int)AT_IOP_LOADFILE, SIF_RPC_M_NOWAIT) >= 0 &&
-            Answer(loadfile, AT_IOP_WAIT) == AT_IOP_SILENT) {
-            *end = Hung(load, program, "bind", AT_IOP_WAIT, "the bind to LOADFILE's server did not end");
-            return nullptr;
-        }
-        if (heap->server == nullptr || loadfile->server == nullptr) {
-            const bool no_heap = heap->server == nullptr;
-            snprintf(g_autotests.detail, sizeof(g_autotests.detail),
-                     "the IOP has no %s to bind to (0x%08x)",
-                     no_heap ? "heap server" : "LOADFILE", no_heap ? AT_IOP_HEAP : AT_IOP_LOADFILE);
-            return nullptr;
-        }
-        g_autotests.iop[load].bound = true;
-    }
-    // The module of a load whose answer came after its wait's limit is still the IOP's
-    if (g_autotests.iop[load].module != 0u) {
-        if (Heap(load, AT_IOP_HEAP_FREE, g_autotests.iop[load].module, &called) == AT_IOP_SILENT) {
-            *end = Hung(load, program, "release", AT_IOP_WAIT,
-                        "the IOP heap's server did not answer the release of the module before it");
-            return nullptr;
-        }
-        g_autotests.iop[load].module = 0u;
-    }
     unsigned char *const block = g_autotests.iop[load].block;
     memset(block, 0, sizeof(g_autotests.iop[load].block));
     SyncDCache(block, block + sizeof(g_autotests.iop[load].block) - 1u);
-    // The module to the IOP's memory, whole quadwords
-    const uint32_t size = (*program->size + 15u) & ~15u;
-    switch (Heap(load, AT_IOP_HEAP_ALLOC, size, &called)) {
-    case AT_IOP_SILENT:
-        *end = Hung(load, program, "allocation", AT_IOP_WAIT, "the IOP heap's server did not answer");
-        return nullptr;
-    case AT_IOP_REFUSED:
-        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
-                 "the call of the IOP heap's server for its %lu-byte module gave %d", (unsigned long)size,
-                 called);
-        return nullptr;
-    case AT_IOP_ANSWERED:
-        break;
-    }
-    InvalidDCache(word, (unsigned char *)word + sizeof(g_autotests.iop[load].word) - 1u);
-    const uint32_t module = word[0];
-    if (module == 0u) {
-        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
-                 "the IOP's heap has no %lu bytes for its module", (unsigned long)size);
-        return nullptr;
-    }
-    g_autotests.iop[load].module = module;
-    SifDmaTransfer_t transfer = {
-        .src = (void *)program->irx,
-        .dest = (void *)(uintptr_t)module,
-        .size = (int)size,
-        .attr = 0,
-    };
-    SifWriteBackDCache((void *)program->irx, (int)size);
-    const int copy = (int)SifSetDma(&transfer, 1);
-    if (copy == 0) {
-        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
-                 "the SIF took no transfer of its %lu-byte module to the IOP", (unsigned long)size);
-        return nullptr;
-    }
-    const AtIopWait copying = WaitFrom(AT_IOP_WAIT);
-    while (SifDmaStat(copy) >= 0) {
-        if (WaitOver(&copying)) {
-            *end = Hung(load, program, "copy", AT_IOP_WAIT,
-                        "the SIF's transfer of the module to the IOP did not end");
-            return nullptr;
-        }
-    }
-    // LOADFILE's load of it, with where its output goes
-    struct _lf_module_buffer_load_arg *const call = &g_autotests.iop[load].call;
-    *call = (struct _lf_module_buffer_load_arg){ 0 };
-    call->p.ptr = (void *)(uintptr_t)module;
-    call->q.arg_len = 1 + snprintf(call->args, sizeof(call->args), "amberlith.out=%08x",
-                                   (unsigned)((uintptr_t)block & AT_PHYSICAL));
-    called = SifCallRpc(loadfile, LF_F_MOD_BUF_LOAD, SIF_RPC_M_NOWAIT, call, sizeof(*call), call, 8,
-                        nullptr, nullptr);
-    if (called < 0) {
-        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
-                 "the call of LOADFILE for its %u-byte module gave %d", *program->size, called);
-        return nullptr;
-    }
-    const AtIopAnswer loaded = Answer(loadfile, AT_IOP_RUN);
+    char args[32];
+    const int arg_len = 1 + snprintf(args, sizeof(args), "amberlith.out=%08x",
+                                     (unsigned)((uintptr_t)block & AT_PHYSICAL));
+    IopLoadOutcome outcome;
+    IopLoadBuffer(&g_autotests.iop[load].load, program->irx, *program->size, args, arg_len,
+                  IOP_LOAD_RUN, &outcome);
     InvalidDCache(block, block + sizeof(g_autotests.iop[load].block) - 1u);
     uint32_t head[4];
     memcpy(head, block, sizeof(head));
-    if (loaded == AT_IOP_SILENT) {
-        // Which of the block's heads came says how far the module got
-        if (head[0] == AT_IOP_STARTED) {
-            *end = Hung(load, program, "run", AT_IOP_RUN, "the module's start began and did not return");
+    if (outcome.end == IOP_LOAD_HUNG) {
+        // In LOADFILE's load, which of the block's heads came says how far the module got
+        if (strcmp(outcome.step, "load") != 0) {
+            *end = Hung(load, program, outcome.step, outcome.limit, outcome.why);
+        } else if (head[0] == AT_IOP_STARTED) {
+            *end = Hung(load, program, "run", outcome.limit,
+                        "the module's start began and did not return");
         } else if (head[0] == AT_IOP_MAGIC) {
-            *end = Hung(load, program, "answer", AT_IOP_RUN,
+            *end = Hung(load, program, "answer", outcome.limit,
                         "the program's output came back and LOADFILE's answer did not");
         } else {
-            *end = Hung(load, program, "load", AT_IOP_RUN,
+            *end = Hung(load, program, "load", outcome.limit,
                         "LOADFILE took the call and the module's start did not begin");
         }
         return nullptr;
     }
-    InvalidDCache(call, (unsigned char *)call + sizeof(*call) - 1u);
-    const int id = call->p.result;
-    const int result = call->q.modres;
-    if (Heap(load, AT_IOP_HEAP_FREE, module, &called) != AT_IOP_SILENT) {
-        g_autotests.iop[load].module = 0u;
+    if (outcome.end == IOP_LOAD_FAILED) {
+        snprintf(g_autotests.detail, sizeof(g_autotests.detail), "%s", outcome.why);
+        return nullptr;
     }
+    const int id = outcome.id;
+    const int result = outcome.result;
     if (id < 0) {
         snprintf(g_autotests.detail, sizeof(g_autotests.detail),
                  "LOADFILE's load of its %u-byte module from a buffer gave %d (sbv_patch_enable_lmb "
@@ -494,9 +337,7 @@ static const char *CaughtIop(const AtIopProgram *program, AtIopEnd *end) {
 }
 
 void AtRunIop(const char *suite, const AtIopProgram *programs, size_t count) {
-    g_autotests.iop_vblanks = 0u;
-    const int handler = AddIntcHandler(INTC_VBLANK_S, CountVblank, -1);
-    EnableIntc(INTC_VBLANK_S);
+    IopWaitsBegin();
     for (size_t i = 0u; i < count; ++i) {
         const AtIopProgram *const program = &programs[i];
         if (!ReportStart(suite, program->name)) {
@@ -517,10 +358,7 @@ void AtRunIop(const char *suite, const AtIopProgram *programs, size_t count) {
         ReportCaseFrom(suite, program->name, CHECK_EXACT, REPORT_FROM_CONSOLE, same,
                        same ? nullptr : g_autotests.detail);
     }
-    DisableIntc(INTC_VBLANK_S);
-    if (handler >= 0) {
-        RemoveIntcHandler(INTC_VBLANK_S, handler);
-    }
+    IopWaitsEnd();
 }
 
 void AtRun(const AtProgram *programs, size_t count) {
