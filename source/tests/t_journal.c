@@ -14,6 +14,7 @@
 
 #ifdef AMBERLITH_HOST
 #include <fcntl.h>
+#include <pthread.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -23,6 +24,7 @@
 #include "../append.h"
 #include "../bans.h"
 #include "../check.h"
+#include "../cores.h"
 #include "../cpuref.h"
 #include "../hang.h"
 #include "../journal.h"
@@ -1478,6 +1480,106 @@ static void CheckModeWords(void) {
                    ModeFromText("hang").hang && !ModeFromText("hang").retry &&
                    !ModeFromText("hang").fatal,
                "key \"%.60s\"; said \"%.240s\"", hang_key, hang_said);
+
+    // One thread of one core is asked for by name, in any case, never by another word or by
+    // none; it is a run of its own, and the start screen's choice of the rest leaves it the file's.
+    const RunMode one_core = ModeFromText("quick Deterministic cpu");
+    char one_key[JOURNAL_MODE_MAX];
+    char one_said[REPORT_NOTE_MAX + 1];
+    char one_words[JOURNAL_MODE_MAX];
+    ModeKey(one_key, sizeof(one_key), &one_core);
+    ModeDescribe(one_said, sizeof(one_said), &one_core, MODE_FAMILY_CPU);
+    ModeFormat(one_words, sizeof(one_words), &one_core);
+    const RunMode chosen = ModeWithChosen(one_core, "screen cpu libc quick");
+    CHECK_TRUE(SUITE, "the word deterministic asks for one thread of one core, and no other does",
+               CHECK_NONE,
+               one_core.deterministic && one_core.unknown_count == 0u && !plain.deterministic &&
+                   !ModeFromText("quick all stress notime retry hang").deterministic &&
+                   ModeFromText("quick determinist").unknown_count == 1u &&
+                   strcmp(one_key, "cpu deterministic") == 0 &&
+                   strcmp(one_words, "quick cpu deterministic") == 0 &&
+                   strcmp(one_said, "mode: quick, from the mode file; pictures of failures only; "
+                                    "families cpu; " MODE_DETERMINISTIC_SAID) == 0 &&
+                   chosen.deterministic && ModeFromText(one_words).deterministic,
+               "word %d, unknown %u, key \"%.60s\", written \"%.60s\", after the screen %d; said "
+               "\"%.240s\"",
+               (int)one_core.deterministic, (unsigned)one_core.unknown_count, one_key, one_words,
+               (int)chosen.deterministic, one_said);
+}
+
+/// What CheckCoresRun's parts leave: how often each was done, and whether on the caller's thread.
+typedef struct {
+    uint32_t done[CORES_MAX + 2u];
+#ifdef AMBERLITH_HOST
+    pthread_t caller;
+    bool on_caller[CORES_MAX + 2u];
+#endif
+} CoresSeen;
+
+static void CoresPartSeen(uint32_t part, void *context) {
+    CoresSeen *const seen = (CoresSeen *)context;
+    if (part < CORES_MAX + 2u) {
+        ++seen->done[part];
+#ifdef AMBERLITH_HOST
+        seen->on_caller[part] = pthread_equal(pthread_self(), seen->caller) != 0;
+#endif
+    }
+}
+
+/// The cores a run's work is spread over (cores.h): the machine's, CORES_MAX at most, one for a
+/// frontend that names none and one whatever the machine under deterministic; and the work shared
+/// out, each part done once, the first on the caller's thread and, on a PC, every other on a
+/// thread of its own. The run's own count is put back.
+static void CheckCoresRun(void) {
+    const uint32_t run_cores = CoresCount();
+    const bool run_deterministic = CoresDeterministic();
+    CoresAsk(0u, false);
+    const uint32_t none = CoresCount();
+    CoresAsk(1u, false);
+    const uint32_t one = CoresCount();
+    CoresAsk(2u, false);
+    const uint32_t two = CoresCount();
+    CoresAsk(CORES_MAX + 5u, false);
+    const uint32_t many = CoresCount();
+    const bool plain = !CoresDeterministic();
+    CoresAsk(CORES_MAX, true);
+    const uint32_t asked_one = CoresCount();
+    const bool deterministic = CoresDeterministic();
+    CoresAsk(run_cores, run_deterministic);
+    const bool counts = none == 1u && one == 1u && two == 2u && many == CORES_MAX && plain &&
+                        asked_one == 1u && deterministic && CoresCount() == run_cores &&
+                        CoresDeterministic() == run_deterministic;
+    bool shared = true;
+    uint32_t threads_at_most = 0;
+#ifdef AMBERLITH_HOST
+    // Real threads only where the build is known to have them: a console's frontend that names
+    // no cores has started none for a case's work, and this check does not start its first.
+    for (uint32_t parts = 1; parts <= CORES_MAX + 2u; ++parts) {
+        CoresSeen seen;
+        memset(&seen, 0, sizeof(seen));
+        seen.caller = pthread_self();
+        const uint32_t ran = parts < CORES_MAX ? parts : CORES_MAX;
+        const uint32_t threads = CoresRun(parts, CoresPartSeen, &seen);
+        threads_at_most = threads > threads_at_most ? threads : threads_at_most;
+        shared = shared && threads == ran - 1u && seen.on_caller[0];
+        for (uint32_t part = 0; part < CORES_MAX + 2u; ++part) {
+            shared = shared && seen.done[part] == (part < ran ? 1u : 0u) &&
+                     (part == 0u || part >= ran || !seen.on_caller[part]);
+        }
+    }
+#else
+    CoresSeen seen;
+    memset(&seen, 0, sizeof(seen));
+    shared = CoresRun(1u, CoresPartSeen, &seen) == 0u && seen.done[0] == 1u && seen.done[1] == 0u;
+#endif
+    CHECK_TRUE(SUITE, "a run's work is spread over the machine's cores, and deterministic makes "
+                      "them one",
+               CHECK_NONE, counts && shared,
+               "cores for a machine of 0, 1, 2 and %u: %u, %u, %u, %u; deterministic %u; put back "
+               "%u; each part done once on its own thread %d, %u threads at most",
+               (unsigned)(CORES_MAX + 5u), (unsigned)none, (unsigned)one, (unsigned)two,
+               (unsigned)many, (unsigned)asked_one, (unsigned)CoresCount(), (int)shared,
+               (unsigned)threads_at_most);
 }
 
 // The judge's own ban lines: one on eden for every version, one at two versions, one inside bounds,
@@ -1741,6 +1843,10 @@ static const RunnerStep RELAUNCH_STEPS[] = {
     { "after", RelaunchSecondStep, 0, false, true },
 };
 
+/// The cores the next launch's frontend names (runner.h): none, as every launch but
+/// CheckLaunchCores' has it.
+static uint32_t launch_cores;
+
 /// One launch of a run of @p steps under @p root, its folder runs/@p hash: the status waitpid
 /// gives, or -1 when there was none.
 static int LaunchOnce(const char *root, const RunnerStep *steps, size_t step_count,
@@ -1753,6 +1859,7 @@ static int LaunchOnce(const char *root, const RunnerStep *steps, size_t step_cou
     frontend.steps = steps;
     frontend.step_count = step_count;
     frontend.step_done = RelaunchStepDone;
+    frontend.cores = launch_cores;
     // Nothing of this run's own may be left in a buffer for the launch to write a second time.
     fflush(NULL);
     const pid_t pid = fork();
@@ -2123,6 +2230,94 @@ static void CheckCancelSteps(const char *scratch) {
                read && strlen(report) > 200u ? report + strlen(report) - 200u : report);
 }
 
+/// What a step sees of the cores, for CheckLaunchCores.
+static void CoresStep(void) {
+    ReportNote("cores step: %u threads, deterministic %d", (unsigned)CoresCount(),
+               (int)CoresDeterministic());
+}
+
+static const RunnerStep CORES_STEPS[] = {
+    { "cores", CoresStep, 0, false, false },
+};
+
+/// One launch of CORES_STEPS on a frontend that names @p cores, its mode file @p words: the report
+/// into @p report, and whether the launch ended well. Everything it wrote goes again.
+static bool LaunchCores(const char *scratch, uint32_t cores, const char *words, char *report,
+                        size_t report_size) {
+    char root[256];
+    char path[320];
+    snprintf(root, sizeof(root), "%.200s/cores", scratch);
+    mkdir(root, 0777);
+    snprintf(path, sizeof(path), "%s/mode", root);
+    const bool moded = JournalWriteFile(path, words);
+    launch_cores = cores;
+    const int status =
+        LaunchOnce(root, CORES_STEPS, sizeof(CORES_STEPS) / sizeof(CORES_STEPS[0]), "cores");
+    launch_cores = 0u;
+    snprintf(path, sizeof(path), "%s/runs/cores/report.jsonl", root);
+    report[0] = '\0';
+    const bool read = JournalReadFile(path, report, report_size, NULL) > 0;
+    snprintf(path, sizeof(path), "%s/crashes", root);
+    char list[8];
+    if (JournalReadFile(path, list, sizeof(list), NULL) < 0) {
+        (void)JournalWriteFile(path, "");
+    }
+    static const char *const FILES[] = { "runs/cores/report.jsonl", "runs/cores/journal", "crashes",
+                                         "last-run", "mode" };
+    bool gone = true;
+    for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]); ++i) {
+        snprintf(path, sizeof(path), "%s/%s", root, FILES[i]);
+        gone = remove(path) == 0 && gone;
+    }
+    static const char *const FOLDERS[] = { "runs/cores", "runs", "" };
+    for (size_t i = 0; i < sizeof(FOLDERS) / sizeof(FOLDERS[0]); ++i) {
+        snprintf(path, sizeof(path), "%s/%s", root, FOLDERS[i]);
+        gone = rmdir(path) == 0 && gone;
+    }
+    return moded && status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0 && read && gone;
+}
+
+/// A launch's cores are its frontend's unless the mode file says deterministic, and the report
+/// says which: the count a case's work is spread over on a frontend that names two; under the
+/// word, one, with the mode line's clause and no count; and on a frontend that names none, with
+/// the word, that it changes nothing there, where without it the report says nothing of cores.
+static void CheckLaunchCores(const char *scratch) {
+    static char spread[8192];
+    static char one[8192];
+    static char unspread[8192];
+    static char silent[8192];
+    const bool ran = LaunchCores(scratch, 2u, "quick\n", spread, sizeof(spread)) &&
+                     LaunchCores(scratch, 2u, "quick deterministic\n", one, sizeof(one)) &&
+                     LaunchCores(scratch, 0u, "quick deterministic\n", unspread, sizeof(unspread)) &&
+                     LaunchCores(scratch, 0u, "quick\n", silent, sizeof(silent));
+    static const char COUNT[] = "cores: a case's work is spread over 2 threads at once; the mode "
+                                "word deterministic makes it one";
+    static const char NOTHING[] = "deterministic: this build spreads no case's work over its "
+                                  "machine's cores yet, so the word changes nothing a case does "
+                                  "here";
+    const bool spread_right = Occurrences(spread, COUNT) == 1u &&
+                              Occurrences(spread, "cores step: 2 threads, deterministic 0") == 1u &&
+                              Occurrences(spread, MODE_DETERMINISTIC_SAID) == 0u;
+    const bool one_right = Occurrences(one, "cores: a case's work") == 0u &&
+                           Occurrences(one, "cores step: 1 threads, deterministic 1") == 1u &&
+                           Occurrences(one, MODE_DETERMINISTIC_SAID) == 1u &&
+                           Occurrences(one, NOTHING) == 0u;
+    const bool unspread_right =
+        Occurrences(unspread, NOTHING) == 1u &&
+        Occurrences(unspread, "cores step: 1 threads, deterministic 1") == 1u &&
+        Occurrences(unspread, MODE_DETERMINISTIC_SAID) == 1u;
+    const bool silent_right = Occurrences(silent, "cores: ") == 0u &&
+                              Occurrences(silent, "deterministic: ") == 0u &&
+                              Occurrences(silent, "cores step: 1 threads, deterministic 0") == 1u;
+    CHECK_TRUE(SUITE, "a launch spreads its work over its frontend's cores, one under "
+                      "deterministic, and its report says which",
+               CHECK_NONE, ran && spread_right && one_right && unspread_right && silent_right,
+               "launches %d; two cores %d, two under the word %d, none under the word %d, none "
+               "%d; the first report ends \"...%.200s\"",
+               (int)ran, (int)spread_right, (int)one_right, (int)unspread_right, (int)silent_right,
+               strlen(spread) > 200u ? spread + strlen(spread) - 200u : spread);
+}
+
 /// The same run with its first launch stopped by a runner at its limit, which the runner says in
 /// the journal: the next launch skips the case as timeout with the runner's numbers, counts it
 /// with the skips and leaves the crash list alone, so the run after starts the case again.
@@ -2313,11 +2508,13 @@ void RunSupportJournal(const char *scratch) {
     ReportSetSkipSuites(NULL, 0u);
 #endif
     CheckModeWords();
+    CheckCoresRun();
 #ifdef AMBERLITH_HOST
     CheckRelaunch(scratch);
     CheckRelaunchBanned(scratch);
     CheckRelaunchSkipped(scratch);
     CheckRelaunchTimeout(scratch);
     CheckCancelSteps(scratch);
+    CheckLaunchCores(scratch);
 #endif
 }

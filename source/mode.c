@@ -102,6 +102,10 @@ static void Take(RunMode *mode, const char *word, bool cut) {
             mode->no_journal = true;
             return;
         }
+        if (strcmp(word, "deterministic") == 0) {
+            mode->deterministic = true;
+            return;
+        }
         if (strcmp(word, "noprogress") == 0) {
             mode->no_progress = true;
             return;
@@ -744,6 +748,10 @@ static void Describe(char *out, size_t out_size, const RunMode *mode, uint32_t p
                  "; hooks: on the console, fs, time, pl, ngc, nsd, pctl, audio and codec asked "
                  "through the SDK's functions");
     }
+    if (mode->deterministic) {
+        const size_t used = strlen(out);
+        snprintf(out + used, out_size - used, "; %s", MODE_DETERMINISTIC_SAID);
+    }
     if (mode->machine[0] != '\0') {
         const size_t used = strlen(out);
         snprintf(out + used, out_size - used, "; machine %s, %s%s", mode->machine,
@@ -1022,6 +1030,9 @@ size_t ModeKey(char *out, size_t out_size, const RunMode *mode) {
         { (mode->families_named & MODE_FAMILY_CPU) != 0u, "cpu" },
         { shape_off[WIMSY_SHAPE_CROWD], shape_words[WIMSY_SHAPE_CROWD] },
         { (mode->families_named & MODE_FAMILY_DEMO) != 0u, "demo" },
+        // One thread does the work every core does without it, and the cases that ask a second
+        // thread are skipped: another run.
+        { mode->deterministic, "deterministic" },
         { (mode->families_named & MODE_FAMILY_DISPLAY) != 0u, "display" },
         // It changes no case, but the mode line says what it does now: a run that has it says so.
         { mode->fatal, "fatal" },
