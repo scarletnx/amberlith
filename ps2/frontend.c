@@ -45,7 +45,12 @@ static void RunReferenceSteps(void) {
 // EE's programs, then the IOP's, each a module the EE loads
 static void RunPs2AutotestsCpu(void) {
     AtRun(AT_CPU, AT_CPU_COUNT);
-    AtRunIop(AT_IOP_CPU, AT_IOP_CPU_COUNT);
+    AtRunIop("ps2autotests", AT_IOP_CPU, AT_IOP_CPU_COUNT);
+}
+
+// Its kernel area, the IOP's programs: a suite of its own, since a suite has one family
+static void RunPs2AutotestsKernel(void) {
+    AtRunIop("ps2autotests-kernel", AT_IOP_KERNEL, AT_IOP_KERNEL_COUNT);
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, then the IOP's,
@@ -59,6 +64,7 @@ static const RunnerStep STEPS[] = {
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
     { "clocks", RunClocks, MODE_FAMILY_CLOCKS, false, true },
     { "ps2autotests", RunPs2AutotestsCpu, MODE_FAMILY_CPU, false, true },
+    { "ps2autotests-kernel", RunPs2AutotestsKernel, MODE_FAMILY_KERNEL, false, true },
     { "iop", RunPs2Iop, MODE_FAMILY_KERNEL, false, false },
 };
 

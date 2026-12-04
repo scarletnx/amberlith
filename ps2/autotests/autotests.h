@@ -57,11 +57,15 @@ typedef struct {
 extern const AtIopProgram AT_IOP_CPU[];
 extern const size_t AT_IOP_CPU_COUNT;
 
-/// Each of @p count IOP programs as one case of the suite `ps2autotests`, named as the suite names
-/// it: its module loaded from its buffer with SifExecModuleBuffer, as the suite's runner loaded the
+/// The IOP programs of the kernel area (kernel/iop), in the suite's order
+extern const AtIopProgram AT_IOP_KERNEL[];
+extern const size_t AT_IOP_KERNEL_COUNT;
+
+/// Each of @p count IOP programs as one case of @p suite (`ps2autotests` for the cpu area,
+/// `ps2autotests-kernel` for the kernel area: a suite has one family), named as the suite names it: its module loaded from its buffer with SifExecModuleBuffer, as the suite's runner loaded the
 /// IRX, its printf caught there (at_iop.c) and sent back over the SIF when its start returns, then
 /// judged exactly against the console's output.
-void AtRunIop(const AtIopProgram *programs, size_t count);
+void AtRunIop(const char *suite, const AtIopProgram *programs, size_t count);
 
 /// Each of @p count programs as one case of the suite `ps2autotests`, named as the suite names it:
 /// run on a thread of its own at priority 0x40 with a 32 KiB stack while this one waits, as the

@@ -22,6 +22,7 @@ static const struct {
     // A console's own suite: each program against what the console printed for it, its .expected
     // (docs/Autotests.md)
     { "ps2autotests", REPORT_FROM_CONSOLE },
+    { "ps2autotests-kernel", REPORT_FROM_CONSOLE },
     // A console's own suite: each program against what a console printed for it, its psx.log
     // (docs/Autotests.md)
     { "ps1tests", REPORT_FROM_CONSOLE },

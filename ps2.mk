@@ -49,6 +49,12 @@ IOP_OBJECTS := $(BUILD)/iop/imports.o $(BUILD)/iop/amberlith_iop.o
 # own, as the suite built it, with at_iop.c's start around it and its folder's imports.lst, made an
 # array as the test module is, at_iop_<folder>_<program>_irx
 AT_IOP_PROGRAMS := cpu/alu cpu/branch cpu/branchdelay cpu/hilodelay cpu/lsu cpu/lsudelay cpu/muldiv
+# The kernel area's, in the suite's order; a folder's *-common.c is linked into each of its modules
+AT_IOP_PROGRAMS += kernel/eventflag/delete kernel/eventflag/poll kernel/interrupt/register \
+                   kernel/interrupt/release kernel/libc/sprintf kernel/libc/strtok kernel/messagebox/poll \
+                   kernel/messagebox/receive kernel/messagebox/send kernel/thread/cancelwakeup \
+                   kernel/thread/create kernel/thread/delete kernel/thread/releasewait kernel/thread/stat \
+                   kernel/vpool/create kernel/vpool/pallocate
 AT_IOP_OBJECTS  := $(patsubst %,$(BUILD)/at-iop/%_irx.o,$(AT_IOP_PROGRAMS))
 OBJECTS         += $(AT_IOP_OBJECTS)
 
@@ -99,21 +105,27 @@ $(BUILD)/iop/amberlith_iop_irx.c: $(BUILD)/iop/amberlith_iop.irx
 $(BUILD)/iop/amberlith_iop_irx.o: $(BUILD)/iop/amberlith_iop_irx.c
 	$(CC) -G0 -O2 -c $< -o $@
 
-# The suite's programs as it wrote them, its `const register u32` too
-$(BUILD)/at-iop/%.o: ps2/autotests/iop/%.c ps2/autotests/iop/at_iop.h ps2/autotests/iop/at_imports.h ps2.mk
+# The suite's programs as it wrote them, its `const register u32` and its counts compared across
+# signs too; each again when a header of its folder changes
+.SECONDEXPANSION:
+$(BUILD)/at-iop/%.o: ps2/autotests/iop/%.c ps2/autotests/iop/at_iop.h ps2/autotests/iop/at_imports.h \
+                     $$(wildcard ps2/autotests/iop/$$(*D)/*.h) ps2.mk
 	@mkdir -p $(dir $@)
 	$(IOP_CC) $(IOP_CFLAGS) -Ips2/autotests/iop -Wall -Wextra -Werror -Wno-unused-parameter \
-		-Wno-old-style-declaration -c $< -o $@
+		-Wno-old-style-declaration -Wno-sign-compare -c $< -o $@
 
 $(BUILD)/at-iop/%/imports.o: ps2/autotests/iop/%/imports.lst ps2/autotests/iop/at_imports.h ps2.mk
 	@mkdir -p $(dir $@)
 	{ printf '#include "at_imports.h"\n'; cat $<; } > $(BUILD)/at-iop/$*/build-imports.c
 	$(IOP_CC) $(IOP_CFLAGS) -Ips2/autotests/iop -fno-toplevel-reorder -c $(BUILD)/at-iop/$*/build-imports.c -o $@
 
-.SECONDEXPANSION:
-$(BUILD)/at-iop/%.irx: $(BUILD)/at-iop/%.o $(BUILD)/at-iop/at_iop.o $$(dir $$@)imports.o ps2.mk
+# A module: its program, at_iop.c's start, what its folder's programs share (its *-common.c, the
+# suite's EXTRA_OBJS) and the folder's import tables
+AT_IOP_COMMON = $(patsubst ps2/autotests/iop/%.c,$(BUILD)/at-iop/%.o,$(wildcard ps2/autotests/iop/$(1)/*-common.c))
+$(BUILD)/at-iop/%.irx: $(BUILD)/at-iop/%.o $(BUILD)/at-iop/at_iop.o $$(call AT_IOP_COMMON,$$(*D)) \
+                       $$(dir $$@)imports.o ps2.mk
 	$(IOP_CC) -T$(PS2SDK)/iop/startup/linkfile -Os -nostdlib -o $(BUILD)/at-iop/$*.elf \
-		$(BUILD)/at-iop/$*.o $(BUILD)/at-iop/at_iop.o $(dir $@)imports.o -dc -r
+		$(BUILD)/at-iop/$*.o $(BUILD)/at-iop/at_iop.o $(call AT_IOP_COMMON,$(*D)) $(dir $@)imports.o -dc -r
 	$(IOP_STRIP) --strip-unneeded --remove-section=.pdr --remove-section=.comment \
 		--remove-section=.mdebug.abi32 --remove-section=.gnu.attributes \
 		-o $(BUILD)/at-iop/$*.stripped.elf $(BUILD)/at-iop/$*.elf
@@ -126,7 +138,8 @@ $(BUILD)/at-iop/%_irx.o: $(BUILD)/at-iop/%_irx.c
 	$(CC) -G0 -O2 -c $< -o $@
 
 # The console's outputs the ported IOP programs are judged against
-$(BUILD)/ps2/autotests/iop_programs.o: $(wildcard ps2/autotests/expected/*/iop/*.expected)
+$(BUILD)/ps2/autotests/iop_programs.o: $(wildcard ps2/autotests/expected/*/iop/*.expected) \
+                                       $(wildcard ps2/autotests/expected/kernel/iop/*/*.expected)
 
 # What a launcher starts: the same program without its symbols
 $(BUILD)/AMBERLITH.ELF: $(BUILD)/amberlith.elf

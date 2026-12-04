@@ -248,16 +248,16 @@ static const char *CaughtIop(const AtIopProgram *program) {
     return g_autotests.capture;
 }
 
-void AtRunIop(const AtIopProgram *programs, size_t count) {
+void AtRunIop(const char *suite, const AtIopProgram *programs, size_t count) {
     for (size_t i = 0u; i < count; ++i) {
         const AtIopProgram *const program = &programs[i];
-        if (!ReportStart(SUITE, program->name)) {
+        if (!ReportStart(suite, program->name)) {
             continue;
         }
         const char *const got = CaughtIop(program);
         const bool same = got && AutotestsSame(got, program->console, false, g_autotests.detail,
                                                sizeof(g_autotests.detail));
-        ReportCaseFrom(SUITE, program->name, CHECK_EXACT, REPORT_FROM_CONSOLE, same,
+        ReportCaseFrom(suite, program->name, CHECK_EXACT, REPORT_FROM_CONSOLE, same,
                        same ? nullptr : g_autotests.detail);
     }
 }
