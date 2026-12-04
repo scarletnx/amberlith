@@ -41,9 +41,11 @@ static void RunReferenceSteps(void) {
     RunReferenceAutotests();
 }
 
-// The console's own suite, ps2autotests, its cpu area ported (docs/Autotests.md, "The port")
+// The console's own suite, ps2autotests, its cpu area ported (docs/Autotests.md, "The port"): the
+// EE's programs, then the IOP's, each a module the EE loads
 static void RunPs2AutotestsCpu(void) {
     AtRun(AT_CPU, AT_CPU_COUNT);
+    AtRunIop(AT_IOP_CPU, AT_IOP_CPU_COUNT);
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, then the IOP's,

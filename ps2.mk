@@ -45,6 +45,13 @@ IOP_CFLAGS  := -D_IOP -fno-builtin -G0 -Os -msoft-float -mno-explicit-relocs -st
                -Ips2 -Ips2/iop -I$(PS2SDK)/iop/include -I$(PS2SDK)/common/include
 IOP_OBJECTS := $(BUILD)/iop/imports.o $(BUILD)/iop/amberlith_iop.o
 
+# ps2autotests' IOP programs (ps2/autotests/iop/, docs/Autotests.md "The port"): each a module of its
+# own, as the suite built it, with at_iop.c's start around it and its folder's imports.lst, made an
+# array as the test module is, at_iop_<folder>_<program>_irx
+AT_IOP_PROGRAMS := cpu/alu cpu/branch cpu/branchdelay cpu/hilodelay cpu/lsu cpu/lsudelay cpu/muldiv
+AT_IOP_OBJECTS  := $(patsubst %,$(BUILD)/at-iop/%_irx.o,$(AT_IOP_PROGRAMS))
+OBJECTS         += $(AT_IOP_OBJECTS)
+
 .PHONY: all clean disc
 all: $(BUILD)/AMBERLITH.ELF
 disc: $(BUILD)/amberlith.iso
@@ -91,6 +98,35 @@ $(BUILD)/iop/amberlith_iop_irx.c: $(BUILD)/iop/amberlith_iop.irx
 # bin2c's array, its own flags: what it writes is ps2sdk's, not this program's
 $(BUILD)/iop/amberlith_iop_irx.o: $(BUILD)/iop/amberlith_iop_irx.c
 	$(CC) -G0 -O2 -c $< -o $@
+
+# The suite's programs as it wrote them, its `const register u32` too
+$(BUILD)/at-iop/%.o: ps2/autotests/iop/%.c ps2/autotests/iop/at_iop.h ps2/autotests/iop/at_imports.h ps2.mk
+	@mkdir -p $(dir $@)
+	$(IOP_CC) $(IOP_CFLAGS) -Ips2/autotests/iop -Wall -Wextra -Werror -Wno-unused-parameter \
+		-Wno-old-style-declaration -c $< -o $@
+
+$(BUILD)/at-iop/%/imports.o: ps2/autotests/iop/%/imports.lst ps2/autotests/iop/at_imports.h ps2.mk
+	@mkdir -p $(dir $@)
+	{ printf '#include "at_imports.h"\n'; cat $<; } > $(BUILD)/at-iop/$*/build-imports.c
+	$(IOP_CC) $(IOP_CFLAGS) -Ips2/autotests/iop -fno-toplevel-reorder -c $(BUILD)/at-iop/$*/build-imports.c -o $@
+
+.SECONDEXPANSION:
+$(BUILD)/at-iop/%.irx: $(BUILD)/at-iop/%.o $(BUILD)/at-iop/at_iop.o $$(dir $$@)imports.o ps2.mk
+	$(IOP_CC) -T$(PS2SDK)/iop/startup/linkfile -Os -nostdlib -o $(BUILD)/at-iop/$*.elf \
+		$(BUILD)/at-iop/$*.o $(BUILD)/at-iop/at_iop.o $(dir $@)imports.o -dc -r
+	$(IOP_STRIP) --strip-unneeded --remove-section=.pdr --remove-section=.comment \
+		--remove-section=.mdebug.abi32 --remove-section=.gnu.attributes \
+		-o $(BUILD)/at-iop/$*.stripped.elf $(BUILD)/at-iop/$*.elf
+	$(PS2SDK)/bin/iopfixup --rb --irx1 --allow-zero-text -o $@ $(BUILD)/at-iop/$*.stripped.elf
+
+$(BUILD)/at-iop/%_irx.c: $(BUILD)/at-iop/%.irx
+	$(PS2SDK)/bin/bin2c $< $@ at_iop_$(subst /,_,$*)_irx
+
+$(BUILD)/at-iop/%_irx.o: $(BUILD)/at-iop/%_irx.c
+	$(CC) -G0 -O2 -c $< -o $@
+
+# The console's outputs the ported IOP programs are judged against
+$(BUILD)/ps2/autotests/iop_programs.o: $(wildcard ps2/autotests/expected/*/iop/*.expected)
 
 # What a launcher starts: the same program without its symbols
 $(BUILD)/AMBERLITH.ELF: $(BUILD)/amberlith.elf

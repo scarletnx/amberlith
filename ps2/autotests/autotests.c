@@ -4,7 +4,11 @@
 #include "autotests.h"
 
 #include <kernel.h>
+#include <loadfile.h>
+#include <sbv_patches.h>
+#include <sifrpc.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -19,6 +23,13 @@
 // priorities around 0x40, from 0x20 below to 0x20 above
 #define AT_PRIORITY 0x40
 #define AT_STACK 0x8000u
+// at_iop.c's block: its head (the magic "ATIO", the bytes printed, whether more were printed than it
+// keeps, the start's return value), then the output, AT_IOP_CAPTURE bytes at most
+#define AT_IOP_MAGIC 0x4F495441u
+#define AT_IOP_HEAD 16u
+#define AT_IOP_CAPTURE (16u * 1024u)
+// The EE's addresses as the IOP's DMA takes them: physical
+#define AT_PHYSICAL 0x1FFFFFFFu
 
 static const char *const SUITE = "ps2autotests";
 
@@ -39,6 +50,11 @@ static struct {
     } derived[4];
     size_t derived_count;
     char console[AT_CAPTURE];
+    // Where an IOP program's block lands, and whether the BIOS's LOADFILE takes a module from a
+    // buffer yet (ps2sdk's sbv_patch_enable_lmb, with what it gave)
+    alignas(64) unsigned char iop[AT_IOP_HEAD + AT_IOP_CAPTURE];
+    bool iop_ready;
+    int iop_patch;
 } g_autotests;
 
 static void Append(char *buffer, size_t size, size_t *length, const char *format, va_list args) {
@@ -185,6 +201,65 @@ static const char *Caught(void (*program)(void)) {
         return nullptr;
     }
     return g_autotests.capture;
+}
+
+// Loads @p program's module from its buffer and hands back what it printed, or nullptr with the
+// reason in g_autotests.detail
+static const char *CaughtIop(const AtIopProgram *program) {
+    if (!g_autotests.iop_ready) {
+        SifInitRpc(0);
+        g_autotests.iop_patch = sbv_patch_enable_lmb();
+        g_autotests.iop_ready = true;
+    }
+    unsigned char *const block = g_autotests.iop;
+    memset(block, 0, sizeof(g_autotests.iop));
+    SyncDCache(block, block + sizeof(g_autotests.iop) - 1u);
+    char args[32];
+    const int length = snprintf(args, sizeof(args), "amberlith.out=%08x",
+                                (unsigned)((uintptr_t)block & AT_PHYSICAL));
+    int result = 0;
+    const int id = SifExecModuleBuffer((void *)program->irx, *program->size, (u32)length + 1u, args,
+                                       &result);
+    InvalidDCache(block, block + sizeof(g_autotests.iop) - 1u);
+    uint32_t head[4];
+    memcpy(head, block, sizeof(head));
+    if (id < 0) {
+        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
+                 "SifExecModuleBuffer of its %u-byte module gave %d (sbv_patch_enable_lmb gave %d)",
+                 *program->size, id, g_autotests.iop_patch);
+        return nullptr;
+    }
+    if (head[0] != AT_IOP_MAGIC) {
+        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
+                 "the module (id %d) started and returned %d, but its output never came back: the "
+                 "block at 0x%08x reads 0x%08lx where it starts 0x%08x",
+                 id, result, (unsigned)((uintptr_t)block & AT_PHYSICAL), (unsigned long)head[0],
+                 AT_IOP_MAGIC);
+        return nullptr;
+    }
+    if (head[1] > AT_IOP_CAPTURE || head[2] != 0u) {
+        snprintf(g_autotests.detail, sizeof(g_autotests.detail),
+                 "the program printed more than the %u bytes its module keeps (%lu kept)",
+                 AT_IOP_CAPTURE, (unsigned long)head[1]);
+        return nullptr;
+    }
+    memcpy(g_autotests.capture, block + AT_IOP_HEAD, head[1]);
+    g_autotests.capture[head[1]] = '\0';
+    return g_autotests.capture;
+}
+
+void AtRunIop(const AtIopProgram *programs, size_t count) {
+    for (size_t i = 0u; i < count; ++i) {
+        const AtIopProgram *const program = &programs[i];
+        if (!ReportStart(SUITE, program->name)) {
+            continue;
+        }
+        const char *const got = CaughtIop(program);
+        const bool same = got && AutotestsSame(got, program->console, false, g_autotests.detail,
+                                               sizeof(g_autotests.detail));
+        ReportCaseFrom(SUITE, program->name, CHECK_EXACT, REPORT_FROM_CONSOLE, same,
+                       same ? nullptr : g_autotests.detail);
+    }
 }
 
 void AtRun(const AtProgram *programs, size_t count) {
