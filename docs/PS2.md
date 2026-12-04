@@ -54,6 +54,13 @@ Count and the C library's clocks, counted against the GS's VSINT, NTSC's fields 
 the family takes timers 0 and 1 and puts their modes back, ps2sdk's timer keeping 2 and the kernel 3. The PS2's own suites (the vector units, the GS) come after these as they
 are written.
 
+Then the console's own suite, ps2autotests, as the ELF carries it ([The port](Autotests.md#the-port)): the step
+`ps2autotests` (the cpu family), the cpu area's programs for the EE and then the seven for the IOP, and the step
+`ps2autotests-kernel` (the kernel family), the sixteen IOP programs of its kernel area. Each IOP program is a module
+the EE loads, and every wait for it has a limit: a program that hangs is skipped as `crashed`, with the step it hung
+in, and the one after it runs ([Its IOP programs](Autotests.md#its-iop-programs)). The iop step is last
+([The IOP](#the-iop)).
+
 The main thread's stack is the 128 KiB ps2sdk's link script gives it, and the judge's journal checks keep up to
 296 KiB in one frame (`t_journal.c`'s `CheckReading`), so `main` runs the engine on a thread with a 1 MiB stack.
 
@@ -90,7 +97,8 @@ test module of Amberlith's own (`ps2/iop/amberlith_iop.c`, built with ps2dev's I
 loaded from a buffer with three arguments, what the module saw at its start, the errors of a module that is missing
 or no module at all, and buffers of 0 to 65536 bytes sent to the module's RPC server and back reversed. Every
 wait for the IOP ends after 120 vertical blanks (two seconds of the EE's clock where none arrives), and a case that
-waited that long says so and how many went by: on a machine that runs no IOP code, the module never answers.
+waited that long says so and how many went by: on a machine that runs no IOP code, the module never answers. The
+loads themselves are ps2sdk's calls, which wait for LOADFILE's answer with no limit of their own.
 
 What ps2sdk documents is judged by it (CMDINIT in SMFLAG, which its `sceSifInitCmd` waits for, a resident module's
 start, an error for a missing module); what only a console can say (the whole of SMFLAG, `argv[0]` of a module from a

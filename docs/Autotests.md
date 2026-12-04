@@ -8,6 +8,7 @@
 * [Running one](#running-one)
 * [What it writes](#what-it-writes)
 * [The port](#the-port)
+  * [Its IOP programs](#its-iop-programs)
   * [ps1-tests on the PS1](#ps1-tests-on-the-ps1)
 
 ## What the runner does
@@ -114,6 +115,65 @@ and only there:
   `ee_cop0/performance.elf` holds them; `div1` and `divu1` with two operands as MMI's opcode with `div`'s and `divu`'s
   funct through `$t8` and `$t9`, as the suite writes its `div`.
 
+### Its IOP programs
+
+The suite's programs for the I/O processor are each a module of its own, as the suite built them (`ps2/autotests/iop/`,
+built with ps2dev's IOP compiler and held in the ELF as the iop step's test module is). The seven of `cpu/iop` are cases
+of `ps2autotests`, after the EE's programs. The sixteen of `kernel/iop` (`eventflag`, `interrupt`, `libc`, `messagebox`,
+`thread`, `vpool`, each folder's shared file linked into its modules) are a suite of their own, `ps2autotests-kernel`,
+the kernel family, since a suite has one family; its step runs after the cpu area's and before the iop step ([On the
+PS2](PS2.md#the-iop)).
+
+The EE puts a module in the IOP's memory and has LOADFILE start it, as ps2sdk's `SifExecModuleBuffer` does (the heap's
+server for the memory, the SIF's DMA for the copy, LOADFILE's load of a module in a buffer), with the EE address its
+output goes to as the module's argument (`amberlith.out=`). The module's start (`at_iop.c`) sends that address a head
+that says it began, runs the suite's `_start` with its `printf` caught in a 16 KiB buffer by sysclib's `vsprintf` (the
+console's longest output for an IOP program is 12038 bytes), sends the output there with sifman's DMA and returns the
+program's own value, so a program that returns 0 stays resident, as on the console. The EE judges the text as it judges
+an EE program's. The programs run back to back in one IOP session, where the suite's runner booted the IOP for each.
+
+Each program is the suite's in this program's C, every asm as the suite wrote it, its o32 register names included, since
+the IOP's GCC is o32. Where this build differs, and only there:
+
+- `printf`, `schedf` and `flushschedf` are `AtPrintf`, `AtSchedf` and `AtFlushSchedf`, and the program's `_start` is
+  `AtIopMain`, which `at_iop.c`'s start calls with the same arguments;
+- a block that sets `.set noreorder` is wrapped in `.set push` and `.set pop`, every register it names is clobbered, and
+  a `register u32` the suite left without a value starts at 0;
+- an instruction GAS refuses is written as its word: `jalr $t0, $t0` as the suite's `branchdelay.irx` holds it;
+- ps2sdk's IOP `libkernel.a` is empty, so each folder's `imports.lst` names every function its programs call, those of
+  `at_iop.c` included.
+
+**Every wait for the IOP has a limit.** Each is polled, counting vertical blanks and the EE's cycles as the iop step
+does: two seconds for a bind, the memory's allocation and the module's copy, ten for the load and the program's run. A
+program that reaches one is a `skip` with the reason `crashed`, its detail naming the step it hung in, and the program
+after it runs:
+
+```json
+{"type":"case","suite":"ps2autotests-kernel","name":"kernel/iop/interrupt/register","tier":"none","result":"skip","reason":"crashed","detail":"hung in the run: the module's start began and did not return within the wait's limit of 600 vertical blanks, or 10 seconds of COP0 Count"}
+```
+
+| step | what did not come back |
+|---|---|
+| `bind` | a bind to the heap's server or to LOADFILE |
+| `allocation` | the heap's answer to the call for the module's memory |
+| `copy` | the SIF's transfer of the module to the IOP |
+| `load` | LOADFILE took the call, and the module's start did not begin: no head came |
+| `run` | the start's head came, and the start did not return |
+| `answer` | the program's output came, and LOADFILE's answer did not |
+| `release` | the heap's answer to the release of the module a late answer left in the IOP's memory |
+
+It counts in `crashed` and does not go on the crash list: nothing ended the program, and the next run starts the case
+again. The hung module stays on the IOP with its call. Its load keeps its clients, its call's buffer and the block its
+output would land in, so an answer that comes late writes nothing of another program's, and the next program loads
+through another; a load whose answer has come is used again. Four loads are kept (ps2sdk has 32 RPC packets, and a call
+without its answer holds one), and a program that finds each still waiting is not loaded and is skipped as `depends`,
+naming the first.
+
+Whether the programs after a hung one run is the machine's loader's to say. On a machine that starts each module on a
+thread of its own, as xspe's does, they run. Where LOADFILE's server answers one call at a time and the hung start
+holds it, which a console's is taken to do, the next programs' starts never begin: each is `crashed` in the
+`load` step, its detail naming the program it waits behind, until the four loads are taken, and the rest are `depends`.
+No console has run a program that hangs.
 
 ### ps1-tests on the PS1
 

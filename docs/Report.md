@@ -44,7 +44,7 @@ A case that could not ask its question is a `skip`, tier `none`, with a one-word
 
 | reason | why the case did not ask, or did and has nothing to be judged by |
 |---|---|
-| `crashed` | the program ended inside it on this machine, in this run (the journal) or an earlier one (the crash list) |
+| `crashed` | the program ended inside it on this machine, in this run (the journal) or an earlier one (the crash list); or it is a program of the PS2's IOP that hung, with the step it hung in ([Its IOP programs](Autotests.md#its-iop-programs)) |
 | `hangs` | it is in the hang table, `hang` did not ask for it, and the run's machine is not one a run showed it return on |
 | `not configured` | the net file does not name what it needs: a session, a server, a rewrite, an account, a certificate |
 | `unavailable` | a service or a resource the program cannot have here |
