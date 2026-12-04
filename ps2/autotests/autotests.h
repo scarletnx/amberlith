@@ -62,9 +62,14 @@ extern const AtIopProgram AT_IOP_KERNEL[];
 extern const size_t AT_IOP_KERNEL_COUNT;
 
 /// Each of @p count IOP programs as one case of @p suite (`ps2autotests` for the cpu area,
-/// `ps2autotests-kernel` for the kernel area: a suite has one family), named as the suite names it: its module loaded from its buffer with SifExecModuleBuffer, as the suite's runner loaded the
-/// IRX, its printf caught there (at_iop.c) and sent back over the SIF when its start returns, then
-/// judged exactly against the console's output.
+/// `ps2autotests-kernel` for the kernel area: a suite has one family), named as the suite names it:
+/// its module loaded from its buffer as ps2sdk's SifExecModuleBuffer loads one, as the suite's
+/// runner loaded the IRX, its printf caught there (at_iop.c) and sent back over the SIF when its
+/// start returns, then judged exactly against the console's output. Every wait for the IOP is
+/// polled to a limit: a program that reaches it is skipped as `crashed`, with the step it hung in
+/// (the bind, the allocation, the copy, the load, the run, the answer), and the one after it runs
+/// on a load of its own. Up to four loads wait for an answer at once; a program that finds none
+/// free is skipped as `depends`.
 void AtRunIop(const char *suite, const AtIopProgram *programs, size_t count);
 
 /// Each of @p count programs as one case of the suite `ps2autotests`, named as the suite names it:

@@ -223,7 +223,9 @@ void ReportCaseTimeFrom(const char *suite, const char *name, CheckTier tier, Rep
 /// sentence in `detail`.
 typedef enum {
     /// The program ended inside it on this machine: in this run, which the journal says, or in
-    /// an earlier one, which the crash list says. Counted apart from every other skip.
+    /// an earlier one, which the crash list says. Counted apart from every other skip. Also a
+    /// program of the PS2's IOP that reached its wait's limit (ps2/autotests/autotests.c): the
+    /// IOP's program hung, this one went on, and the crash list does not take it.
     REPORT_REASON_CRASHED,
     /// The net file does not name what it needs.
     REPORT_REASON_NOT_CONFIGURED,
