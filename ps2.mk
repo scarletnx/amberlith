@@ -23,9 +23,9 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The EE's R5900 as ps2sdk's rules build every program: no small-data section, which its link
 # script has no room for
 ARCH    := -G0 -ffunction-sections -fdata-sections
-SOURCES := $(shell grep -v '^\#' source/portable.txt) ps2/platform_ps2.c ps2/frontend.c \
+SOURCES := $(shell grep -v '^\#' source/portable.txt) ps2/platform_ps2.c ps2/frontend.c ps2/iop.c \
            $(wildcard ps2/autotests/*.c ps2/autotests/cpu/*.c)
-OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES))
+OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/iop/amberlith_iop_irx.o
 # ps2sdk's headers as the system's: C23 holds this program's code, not theirs
 CFLAGS  := -std=gnu23 -O2 -g -Wall -Wextra -Werror -Wno-unused-parameter -MMD -MP $(ARCH) -D_EE \
            -Isource -Ips2 -isystem $(PS2SDK)/ee/include -isystem $(PS2SDK)/common/include \
@@ -33,7 +33,17 @@ CFLAGS  := -std=gnu23 -O2 -g -Wall -Wextra -Werror -Wno-unused-parameter -MMD -M
            -DAMBERLITH_HASH='"$(APP_HASH)"'
 LDFLAGS := -T$(PS2SDK)/ee/startup/linkfile -L$(PS2SDK)/ee/lib -Wl,-zmax-page-size=128 \
            -Wl,--gc-sections -Wl,-Map,$(BUILD)/amberlith.map
-LIBS    := -ldebug -lm
+LIBS    := -ldebug -lpatches -lm
+
+# The IOP's test module (ps2/iop/), as ps2sdk's samples build one (samples/Makefile.iopglobal):
+# ps2dev's IOP compiler, the R3000A with no floating-point unit, no small-data block, ps2sdk's
+# import tables, a relocatable link turned into an IRX by iopfixup, then an array the EE's program
+# holds (bin2c), which the iop step loads from its buffer
+IOP_CC      := $(PS2DEV)/iop/bin/mipsel-none-elf-gcc
+IOP_STRIP   := $(PS2DEV)/iop/bin/mipsel-none-elf-strip
+IOP_CFLAGS  := -D_IOP -fno-builtin -G0 -Os -msoft-float -mno-explicit-relocs -std=gnu23 \
+               -Ips2 -Ips2/iop -I$(PS2SDK)/iop/include -I$(PS2SDK)/common/include
+IOP_OBJECTS := $(BUILD)/iop/imports.o $(BUILD)/iop/amberlith_iop.o
 
 .PHONY: all clean disc
 all: $(BUILD)/AMBERLITH.ELF
@@ -55,6 +65,32 @@ $(BUILD)/%.o: %.c ps2.mk
 
 $(BUILD)/amberlith.elf: $(OBJECTS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
+
+$(BUILD)/iop/amberlith_iop.o: ps2/iop/amberlith_iop.c ps2/iop/irx_imports.h ps2/iop_protocol.h ps2.mk
+	@mkdir -p $(dir $@)
+	$(IOP_CC) $(IOP_CFLAGS) -Wall -Wextra -Werror -Wno-unused-parameter -c $< -o $@
+
+# The import tables are ps2sdk's macros, written with GNU's old field designators: kept out of
+# -Werror, and in the order the list gives them
+$(BUILD)/iop/imports.o: ps2/iop/imports.lst ps2/iop/irx_imports.h ps2.mk
+	@mkdir -p $(dir $@)
+	{ printf '#include "irx_imports.h"\n'; cat $<; } > $(BUILD)/iop/build-imports.c
+	$(IOP_CC) $(IOP_CFLAGS) -fno-toplevel-reorder -c $(BUILD)/iop/build-imports.c -o $@
+
+$(BUILD)/iop/amberlith_iop.irx: $(IOP_OBJECTS) ps2.mk
+	$(IOP_CC) -T$(PS2SDK)/iop/startup/linkfile -Os -nostdlib -o $(BUILD)/iop/amberlith_iop.elf \
+		$(IOP_OBJECTS) -dc -r
+	$(IOP_STRIP) --strip-unneeded --remove-section=.pdr --remove-section=.comment \
+		--remove-section=.mdebug.abi32 --remove-section=.gnu.attributes \
+		-o $(BUILD)/iop/amberlith_iop.stripped.elf $(BUILD)/iop/amberlith_iop.elf
+	$(PS2SDK)/bin/iopfixup --rb --irx1 --allow-zero-text -o $@ $(BUILD)/iop/amberlith_iop.stripped.elf
+
+$(BUILD)/iop/amberlith_iop_irx.c: $(BUILD)/iop/amberlith_iop.irx
+	$(PS2SDK)/bin/bin2c $< $@ amberlith_iop_irx
+
+# bin2c's array, its own flags: what it writes is ps2sdk's, not this program's
+$(BUILD)/iop/amberlith_iop_irx.o: $(BUILD)/iop/amberlith_iop_irx.c
+	$(CC) -G0 -O2 -c $< -o $@
 
 # What a launcher starts: the same program without its symbols
 $(BUILD)/AMBERLITH.ELF: $(BUILD)/amberlith.elf
