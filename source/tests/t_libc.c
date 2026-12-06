@@ -281,6 +281,7 @@ static float VF(float x) {
 // out 2 units off (docs/PS2.md, "Its floats"), derived from its instructions; no console ran it.
 #ifdef _EE
 #define LIBM_FLOAT_ULPS 2u
+#define LIBM_BOUND "a float within 2 ulp on the PS2, a double within 1"
 #else
 #define LIBM_FLOAT_ULPS 1u
 #endif
@@ -293,6 +294,9 @@ static void Libm(void) {
     char off[384] = "";
     size_t used = 0;
     int wrong = 0;
+    // the functions past 1 ulp that their budget lets pass: a float on the PS2
+    char wide[192] = "";
+    size_t wide_used = 0;
 #define CHECK_DOUBLE(fn, call, bits)                                                              \
     {                                                                                             \
         const uint64_t want_ = (bits);                                                            \
@@ -315,15 +319,33 @@ static void Libm(void) {
             ++wrong;                                                                              \
             used += (size_t)snprintf(off + used, sizeof(off) - used, "%s%s %lu ulp", used ? ", " \
                                      : "", #fn, (unsigned long)ulps_);                            \
+        } else if (ulps_ > 1u) {                                                                  \
+            wide_used += (size_t)snprintf(wide + wide_used, sizeof(wide) - wide_used,             \
+                                          "%s%s %lu ulp", wide_used ? ", " : "", #fn,             \
+                                          (unsigned long)ulps_);                                  \
         }                                                                                         \
     }
     MATH_DOUBLES(CHECK_DOUBLE)
     MATH_FLOATS(CHECK_FLOAT)
 #undef CHECK_DOUBLE
 #undef CHECK_FLOAT
-    CHECK_TRUE(LIBC, NAME, CHECK_ULP, wrong == 0,
-               "%d functions past their budget (a double 1 ulp, a float %u): %s", wrong,
-               LIBM_FLOAT_ULPS, off);
+#ifdef _EE
+    // The name says 1 ulp, as earlier versions' reports have it: the line says the bound in effect,
+    // on a pass too
+    char detail[768];
+    if (wrong == 0) {
+        snprintf(detail, sizeof(detail), "%s: %s", LIBM_BOUND,
+                 wide_used ? wide : "every function within 1 ulp");
+    } else {
+        snprintf(detail, sizeof(detail), "%d functions past it, %s: %s%s%s", wrong, LIBM_BOUND,
+                 off, wide_used ? "; within it: " : "", wide);
+    }
+    ReportCase(LIBC, NAME, CHECK_ULP, wrong == 0, detail);
+#else
+    (void)wide_used;
+    CHECK_TRUE(LIBC, NAME, CHECK_ULP, wrong == 0, "%d functions more than 1 ulp off: %s", wrong,
+               off);
+#endif
 }
 
 void RunLibc(void) {

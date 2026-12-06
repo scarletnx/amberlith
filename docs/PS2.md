@@ -80,7 +80,9 @@ pull request 12001 (`PS2Float.cpp`), which matched a console on 65,536 multiply-
 `logf(10)` as this ELF computes it (fdlibm's, its constants truncated by the compiler) loses a unit in `3 *
 0x3F317180`, `0x4005151F` where the product is `0x40051520`, and gives `0x40135D8C`, 2 units below the correctly
 rounded `0x40135D8E` (xspe's R5900 description, instruction by instruction). So libc's libm case holds a float to 2
-units here, a double to 1 (doubles are software, IEEE's). No console has run it: the bound is derived.
+units here, a double to 1 (doubles are software, IEEE's), and its line names that bound and the functions past 1 unit,
+on a pass too: the case's name keeps the 1 ulp the reports of earlier versions compare by. No console has run it: the
+bound is derived.
 
 ### Its disc
 
