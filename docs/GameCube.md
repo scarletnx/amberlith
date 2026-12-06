@@ -6,12 +6,13 @@
   * [Build it](#build-it)
   * [Run it](#run-it)
   * [What it runs](#what-it-runs)
+  * [No console has run it yet](#no-console-has-run-it-yet)
 * [Where it leaves its report](#where-it-leaves-its-report)
 
 ## The DOL
 
-`gc/` is Amberlith's GameCube frontend ([Frontends](Frontends.md)): one DOL for the Gekko that holds the judge and
-the libc and clocks families' cases. It runs the same C as the NRO (`source/portable.txt`) and
+`gc/` is Amberlith's GameCube frontend ([Frontends](Frontends.md)): one DOL for the Gekko that holds the judge, the
+libc and clocks families' cases and the GameCube's own suites. It runs the same C as the NRO (`source/portable.txt`) and
 has the PS1's shape: the report alone, its mode compiled in. Every machine that runs it writes the same report, so a
 case that passes on the console and fails in an emulator names something the emulator does differently.
 
@@ -43,11 +44,27 @@ The judge's selfcheck, then the libc and clocks families' references. Then the l
 (newlib), and the system suite, the C library's threads and clock over libogc's
 ([libc](families/Libc.md)). Then the clocks family ([clocks](families/Clocks.md)): the time base, at a quarter of
 the 162 MHz bus clock, `clock_gettime(CLOCK_MONOTONIC)` and `time()`, against the video interface's retrace interrupt,
-one a field.
+one a field. Then the GameCube's own suites:
 
-The mode is `quick libc clocks`, compiled in. No socket suite: the frontend brings up no network. No
+- **gccpu**, the Gekko's own instructions ([the processor](families/Cpu.md)): the paired singles' quantized
+  loads and stores, the paired arithmetic, moves, compares and estimates, and the 32-bit integer unit;
+- **gcoea**, its operating environment ([the processor](families/Cpu.md)): the system call and program
+  exceptions, HID2's enable bits, the cached and uncached mirrors of memory, and the decrementer;
+- **gchw**, the console's interfaces as libogc drives them ([kernel](families/Kernel.md#gchw)): the video
+  interface's display interrupt, the SRAM's checksums, a controller's type, and ARAM's DMA.
+
+The mode is `quick libc clocks cpu kernel`, compiled in. No socket suite: the frontend brings up no network. No
 support step: it writes files, and the GameCube has nowhere to keep them. The run is on a thread with a 1 MiB stack
 of its own, as libogc's main thread has 64 KiB.
+
+### No console has run it yet
+
+Every answer of the GameCube's suites is this program's reading of the documents each case names: IBM's PowerPC
+750CL User's Manual (the paired singles are the Gekko's extension), the 32-bit PowerPC Programming Environments
+manual, libogc's sources for the hardware's registers, and ITU-R BT.601 for the field rates. None was checked on a
+console yet: until one is, each is a claim about the console, and a case that fails there points at the reading as
+much as at the machine. xspe's GameCube machine passes every case but two skips: libogc's newlib has no
+`pthread_key_create` (the system suite's thread keys), and no document gives `CLOCK_MONOTONIC`'s step.
 
 ## Where it leaves its report
 

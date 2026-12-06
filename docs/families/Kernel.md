@@ -9,6 +9,7 @@
 * [The judge, pinned](#the-judge-pinned)
 * [svc](#svc)
 * [ctr-svc](#ctr-svc)
+* [gchw](#gchw)
 * [ps1bios](#ps1bios)
 
 <!-- counts: family kernel -->
@@ -242,6 +243,25 @@ it wanted.
 
 Luma3DS answers some of these calls with more (`svcGetThreadInfo` 0x10000, a thread's TLS); a case
 asks only what the stock kernel answers, so a console with Luma gives the same lines.
+
+## gchw
+
+The GameCube's interfaces as its SDK, libogc, drives them, on the GameCube's DOL only (`gc/gchw/`). The answers are
+what libogc's sources do with each interface, and the television standards' field rates:
+
+- the video interface's display interrupt 0 (DI0, `video.c` sets it at the frame's middle line and DI1 at its
+  first, one retrace a field): with interrupts off, its status comes once a frame, two fields apart on an interlaced
+  screen (1351350 ticks of the 40.5 MHz time base on NTSC, 60000 / 1001 fields a second by ITU-R BT.601), within a
+  hundredth of a frame; the processor interface's cause register shows it as its bit 8 (`tuxedo/interrupt.c`) and
+  clears it once DI0's status is written clear (tier bound; a non-interlaced screen is skipped, no standard giving
+  its rate);
+- the SRAM, read from the expansion interface's IPL device as `system.c` reads it: its checksum the sum of its
+  halfwords 6 to 9 and its inverse checksum the sum of their complements (`__buildchecksum`);
+- a standard controller in port 1 answering the type command with 09 00 (`si.h`'s `SI_GC_CONTROLLER`), asked again
+  while libogc answers busy; skipped with no controller there;
+- 64 bytes taken to ARAM by its DMA and brought back by it, the same bytes (`aram.c`'s `AR_Init` and `AR_StartDMA`).
+
+The suite's lines say `spec`. No console has run them yet ([On the GameCube](../GameCube.md#no-console-has-run-it-yet)).
 
 ## ps1bios
 

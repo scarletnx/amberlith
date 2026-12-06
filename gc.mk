@@ -27,7 +27,7 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The Gekko, as devkitPPC's gamecube_rules builds for it: a 750 with its paired singles, the EABI,
 # hardware floating point
 ARCH    := -DGEKKO -mogc -mcpu=750 -meabi -mhard-float
-SOURCES := $(shell grep -v '^\#' source/portable.txt) gc/platform_gc.c gc/frontend.c
+SOURCES := $(shell grep -v '^\#' source/portable.txt) gc/platform_gc.c gc/frontend.c gc/gccpu/gccpu.c gc/gcoea/gcoea.c gc/gchw/gchw.c
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES))
 # libogc's headers as the system's: C23 holds this program's code, not theirs. Each function and
 # object in a section of its own, so the link keeps only what the GameCube's steps reach.
