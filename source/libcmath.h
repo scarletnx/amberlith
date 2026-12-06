@@ -25,3 +25,8 @@
     X(expf, expf(VF(1.0f)), 0x402df854U) \
     X(logf, logf(VF(10.0f)), 0x40135d8eU) \
 
+// The PS3's: sin and cos as newlib 1.20's mathfp gives them, bit for bit (tools/libc-math.py)
+#define MATH_MATHFP(X) \
+    X(sin, sin(VD(1.0)), 0x3feaed548f090cd6ULL) /* 0.8414709848078938 */ \
+    X(cos, cos(VD(10.0)), 0xbfead9ac890c6b06ULL) /* -0.8390715290764497 */ \
+

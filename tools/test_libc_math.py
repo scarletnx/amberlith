@@ -32,6 +32,15 @@ class LibcMath(unittest.TestCase):
         self.assertIn("X(pow, pow(VD(2.0), VD(0.5)), 0x3ff6a09e667f3bcdULL)", text)
         self.assertIn("X(sin, sin(VD(1.0)), 0x3feaed548f090ceeULL)", text)
 
+    def test_mathfp_is_as_far_as_the_ps3_kit_says(self):
+        # newlib 1.20's mathfp sine, run here, is 24 ulp from sin(1)'s correctly rounded double and 25
+        # from cos(10)'s, the distances xspe's PS3 kit gave for PSL1GHT's libm (xspe#389)
+        text = HEADER.read_text()
+        self.assertIn("X(sin, sin(VD(1.0)), 0x3feaed548f090cd6ULL)", text)
+        self.assertIn("X(cos, cos(VD(10.0)), 0xbfead9ac890c6b06ULL)", text)
+        self.assertEqual(0x3feaed548f090cd6 - 0x3feaed548f090cee, -24)
+        self.assertEqual(0xbfead9ac890c6b1f - 0xbfead9ac890c6b06, 25)
+
 
 if __name__ == "__main__":
     unittest.main()
