@@ -7,10 +7,16 @@
 
 // The R3000A's cost of an instruction as a program measures it with a root counter at the CPU clock
 // (docs/families/Cpu.md, "ps1cycles"): from the instruction cache, and from RAM uncached, against
-// psx-spx's "CPU Specifications", "Memory Map" (i-Cache) and "DMA Channels" (a CPU DRAM access).
+// psx-spx's "CPU Specifications", "Memory Map" (i-Cache) and "DMA Channels" (a CPU DRAM access); then
+// a load's from the scratchpad, RAM, the BIOS ROM and an I/O port, and four stores into the write queue.
 
 /// The loop the suite times (loop.S): @p passes passes of 63 instructions, at least 1
 void Ps1CyclesLoop(uint32_t passes);
+
+/// The loops of loads and of stores (loop.S): @p passes passes of 63 instructions, 30 of them loads of the word at
+/// @p address each with an add of its register, or 4 of them stores to the 4 words from @p address on
+void Ps1CyclesLoads(uint32_t passes, uint32_t address);
+void Ps1CyclesStores(uint32_t passes, uint32_t address);
 
 /// EnterCriticalSection and ExitCriticalSection (loop.S)
 void Ps1CyclesQuiet(void);

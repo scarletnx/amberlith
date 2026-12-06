@@ -176,3 +176,11 @@
   instruction is a fetch from RAM, and psx-spx's "DRAM Hyper Page mode" gives a CPU DRAM access as "1 opcode cycle
   plus 6 waitstates, ie. 7 cycles in total" (between 6.5 and 7.5). Both lines say `spec`; no console has run them
   yet. A machine that costs every instruction the same, wherever it comes from, fails one of the two or both.
+  Then the data side, with the same timing, from the cache: a loop of 30 loads of one word, each followed by an add
+  of the loaded register in its load delay slot, and 33 other instructions at 1 cycle, gives a load's cost. From the
+  scratchpad, psx-spx's data cache used as fast RAM, a load is its own cycle (between 0.990 and 1.050); from RAM,
+  which no data cache serves, a CPU DRAM access, 7 cycles (between 6.5 and 7.5); from the BIOS ROM through KSEG1,
+  the access time "Memory Control"'s formula gives for the Delay/Size and COM_DELAY the program reads there, within
+  a cycle (29 for the BIOS's 0013243Fh and 00031125h); from I_STAT, an I/O port, the cost no document gives yet,
+  said as `unreferenced`. Four stores in a row to RAM, with 56 NOPs after them in each pass, cost a cycle each, as
+  psx-spx's write queue holds 4 words (between 0.990 and 1.050 an instruction).

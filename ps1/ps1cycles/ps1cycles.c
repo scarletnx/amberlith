@@ -23,6 +23,20 @@ constexpr uintptr_t KSEG_PHYSICAL = 0x1fffffffu;
 constexpr uintptr_t KSEG1 = 0xa0000000u;
 
 typedef void (*Ps1Loop)(uint32_t passes);
+typedef void (*Ps1Access)(uint32_t passes, uint32_t address);
+
+// Memory Control: DEV2's (the BIOS ROM's) Delay/Size and COM_DELAY (psx-spx's "Memory Control")
+#define PS1_BIOS_DELAY_SIZE ((volatile uint32_t *)(uintptr_t)0x1f801010u)
+#define PS1_COM_DELAY ((volatile uint32_t *)(uintptr_t)0x1f801020u)
+// A load loop's instructions a pass beside its 30 loads, each from the instruction cache at 1 cycle
+constexpr uint32_t LOAD_OTHERS = 33u;
+constexpr uint32_t LOADS = 30u;
+// The scratchpad, the BIOS ROM through KSEG1 and I_STAT (psx-spx's "Memory Map" and "Interrupts")
+constexpr uint32_t SCRATCHPAD = 0x1f800000u;
+constexpr uint32_t BIOS_ROM_KSEG1 = 0xbfc00000u;
+constexpr uint32_t I_STAT = 0x1f801070u;
+// RAM the load and the store loops read and write, outside every cache: the R3000A has no data cache
+static uint32_t g_ram_words[4];
 
 // The cycles @p passes passes of @p loop take, read off counter 2 around the call
 static uint32_t Time(Ps1Loop loop, uint32_t passes) {
@@ -55,6 +69,87 @@ static void Cost(const char *name, Ps1Loop loop, uint32_t passes, uint32_t low, 
     ReportCase(SUITE, name, CHECK_BOUND, each >= low && each <= high, detail);
 }
 
+// The cycles @p passes passes of @p access at @p address take, as Cost times a loop: interrupts off, root counter 2
+// at the CPU clock, one pass first so its code is in the instruction cache, then 2 x @p passes less @p passes;
+// @p once and @p twice get the two times
+static uint32_t AccessCycles(Ps1Access access, uint32_t address, uint32_t passes, uint32_t *once, uint32_t *twice) {
+    Ps1CyclesQuiet();
+    const uint32_t mode = *PS1_COUNTER2_MODE & 0xffffu;
+    *PS1_COUNTER2_MODE = COUNTER2_CPU_CLOCK;
+    access(1u, address);
+    uint16_t start = (uint16_t)*PS1_COUNTER2;
+    access(passes, address);
+    *once = (uint16_t)((uint16_t)*PS1_COUNTER2 - start);
+    start = (uint16_t)*PS1_COUNTER2;
+    access(2u * passes, address);
+    *twice = (uint16_t)((uint16_t)*PS1_COUNTER2 - start);
+    *PS1_COUNTER2_MODE = mode;
+    Ps1CyclesLoud();
+    return *twice > *once ? *twice - *once : 0u;
+}
+
+// A load's cost in thousandths of a cycle, from @p cycles for @p passes passes of the load loop: a pass less its 33
+// other instructions, over its 30 loads
+static uint32_t LoadThousandths(uint32_t cycles, uint32_t passes) {
+    const uint64_t pass = (uint64_t)cycles * 1000u / passes;
+    return pass > LOAD_OTHERS * 1000u ? (uint32_t)((pass - LOAD_OTHERS * 1000u) / LOADS) : 0u;
+}
+
+// A case on loads from @p address: each costs @p low to @p high thousandths of a cycle; with @p low above @p high,
+// no document gives the cost and the case says the value it measured, unreferenced
+static void LoadCost(const char *name, uint32_t address, uint32_t passes, uint32_t low, uint32_t high) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    uint32_t once = 0u;
+    uint32_t twice = 0u;
+    const uint32_t each = LoadThousandths(AccessCycles(Ps1CyclesLoads, address, passes, &once, &twice), passes);
+    char detail[200];
+    snprintf(detail, sizeof(detail),
+             "%lu passes took %lu cycles, %lu passes %lu: %lu.%03lu cycles a load, beside 33 instructions at 1 each",
+             (unsigned long)passes, (unsigned long)once, (unsigned long)(2u * passes), (unsigned long)twice,
+             (unsigned long)(each / 1000u), (unsigned long)(each % 1000u));
+    if (low > high) {
+        ReportSkip(SUITE, name, REPORT_REASON_UNREFERENCED, detail);
+        return;
+    }
+    ReportCase(SUITE, name, CHECK_BOUND, each >= low && each <= high, detail);
+}
+
+// psx-spx's "Memory Control": the cycles a 32-bit read takes through a device whose Delay/Size register is @p delay
+// with COM_DELAY @p com, from the formula for its first and its sequential accesses (the read delay's field plus
+// one is its access time; COM0 when bit 8, COM2 when bit 10, COM3 when bit 11), a word being the first access and
+// three sequential ones on an 8-bit bus (bit 12 clear), one on a 16-bit one
+static uint32_t DeviceWordRead(uint32_t delay, uint32_t com) {
+    const int32_t access = (int32_t)((delay >> 4) & 0xfu) + 1;
+    int32_t first = 0;
+    int32_t seq = 0;
+    int32_t min = 0;
+    if ((delay & (1u << 8)) != 0u) {
+        first += (int32_t)(com & 0xfu) - 1;
+        seq += (int32_t)(com & 0xfu) - 1;
+    }
+    if ((delay & (1u << 10)) != 0u) {
+        first += (int32_t)((com >> 8) & 0xfu);
+        seq += (int32_t)((com >> 8) & 0xfu);
+    }
+    if ((delay & (1u << 11)) != 0u) {
+        min = (int32_t)((com >> 12) & 0xfu);
+    }
+    if (first < 6) {
+        first += 1;
+    }
+    first += access + 2;
+    seq += access + 2;
+    if (first < min + 6) {
+        first = min + 6;
+    }
+    if (seq < min + 2) {
+        seq = min + 2;
+    }
+    return (uint32_t)(first + seq * ((delay & (1u << 12)) != 0u ? 1 : 3));
+}
+
 // psx-spx: the R3000A runs an instruction a cycle; the i-cache holds 4096 bytes of code from KUSEG and KSEG0, so
 // the 252 bytes of the loop stay in it once run; a CPU DRAM access "takes 1 opcode cycle plus 6 waitstates, ie. 7
 // cycles in total" ("DMA Channels", "DRAM Hyper Page mode"), and KSEG1 bypasses the cache, so each instruction
@@ -66,4 +161,32 @@ void RunPs1Cycles(void) {
     Cost("the same loop run from RAM uncached, through KSEG1, costs 7 cycles an instruction, a DRAM access's 1 cycle "
          "and 6 waitstates",
          uncached, 20u, 6500u, 7500u);
+    // psx-spx's "Memory Map": the scratchpad is the data cache used as fast RAM, so a load from it is the
+    // instruction's own cycle; a load from RAM is a CPU DRAM access ("DMA Channels": 7 cycles in total), as no data
+    // cache serves RAM; a load from the BIOS ROM takes the access time "Memory Control"'s formula gives for its
+    // Delay/Size and COM_DELAY, as the program finds them (the BIOS's 0013243Fh and 00031125h give 29); no document
+    // gives an I/O port's, so I_STAT's is said, unreferenced
+    LoadCost("a load from the scratchpad, its value used at once, costs 1 cycle: the data cache used as fast RAM",
+             SCRATCHPAD, 100u, 990u, 1050u);
+    LoadCost("a load from RAM, its value used at once, costs 7 cycles, a CPU DRAM access's 1 cycle and 6 waitstates",
+             (uint32_t)(uintptr_t)g_ram_words, 100u, 6500u, 7500u);
+    const uint32_t rom = DeviceWordRead(*PS1_BIOS_DELAY_SIZE, *PS1_COM_DELAY);
+    LoadCost("a load from the BIOS ROM through KSEG1 costs the access time its Delay/Size and COM_DELAY give",
+             BIOS_ROM_KSEG1, 20u, rom * 1000u - 1000u, rom * 1000u + 1000u);
+    LoadCost("a load from I_STAT, an I/O port, costs what no document gives yet", I_STAT, 50u, 1u, 0u);
+    // psx-spx's "Write queue": the CPU writes through a queue 4 words deep, so four stores in a row cost a cycle each
+    // when it was empty; the loop's 56 NOPs after them let it empty before the next pass
+    static const char *const STORES =
+        "four stores in a row to RAM cost 1 cycle each, into the write queue 4 words deep";
+    if (ReportStart(SUITE, STORES)) {
+        uint32_t once = 0u;
+        uint32_t twice = 0u;
+        const uint32_t cycles = AccessCycles(Ps1CyclesStores, (uint32_t)(uintptr_t)g_ram_words, 100u, &once, &twice);
+        const uint32_t each = (uint32_t)((uint64_t)cycles * 1000u / (100u * LOOP_INSNS));
+        char detail[160];
+        snprintf(detail, sizeof(detail), "100 passes took %lu cycles, 200 passes %lu: %lu.%03lu cycles an instruction",
+                 (unsigned long)once, (unsigned long)twice, (unsigned long)(each / 1000u),
+                 (unsigned long)(each % 1000u));
+        ReportCase(SUITE, STORES, CHECK_BOUND, each >= 990u && each <= 1050u, detail);
+    }
 }
