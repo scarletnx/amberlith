@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Runs a console's own test suite under an emulator and judges each program by what the console printed for it
 (docs/Autotests.md): ps2autotests, ps3autotests and pspautotests, each at the commit this tool pins, and the Game
-Boy's mooneye-test-suite, blargg and dmg-acid2, as c-sp's game-boy-test-roms release this tool pins by its SHA-256
+Boy's mooneye-test-suite, blargg, dmg-acid2 and cgb-acid2, as c-sp's game-boy-test-roms release this tool pins by its SHA-256
 builds them, and the NES's AccuracyCoin and christopherpow's nes-test-roms, at the commits it pins. Nothing of a suite is copied into Amberlith: the
 suite is cloned at its pin or the release fetched and checked (or read from --suite-dir, which must be at the pin,
 or be the release's zip), and only its results are written.
@@ -13,8 +13,8 @@ or be the release's zip), and only its results are written.
                        [--seconds SECONDS] [--timeout SECONDS] [--work DIR] [--report FILE]
                        [--recomp FILE --build-commit SHA ...]
 
-SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg, dmg-acid2, accuracycoin or
-nes-test-roms. TEMPLATE
+SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg, dmg-acid2, cgb-acid2, accuracycoin
+or nes-test-roms. TEMPLATE
 is the emulator's command line, run with no shell, its words formatted with {program} (the program's absolute path),
 {tty} (a file the emulator writes the guest's console output to), {root} (an empty folder for the guest's files),
 {work} (the program's own folder under --work), {serial} (a file the emulator writes the bytes the Game Boy's link
@@ -54,7 +54,8 @@ The Game Boy's suites are judged by what their authors checked on the consoles, 
 whose name gives other models (mooneye's naming: boot_regs-sgb, di_timing-GS) is left out, as is a blargg program with
 no screen for the model; the line on stderr counts them. A mooneye program passes when the link port sends
 03 05 08 0D 15 22 (B, C, D, E, H, L at its end), fails on 42 42 42 42 42 42; the run is stopped as soon as either
-came, and one with neither in mooneye's 120 seconds is a crash. A blargg or dmg-acid2 program runs for the seconds
+came, and one with neither in mooneye's 120 seconds is a crash. A blargg, dmg-acid2 or cgb-acid2 (the Color's, --model
+cgb only) program runs for the seconds
 c-sp gives it, and its last picture ({screen}: a PPM or a PNG) passes when it is the console's, the release's PNG of
 the model, pixel for pixel, in the release's shades (#000000, #555555, #AAAAAA, #FFFFFF for a DMG): a fail names how
 many pixels differ and the first.
@@ -108,6 +109,7 @@ SUITES = {
     "mooneye-test-suite": {"release": "gb", "folder": "mooneye-test-suite", "license": "MIT", "judge": "serial"},
     "blargg": {"release": "gb", "folder": "blargg", "license": "none (only the runner here)", "judge": "screen"},
     "dmg-acid2": {"release": "gb", "folder": "dmg-acid2", "license": "MIT", "judge": "screen"},
+    "cgb-acid2": {"release": "gb", "folder": "cgb-acid2", "license": "MIT", "judge": "screen"},
     # the NES's: one program whose tests write their verdicts to its RAM
     "accuracycoin": {
         "repo": "https://github.com/100thCoin/AccuracyCoin.git",
@@ -163,6 +165,8 @@ BLARGG = (
 
 # dmg-acid2 ends on LD B,B within a second; its screen per model
 ACID2 = ("dmg-acid2", {"dmg": (2, "dmg-acid2-dmg.png"), "cgb": (2, "dmg-acid2-cgb.png")})
+# cgb-acid2 is the Color's, a .gbc; its screen is the CGB's, each 5-bit component as (c << 3) | (c >> 2) (its README)
+CGB_ACID2 = ("cgb-acid2", {"cgb": (2, "cgb-acid2.png")})
 
 GB_FPS = 59.7275
 
@@ -554,6 +558,12 @@ def programs(name, root, built, model="dmg"):
                     if f.endswith(".nes") and rel not in NES_ROMS_LEFT_OUT:
                         out.append((rel, os.path.join(root, rel + ".nes"), None, "nes-6000", NES_ROMS_SECONDS))
         return out, 0
+    if name == "cgb-acid2":
+        rel, per = CGB_ACID2
+        if model not in per:
+            return [], 1
+        seconds, screen = per[model]
+        return [(rel, os.path.join(root, rel + ".gbc"), os.path.join(root, screen), "screen", seconds)], 0
     if name in ("blargg", "dmg-acid2"):
         for rel, per in (BLARGG if name == "blargg" else (ACID2,)):
             if model not in per:
@@ -979,7 +989,9 @@ def main(argv=None):
     progs = [p for p in progs if p[3] == "memory" or not args.only or any(p[0].startswith(o) for o in args.only)]
     if not progs:
         print(f"autotests: no program of {args.suite} at {root} starts with {' or '.join(args.only)}"
-              if args.only else f"autotests: {root} holds no program of {args.suite}", file=sys.stderr)
+              if args.only else
+              f"autotests: the {other} programs of {args.suite} are for other models than {model}: none runs"
+              if other else f"autotests: {root} holds no program of {args.suite}", file=sys.stderr)
         return 2
     if other:
         print(f"autotests: {other} programs of {args.suite} are for other models than {model}: left out",

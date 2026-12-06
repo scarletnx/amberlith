@@ -459,6 +459,19 @@ class GameBoy(unittest.TestCase):
         code, lines, err = self.run_tool("dmg-acid2")
         self.assertEqual((code, lines[0]["result"]), (0, "pass"), err)
 
+    def test_cgb_acid2_on_the_color_alone(self):
+        rows = [bytes((0xFF, 0x00, 0x00, 0x00, 0x84, 0xFF)), bytes((0x08, 0x10, 0x18, 0xFF, 0xFF, 0xFF))]
+        self.release({
+            "cgb-acid2/cgb-acid2.gbc": {"screen": (2, 2, b"".join(rows).hex())},
+            "cgb-acid2/cgb-acid2.png": png(2, 2, rows, 2, 8, (0, 0)),
+        })
+        code, lines, err = self.run_tool("cgb-acid2", "--model", "cgb")
+        self.assertEqual((code, [(c["name"], c["result"]) for c in lines if c["type"] == "case"]),
+                         (0, [("cgb-acid2", "pass")]), err)
+        code, lines, err = self.run_tool("cgb-acid2")
+        self.assertEqual(code, 2)
+        self.assertIn("the 1 programs of cgb-acid2 are for other models than dmg: none runs", err)
+
     def test_the_recomp_run_names_the_release(self):
         self.release({"mooneye-test-suite/acceptance/good.gb": {"serial": PASS}})
         recomp = os.path.join(self.root, "run.json")
