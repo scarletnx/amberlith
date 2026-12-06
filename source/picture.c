@@ -65,12 +65,25 @@ bool PictureSetRoot(const char *directory) {
     // Refused rather than cut short: a truncated root is a directory nobody named, and one that
     // cannot be written to can truncate into one that can, which would let the case reporting
     // "nowhere to write" pass while every case after it failed for that reason.
-    if (directory == NULL || strlen(directory) >= sizeof(root)) {
+    if (directory == NULL || strlen(directory) >= sizeof(root) ||
+        (PICTURE_NAME_MAX != 0u && PictureLongestName(directory) > PICTURE_NAME_MAX)) {
         root[0] = '\0';
         return false;
     }
     snprintf(root, sizeof(root), "%s", directory);
     return true;
+}
+
+size_t PictureLongestName(const char *path) {
+    size_t longest = 0;
+    size_t run = 0;
+    for (const char *p = path; *p != '\0'; ++p) {
+        run = *p == '/' ? 0u : run + 1u;
+        if (run > longest) {
+            longest = run;
+        }
+    }
+    return longest;
 }
 
 const char *PictureRoot(void) {
@@ -272,7 +285,10 @@ static void WriteFiles(const Picture *picture, const char *suite, const char *na
     char suite_stem[32];
     char stem[96];
     PictureStem(suite_stem, sizeof(suite_stem), suite);
-    if (!PictureReserveName(stem, sizeof(stem), suite_stem, name)) {
+    // Where a name has a limit, the stem leaves room for its longest suffix, "-expected.pam"
+    const size_t stem_size = PICTURE_NAME_MAX != 0u ? PICTURE_NAME_MAX - sizeof("-expected.pam") + 2u
+                                                     : sizeof(stem);
+    if (!PictureReserveName(stem, stem_size, suite_stem, name)) {
         // No name left that is this case's own. Nothing is written and the line says the case
         // has no picture, which is true, rather than naming one that belongs to another case.
         return;

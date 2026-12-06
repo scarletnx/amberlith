@@ -363,6 +363,24 @@ static void CheckTheLongestRoot(void) {
         root[want] = '\0';
         memcpy(root, Scratch(), base);
         root[base] = '-';
+#if PICTURE_NAME_MAX != 0
+        // A name here is at most PICTURE_NAME_MAX bytes: the padding goes in names of that length,
+        // each a level made here, and a slash at the very end would name nothing
+        root[base] = '/';
+        for (size_t at = base + 1u + PICTURE_NAME_MAX; at < want; at += PICTURE_NAME_MAX + 1u) {
+            root[at] = '/';
+        }
+        if (root[want - 1u] == '/') {
+            root[want - 1u] = '\0';
+        }
+        for (size_t at = base + 1u; root[at] != '\0'; ++at) {
+            if (root[at] == '/') {
+                root[at] = '\0';
+                (void)mkdir(root, 0777);
+                root[at] = '/';
+            }
+        }
+#endif
     } else {
         snprintf(root, sizeof(root), "%s", Scratch());
     }
@@ -399,11 +417,20 @@ static void CheckTheLongestRoot(void) {
         if (strcmp(root, Scratch()) != 0) {
             (void)rmdir(root);
         }
+#if PICTURE_NAME_MAX != 0
+        // and the levels made above it, down to the scratch
+        for (size_t at = strlen(root); at > base; --at) {
+            if (root[at] == '/') {
+                root[at] = '\0';
+                (void)rmdir(root);
+            }
+        }
+#endif
     }
 
     CHECK_TRUE(SUITE, "a root as long as one can be still reads back what it wrote", CHECK_NONE,
-               parsed, "root of %u characters, image \"%s\"", (unsigned)strlen(root),
-               paths.image);
+               parsed, "root of %u characters (its longest name %u bytes), image \"%s\"",
+               (unsigned)strlen(root), (unsigned)PictureLongestName(root), paths.image);
     PictureSetRoot(keep);
 }
 
@@ -420,6 +447,16 @@ static void CheckRoot(void) {
     too_long[sizeof(too_long) - 1u] = '\0';
     const bool refused = !PictureSetRoot(too_long);
     const bool empty = PictureRoot()[0] == '\0';
+#if PICTURE_NAME_MAX != 0
+    // A name the storage would cut and not find again is refused as well, and the line says by what
+    char long_name[PICTURE_PATH_MAX];
+    snprintf(long_name, sizeof(long_name), "%.100s/%.*s", Scratch(), (int)(PICTURE_NAME_MAX + 1u),
+             "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn");
+    const bool name_refused = !PictureSetRoot(long_name);
+    CHECK_TRUE(SUITE, "a root with a name longer than the storage keeps is refused", CHECK_NONE,
+               name_refused, "a name of %u bytes was taken, where the memory card keeps %u",
+               (unsigned)PictureLongestName(long_name), (unsigned)PICTURE_NAME_MAX);
+#endif
 
     Picture *const picture = BuildFixture(PICTURE_COLOUR);
     PicturePaths paths;
