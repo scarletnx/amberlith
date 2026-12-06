@@ -351,8 +351,7 @@ static struct {
     volatile uint32_t go;
 } g_full;
 
-static void FullWork(uint32_t part, void *context) {
-    (void)context;
+static void FullWork(uint32_t part, [[maybe_unused]] void *context) {
     if (part == 1u) {
         const uint64_t start = Ps3TimeBase();
         while (g_full.four_sent == 0u && Ps3TimeBase() - start <= g_spu.wait_ticks) {
