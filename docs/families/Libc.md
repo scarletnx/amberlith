@@ -24,7 +24,8 @@ Three suites, by what each needs from the machine; a frontend runs the ones its 
   three-byte records, four to a key, held to every record whole and kept once with the keys in order and the ties in
   any order the library chose (the judge is `source/libcref.c`); `setjmp` and `longjmp`
   (1 for 0); `gmtime_r` and `strftime` of a fixed time in the C locale, which a program starts in whatever its
-  environment says; and libm, each function within 1 ulp of its correctly rounded result (tier ulp; the table is
+  environment says; and libm, each function within 1 ulp of its correctly rounded result, a float on the PS2 within 2
+  ([its floats](../PS2.md#its-floats)) (tier ulp; the table is
   `source/libcmath.h`, which `tools/libc-math.py` computes in decimal at 100 digits).
 - **system**, threads and a clock: four threads adding under one mutex, a key's destructor for each and
   each thread's own thread-local; the monotonic clock over a 20 ms sleep.

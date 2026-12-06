@@ -276,6 +276,15 @@ static float VF(float x) {
     return v;
 }
 
+// The budget of a float function in units in the last place. The PS2's float is the EE's unit,
+// which truncates and whose multiplier gives some exact products one unit low: logf(10) there comes
+// out 2 units off (docs/PS2.md, "Its floats"), derived from its instructions; no console ran it.
+#ifdef _EE
+#define LIBM_FLOAT_ULPS 2u
+#else
+#define LIBM_FLOAT_ULPS 1u
+#endif
+
 static void Libm(void) {
     static const char *const NAME = "libm is within 1 ulp of the correctly rounded results";
     if (!ReportStart(LIBC, NAME)) {
@@ -302,7 +311,7 @@ static void Libm(void) {
         float expected_;                                                                          \
         memcpy(&expected_, &want_, sizeof(expected_));                                            \
         const uint32_t ulps_ = CheckFloatUlpDistance((call), expected_);                          \
-        if (ulps_ > 1u) {                                                                         \
+        if (ulps_ > LIBM_FLOAT_ULPS) {                                                            \
             ++wrong;                                                                              \
             used += (size_t)snprintf(off + used, sizeof(off) - used, "%s%s %lu ulp", used ? ", " \
                                      : "", #fn, (unsigned long)ulps_);                            \
@@ -312,8 +321,9 @@ static void Libm(void) {
     MATH_FLOATS(CHECK_FLOAT)
 #undef CHECK_DOUBLE
 #undef CHECK_FLOAT
-    CHECK_TRUE(LIBC, NAME, CHECK_ULP, wrong == 0, "%d functions more than 1 ulp off: %s", wrong,
-               off);
+    CHECK_TRUE(LIBC, NAME, CHECK_ULP, wrong == 0,
+               "%d functions past their budget (a double 1 ulp, a float %u): %s", wrong,
+               LIBM_FLOAT_ULPS, off);
 }
 
 void RunLibc(void) {
