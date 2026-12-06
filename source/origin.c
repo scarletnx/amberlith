@@ -32,6 +32,9 @@ static const struct {
     // The PS1 BIOS's Kanji font: the addresses and glyphs psx-spx's "BIOS Character Sets" gives
     // (docs/families/Kernel.md, "ps1bios")
     { "ps1bios", REPORT_FROM_SPEC },
+    // The PS1's CD-ROM controller: the interrupts, the orders and the times psx-spx's "CDROM Drive" gives
+    // (docs/families/Fs.md, "ps1cd")
+    { "ps1cd", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },
