@@ -59,6 +59,14 @@ static void Integers(void) {
                WANT);
 }
 
+// %F is one of C99's formats, which a newlib built without them (_WANT_IO_C99_FORMATS undefined in
+// its newlib.h: PSL1GHT's 1.20, VitaSDK's) does not know: it prints the letter and takes no
+// argument, so every conversion after it reads the one before its own (docs/PS3.md, "Its C
+// library"). There the case leaves %F out, and its line says so on a pass too.
+#if defined(_NEWLIB_VERSION) && !defined(_WANT_IO_C99_FORMATS)
+#define LIBC_NO_C99_FORMATS 1
+#endif
+
 static void Floats(void) {
     static const char *const NAME =
         "snprintf rounds floats to their precision, and words infinities and NaNs as C says";
@@ -68,12 +76,26 @@ static void Floats(void) {
     // 2.5 and 0.125 are exact in binary, so their rounding is the half-to-even the library's
     // conversion of the exact value gives; NAN is a quiet NaN with its sign clear.
     char got[160];
+#ifdef LIBC_NO_C99_FORMATS
+    snprintf(got, sizeof(got), "%5.2f|%e|%g|%.0f|%.2f|%.3e|%f|%f|%f", 3.14159, 12345.678, 0.0001,
+             2.5, 0.125, 1.0, (double)INFINITY, -(double)INFINITY, (double)NAN);
+    static const char *const WANT = " 3.14|1.234568e+04|0.0001|2|0.12|1.000e+00|inf|-inf|nan";
+    const bool passed = strcmp(got, WANT) == 0;
+    char detail[384];
+    snprintf(detail, sizeof(detail),
+             "%s%s%s%s%sthis newlib has no C99 formats (_WANT_IO_C99_FORMATS undefined): "
+             "%%F left out",
+             passed ? "" : "got \"", passed ? "" : got, passed ? "" : "\", expected \"",
+             passed ? "" : WANT, passed ? "" : "\"; ");
+    ReportCase(LIBC, NAME, CHECK_EXACT, passed, detail);
+#else
     snprintf(got, sizeof(got), "%5.2f|%e|%g|%.0f|%.2f|%.3e|%f|%f|%F|%f", 3.14159, 12345.678, 0.0001,
              2.5, 0.125, 1.0, (double)INFINITY, -(double)INFINITY, (double)INFINITY, (double)NAN);
     static const char *const WANT =
         " 3.14|1.234568e+04|0.0001|2|0.12|1.000e+00|inf|-inf|INF|nan";
     CHECK_TRUE(LIBC, NAME, CHECK_EXACT, strcmp(got, WANT) == 0, "got \"%s\", expected \"%s\"", got,
                WANT);
+#endif
 }
 
 static void Scan(void) {
