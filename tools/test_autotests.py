@@ -498,12 +498,14 @@ class GameBoy(unittest.TestCase):
 
 
 # A fake NES emulator: its program is JSON giving the bytes at addresses (hex), which it prints with the rest of
-# $400-$4FF (0) as "peek ADDRESS WORD" lines, and what to exit with; it checks the pad presses Start
+# $400-$4FF (0) as "peek ADDRESS WORD" lines, and what to exit with; it checks the pad presses Start and leaves the
+# {frames} it was given in frames.txt
 NES_EMULATOR = r'''
 import json, sys
-program, pad = sys.argv[1:3]
+program, pad, frames = sys.argv[1:4]
 p = json.load(open(program))
 assert "press start" in open(pad).read()
+open("frames.txt", "w").write(frames)
 mem = {int(a, 16): v for a, v in p.get("bytes", {}).items()}
 print("run: a line of the emulator's own")
 for base in range(0x400, 0x500, 4):
@@ -586,9 +588,13 @@ class AccuracyCoin(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(err):
             code = tool.main(["accuracycoin", "--suite-dir", where, *args, "--work", os.path.join(self.root, "work"),
                               "--report", report,
-                              "--emulator", f"{sys.executable} {self.emulator} {{program}} {{pad}}"])
+                              "--emulator", f"{sys.executable} {self.emulator} {{program}} {{pad}} {{frames}}"])
         lines = read_lines(report) if os.path.isfile(report) else []
         return code, lines, err.getvalue()
+
+    def frames(self):
+        with open(os.path.join(self.root, "work", "runs", "accuracycoin", "AccuracyCoin", "frames.txt")) as f:
+            return f.read()
 
     def test_the_table_from_the_asm(self):
         where = self.repo({})
@@ -625,6 +631,14 @@ class AccuracyCoin(unittest.TestCase):
         code, lines, err = self.run_tool(where, "--only", "CPU Behavior/R")
         self.assertEqual([c["name"] for c in lines if c["type"] == "case"],
                          ["CPU Behavior/ROM is not writable", "CPU Behavior/RAM Mirroring"])
+
+    def test_its_time_reaches_the_last_tests(self):
+        # the last tests give their verdict about 70 emulated seconds in: 90 s by default, 5409 frames at 60.0988
+        where = self.repo({"bytes": {"405": 1}})
+        self.run_tool(where)
+        self.assertEqual(self.frames(), "5409")
+        self.run_tool(where, "--seconds", "30")
+        self.assertEqual(self.frames(), "1803")
 
     def test_no_memory_and_a_failed_emulator(self):
         where = self.repo({"bytes": {"405": 1}, "exit": 0})
