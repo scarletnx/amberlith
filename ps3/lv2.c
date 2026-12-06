@@ -240,8 +240,8 @@ static void Mutex(void) {
     const bool waited = g_lv2.waited[0] != 0u && g_lv2.waited[1] != 0u;
     CHECK_TRUE(SUITE, NAME, CHECK_EXACT,
                Clean() && waited && g_lv2.counter == 2u * LV2_ADDS && g_lv2.busy == LV2_EBUSY,
-               "the counter is %u, not the %u of two threads' %u increments (thread 0 made %u, thread "
-               "1 %u); %s 0x%08x, not EBUSY 0x%08x; %s",
+               "the counter is %u, of the %u two threads' %u increments make (thread 0 made %u, thread "
+               "1 %u); %s 0x%08x, EBUSY being 0x%08x; %s",
                (unsigned)g_lv2.counter, (unsigned)(2u * LV2_ADDS), (unsigned)LV2_ADDS,
                (unsigned)g_lv2.made[0], (unsigned)g_lv2.made[1],
                waited ? "the try while the other held the mutex returned"
@@ -337,8 +337,8 @@ static void Semaphore(void) {
     CHECK_TRUE(SUITE, NAME, CHECK_EXACT,
                Clean() &&
                    g_lv2.counter == LV2_ITEMS && value == 0 && g_lv2.busy == LV2_EBUSY,
-               "the waiter took %u of %u posts, the value after is %d (nought), a try then "
-               "returned 0x%08x, not EBUSY 0x%08x; %s",
+               "the waiter took %u of %u posts, the value after is %d (nought wanted), a try then "
+               "returned 0x%08x, EBUSY being 0x%08x; %s",
                (unsigned)g_lv2.counter, (unsigned)LV2_ITEMS, (int)value, (unsigned)g_lv2.busy,
                LV2_EBUSY, Refusals(said, sizeof(said)));
 }
