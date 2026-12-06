@@ -61,7 +61,9 @@ threads and `clock_gettime`; socket, soc:U on loopback, brought up with a buffer
 ([libc](families/Libc.md)). libctru's `pthread_key_create` answers `ENOSYS`, so the system suite's case of four threads
 and a key's destructor is a skip there, naming it. Then the clocks family ([clocks](families/Clocks.md)): the system
 tick at the ARM11's 268111856 Hz, `osGetTime` and the C library's clocks, counted against GSP's VBlank0 event, which a
-callback counts on GSP's thread. The 3DS's own suites come after these as they are written.
+callback counts on GSP's thread. Then the 3DS's own, when the mode file names its family: ctr-svc, under the word `kernel`
+([kernel](families/Kernel.md#ctr-svc)), the ARM11 kernel's calls about a handle, a thread and the process, and the
+process's data cache calls, each with a handle of the kind it takes and one of another.
 
 ## Where it leaves its report
 

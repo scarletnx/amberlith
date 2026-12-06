@@ -95,6 +95,8 @@ static const struct {
     { "sched", REPORT_FROM_SPEC },
     // The console kernel's results as Atmosphere's mesosphere returns them, result for result.
     { "svc", REPORT_FROM_REFERENCE },
+    // The 3DS kernel's results as Azahar's svc.cpp gives them (docs/families/Kernel.md#ctr-svc).
+    { "ctr-svc", REPORT_FROM_EMULATOR },
     // Timed, judging no speed yet: what they check is their own work's checksum.
     { "pace-cpu", REPORT_FROM_SPEC },
     { "pace-code", REPORT_FROM_SPEC },
