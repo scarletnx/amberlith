@@ -7,6 +7,7 @@
   * [Run it](#run-it)
   * [What it runs](#what-it-runs)
   * [Its floats](#its-floats)
+  * [Its errno](#its-errno)
   * [Its disc](#its-disc)
   * [The IOP](#the-iop)
 * [Where it leaves its report](#where-it-leaves-its-report)
@@ -83,6 +84,16 @@ rounded `0x40135D8E` (xspe's R5900 description, instruction by instruction). So 
 units here, a double to 1 (doubles are software, IEEE's), and its line names that bound and the functions past 1 unit,
 on a pass too: the case's name keeps the 1 ulp the reports of earlier versions compare by. No console has run it: the
 bound is derived.
+
+### Its errno
+
+A program built against ps2sdk's headers has two errnos. ps2sdk's `common/include/errno.h`, which the build finds
+before newlib's, makes `errno` a global of its own (`extern int errno`), and ps2sdk's libcglue (`open`, `mkdir`, ...)
+sets that one; newlib's own functions set the field `__errno()` points at, `_REENT->_errno`, as their library was
+built. So `strtod` and `strtol` past their range return the clamped value and leave `errno` at 0: libc's case of them
+fails on a console for that alone, with no system call between the store and the read for a machine to change, and an
+emulator is held to that failure. Its line then says what the library's own errno held. Fixed in ps2sdk, it would
+pass with no change here.
 
 ### Its disc
 

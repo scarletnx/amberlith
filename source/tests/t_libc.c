@@ -92,6 +92,22 @@ static void Scan(void) {
                WANT);
 }
 
+/// The errno the C library's own functions set. On the PS2 that is not `errno`: ps2sdk's errno.h,
+/// found before newlib's, makes `errno` a global of its own, which newlib's functions never set;
+/// they set the one `__errno()` points at (docs/PS2.md, "Its errno").
+#ifdef _EE
+extern int *__errno(void);
+static int *LibraryErrno(void) {
+    return __errno();
+}
+#define ERRNO_SPLIT " (ps2sdk's errno.h, docs/PS2.md)"
+#else
+static int *LibraryErrno(void) {
+    return &errno;
+}
+#define ERRNO_SPLIT ""
+#endif
+
 static void Parse(void) {
     static const char *const NAME =
         "strtod and strtol read hex floats, overflow with ERANGE and take base 0's prefixes";
@@ -103,11 +119,15 @@ static void Parse(void) {
     const double hex = strtod("0x1.8p3", &end);
     const bool hex_whole = end != NULL && *end == '\0';
     errno = 0;
+    *LibraryErrno() = 0;
     const double huge = strtod("1e400", NULL);
     const int huge_errno = errno;
+    const int huge_library = *LibraryErrno();
     errno = 0;
+    *LibraryErrno() = 0;
     const long big = strtol("99999999999999999999", NULL, 10);
     const int big_errno = errno;
+    const int big_library = *LibraryErrno();
     const unsigned long minus_one = strtoul("-1", NULL, 10);
     const long hex_int = strtol("0x1F", NULL, 0);
     const long octal = strtol("017", NULL, 0);
@@ -115,12 +135,20 @@ static void Parse(void) {
     const bool right = hex == 12.0 && hex_whole && huge == HUGE_VAL && huge_errno == ERANGE &&
                        big == LONG_MAX && big_errno == ERANGE && minus_one == ULONG_MAX &&
                        hex_int == 31 && octal == 15 && decimal == 3.5;
+    // Said when the program's errno is not the library's, so a failure for that alone reads as the
+    // SDK's, a console's too, and not as the machine's
+    char split[160] = "";
+    if (huge_library != huge_errno || big_library != big_errno) {
+        snprintf(split, sizeof(split),
+                 "; the library's own errno, which this program's errno is not%s, held %d and %d",
+                 ERRNO_SPLIT, huge_library, big_library);
+    }
     CHECK_TRUE(LIBC, NAME, CHECK_EXACT, right,
                "0x1.8p3 gave %g%s; 1e400 gave %g with errno %d (ERANGE is %d); a long too large "
                "gave %ld with errno %d; -1 unsigned gave %lu; 0x1F and 017 in base 0 gave %ld and "
-               "%ld; 3.5 gave %g",
+               "%ld; 3.5 gave %g%s",
                hex, hex_whole ? "" : " not read to its end", huge, huge_errno, ERANGE, big, big_errno,
-               minus_one, hex_int, octal, decimal);
+               minus_one, hex_int, octal, decimal, split);
 }
 
 static void Strings(void) {
