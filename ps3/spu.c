@@ -363,7 +363,7 @@ static void Atomic(void) {
     const uint32_t got = *counter;
     char said[200];
     CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && got == want,
-               "the word holds %u, not the %u of the PPU's %u and six SPUs' %u increments each (the "
+               "the word holds %u, of the %u the PPU's %u and six SPUs' %u increments each make (the "
                "PPU's stwcx. failed %u times, the SPUs' putllc %u); %s",
                (unsigned)got, (unsigned)want, SPU_PPU_ADDS, SPU_ATOMIC_ADDS, (unsigned)ppu_failed,
                (unsigned)lost, Said(said, sizeof(said)));
