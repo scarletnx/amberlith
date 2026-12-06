@@ -27,7 +27,8 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 ARCH    := -march=r3000 -mtune=r3000 -msoft-float -mno-abicalls -fno-pic -G0 \
            -ffunction-sections -fdata-sections
 SOURCES := $(shell grep -v '^\#' source/portable.txt) ps1/platform_ps1.c ps1/frontend.c ps1/posix.c \
-           $(wildcard ps1/ps1tests/*.c) $(wildcard ps1/ps1bios/*.c)
+           $(wildcard ps1/ps1tests/*.c) $(wildcard ps1/ps1bios/*.c) \
+           $(wildcard ps1/ps1cd/*.c)
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/ps1/start.o \
            $(patsubst %.S,$(BUILD)/%.o,$(wildcard ps1/ps1tests/*.S) $(wildcard ps1/ps1bios/*.S))
 # ps1/include gives what newlib leaves to a system and the engine includes (folders, sockets); the

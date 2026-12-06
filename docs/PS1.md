@@ -64,10 +64,13 @@ which counts the lines and which the vertical blank sets to nought; the counters
 ps1tests: the ported programs of ps1-tests, a console's own suite, each judged against what a console printed for it
 ([The port](Autotests.md#the-port)); they write the DMA's, the GPU's and the SPU's registers and the sound RAM, turn
 the coprocessors' bits in SR off and on, and two of them point the exception vector at `0x80000080` to a handler of
-their own; each puts back what it changed ([ps1-tests on the PS1](Autotests.md#ps1-tests-on-the-ps1)). Last,
+their own; each puts back what it changed ([ps1-tests on the PS1](Autotests.md#ps1-tests-on-the-ps1)). Then
 ps1bios, the BIOS's Kanji font: where B(51h) Krom2RawAdd puts charsets 2 and 3 and their glyphs
-([ps1bios](families/Kernel.md#ps1bios)). The mode `quick libc clocks cpu kernel`, compiled in. No system suite: the PS1 has no threads, and the C library no clock. No
-socket suite: it has no network.
+([ps1bios](families/Kernel.md#ps1bios)). Last, ps1cd, the CD-ROM controller through its registers, with its IRQ masked:
+the interrupts that answer each command and their order, the TOC of the program's own disc, a read's rate and Pause's
+time ([ps1cd](families/Fs.md#ps1cd)); run from the EXE alone, with no disc in the drive, it runs its first case and
+skips the rest. The mode `quick libc clocks cpu kernel fs`, compiled in. No system suite: the PS1 has no threads, and
+the C library no clock. No socket suite: it has no network.
 
 ### What fits in its memory
 
