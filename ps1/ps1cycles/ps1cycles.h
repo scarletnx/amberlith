@@ -43,6 +43,10 @@ void Ps1CyclesGteSqr(uint32_t passes);
 void Ps1CyclesGteNcds(uint32_t passes);
 void Ps1CyclesGteNcct(uint32_t passes);
 
+/// An OTC burst of @p words words ending at @p madr, with @p passes passes of 63 instructions from the cache after its
+/// start, then a read of root counter 2 (loop.S): -> the cycles from the start to that read
+uint32_t Ps1CyclesDmaOverlap(uint32_t passes, uint32_t madr, uint32_t words);
+
 /// EnterCriticalSection and ExitCriticalSection (loop.S)
 void Ps1CyclesQuiet(void);
 void Ps1CyclesLoud(void);
