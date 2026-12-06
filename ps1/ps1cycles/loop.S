@@ -176,30 +176,39 @@ Ps1CyclesGte\name:
     gte Ncds, 0x4ae80413
     gte Ncct, 0x4b18043f
 
-# uint32_t Ps1CyclesDmaOverlap(uint32_t passes, uint32_t madr, uint32_t words): starts an OTC burst (DMA6, CHCR
-# 11000002h: start, trigger, backwards) of words words ending at madr, runs passes passes of 63 instructions from
-# the cache while it goes, then reads root counter 2, which waits for the burst's end: -> the cycles from just
-# before the start to that read, counter 2 at the CPU clock. Nothing between the start and the read touches RAM
+# uint32_t Ps1CyclesDmaOverlap(uint32_t passes, uint32_t madr, uint32_t words): in two rounds of the same code, starts
+# an OTC burst (DMA6, CHCR 11000002h: start, trigger, backwards) ending at madr, runs passes of 63 instructions from
+# the cache while it goes, then reads root counter 2, which waits for the burst's end. The first round, one word and
+# one pass, puts the code in the instruction cache; the second, words words and passes passes, is timed: -> the
+# cycles from just before its start to its read, counter 2 at the CPU clock. Nothing between the start and the read
+# touches RAM, and no code but this function's runs between the rounds, so none of its lines leaves the cache
     .section .text.Ps1CyclesDmaOverlap, "ax", @progbits
     .globl Ps1CyclesDmaOverlap
     .type Ps1CyclesDmaOverlap, @function
     .balign 16
 Ps1CyclesDmaOverlap:
     lui     $t0, 0x1f80
-    sw      $a1, 0x10e0($t0)
-    sw      $a2, 0x10e4($t0)
+    li      $t5, 1
+    li      $t6, 1
+    li      $t7, 2
+2:  sw      $a1, 0x10e0($t0)
+    sw      $t5, 0x10e4($t0)
     lui     $t1, 0x1100
     ori     $t1, $t1, 0x0002
     lw      $t2, 0x1120($t0)
     sw      $t1, 0x10e8($t0)
-1:  addiu   $a0, $a0, -1
+    move    $t8, $t6
+1:  addiu   $t8, $t8, -1
     .rept 60
     nop
     .endr
-    bnez    $a0, 1b
+    bnez    $t8, 1b
     nop
     lw      $t3, 0x1120($t0)
-    nop
+    addiu   $t7, $t7, -1
+    move    $t5, $a2
+    bnez    $t7, 2b
+    move    $t6, $a0
     subu    $v0, $t3, $t2
     jr      $ra
     andi    $v0, $v0, 0xffff
