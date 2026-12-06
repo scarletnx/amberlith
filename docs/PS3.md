@@ -5,6 +5,7 @@
 * [The program and its package](#the-program-and-its-package)
   * [Build it](#build-it)
   * [What the frontend gives itself](#what-the-frontend-gives-itself)
+  * [Its C library](#its-c-library)
   * [Run it](#run-it)
   * [Its screens](#its-screens)
   * [What it runs](#what-it-runs)
@@ -71,6 +72,17 @@ Four things PSL1GHT and lv2 give a program differently from the other machines, 
   anything but `0x00100000`, and each launch notes the stack lv2 gave, and says when it is less.
 - **A folder for temporary files.** The support suite writes its checks under `TMPDIR`; the frontend makes
   `tmp` in its root and names it there.
+
+### Its C library
+
+PSL1GHT's newlib is 1.20.0 (ps3dev's release), and its answers are not all the ones the libc suite asks of other
+libraries. Each below is the library's own, the same on every console: derived from newlib 1.20's source and ps3dev's
+`newlib.h`, and, on xspe's PS3 kit, the same interpreted as recompiled (xspe#389). No console ran them yet.
+
+- **No C99 formats.** Its `newlib.h` leaves `_WANT_IO_C99_FORMATS` undefined, so `%F` is a conversion it does not know:
+  it prints `F` and takes no argument, and each conversion after it reads the argument before its own (`%f|%f|%F|%f`
+  of an infinity, its negative, an infinity and a NaN prints `inf|-inf|F|inf`). The snprintf case leaves `%F` out
+  wherever newlib is built so (VitaSDK's too) and its line says so, on a pass too.
 
 ### Run it
 

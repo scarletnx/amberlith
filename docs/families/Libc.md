@@ -19,7 +19,8 @@ on Android in every run that names no family, and the host build runs it every t
 Three suites, by what each needs from the machine; a frontend runs the ones its machine has:
 
 - **libc**, the library alone: `snprintf` of integers with widths, precisions and flags, and of floats
-  rounded to their precision with infinities and NaNs as C words them; `sscanf`; `strtod` and `strtol` on hex floats,
+  rounded to their precision with infinities and NaNs as C words them (`%F` left out, which its line says, by a newlib
+  built without C99's formats, PSL1GHT's and VitaSDK's: [the PS3's C library](../PS3.md#its-c-library)); `sscanf`; `strtod` and `strtol` on hex floats,
   overflow with `ERANGE` and base 0's prefixes; the string functions; `qsort` and `bsearch`; `qsort` of sixteen
   three-byte records, four to a key, held to every record whole and kept once with the keys in order and the ties in
   any order the library chose (the judge is `source/libcref.c`); `setjmp` and `longjmp`
