@@ -64,7 +64,7 @@ one without compares nothing: a device that opens, a shader that loads, a time i
 ### CPU and kernel
 
 <!-- counts: category cpu -->
-_2 families, 6 suites, 123 cases: 109 with a judge (exact 101, position 8; expected from the console 45, another reference 46, the specification 18), 8 without one, 6 not yet seen judged._
+_2 families, 9 suites, 136 cases: 122 with a judge (exact 114, position 8; expected from the console 45, another reference 46, the specification 31), 8 without one, 6 not yet seen judged._
 <!-- /counts -->
 
 - **[The processor](./families/Cpu.md)** - cpu, the processor's instructions held to the architecture's answers
@@ -100,7 +100,7 @@ _3 families, 4 suites, 51 cases: 49 with a judge (exact 37, level 12; expected f
 ### System and services
 
 <!-- counts: category system -->
-_6 families, 52 suites, 248 cases: 189 with a judge (exact 168, ulp 1, position 1, level 19; expected from an emulator 111, the specification 78), 23 without one, 36 not yet seen judged._
+_6 families, 52 suites, 270 cases: 207 with a judge (exact 174, ulp 1, position 1, level 31; expected from an emulator 111, the specification 96), 23 without one, 40 not yet seen judged._
 <!-- /counts -->
 
 - **[fs](./families/Fs.md)** - reads through the file system service

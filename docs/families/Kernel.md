@@ -18,9 +18,10 @@
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | sched | 8 | 7 | 0 | 0 | 0 | 0 | 7 | 1 | 0 |
 | svc | 22 | 21 | 0 | 0 | 21 | 0 | 0 | 1 | 0 |
+| lv2 | 4 | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
 | ps2autotests-kernel | 15 | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 1 |
 | iop | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 3 |
-| **All** | **54** | **42** | **14** | **0** | **21** | **0** | **7** | **8** | **4** |
+| **All** | **58** | **46** | **14** | **0** | **21** | **0** | **11** | **8** | **4** |
 <!-- /counts -->
 
 Two suites. The first, sched, is the kernel's scheduler as a program sees it: threads of chosen
@@ -294,6 +295,7 @@ every code and fails all but the case of no charset; one with a ROM of zeros fai
 ## lv2
 
 <!-- counts: suite lv2 -->
+**4 cases**: 4 with a judge (exact 4; expected from the specification 4), 0 without one.
 <!-- /counts -->
 
 The PS3's own ([On the PS3](../PS3.md#its-cores)): lv2's synchronisation objects between the PPU's two hardware
