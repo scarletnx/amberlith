@@ -4,7 +4,7 @@
 """Runs a console's own test suite under an emulator and judges each program by what the console printed for it
 (docs/Autotests.md): ps2autotests, ps3autotests and pspautotests, each at the commit this tool pins, and the Game
 Boy's mooneye-test-suite, blargg and dmg-acid2, as c-sp's game-boy-test-roms release this tool pins by its SHA-256
-builds them, and the NES's AccuracyCoin, at the commit it pins. Nothing of a suite is copied into Amberlith: the
+builds them, and the NES's AccuracyCoin and christopherpow's nes-test-roms, at the commits it pins. Nothing of a suite is copied into Amberlith: the
 suite is cloned at its pin or the release fetched and checked (or read from --suite-dir, which must be at the pin,
 or be the release's zip), and only its results are written.
 
@@ -13,7 +13,8 @@ or be the release's zip), and only its results are written.
                        [--seconds SECONDS] [--timeout SECONDS] [--work DIR] [--report FILE]
                        [--recomp FILE --build-commit SHA ...]
 
-SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg, dmg-acid2 or accuracycoin. TEMPLATE
+SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg, dmg-acid2, accuracycoin or
+nes-test-roms. TEMPLATE
 is the emulator's command line, run with no shell, its words formatted with {program} (the program's absolute path),
 {tty} (a file the emulator writes the guest's console output to), {root} (an empty folder for the guest's files),
 {work} (the program's own folder under --work), {serial} (a file the emulator writes the bytes the Game Boy's link
@@ -62,8 +63,10 @@ AccuracyCoin runs once, with Start pressed on its menu (every test), for --secon
 of its 147 tests (its table in AccuracyCoin.asm, the DRAW screens left out) is a case judged by its result byte in
 $400-$4FF, read from the emulator's lines --memory-prefix ADDRESS WORD (default "peek ", xspe's --peek): 1 passed (a
 code above 0 another accepted behaviour), 2 failed with the code its README explains, 0 or 3 a crash (did not run, did
-not finish). Exits 0 when every program passed, 1 when any did not, 2 when the suite or an
-option is refused."""
+not finish). nes-test-roms runs each program that reports at $6000 (blargg's "Output at $6000"; NES_ROMS_FOLDERS)
+for --seconds (default 40) and reads $6000-$60FF the same way: DE B0 61 at $6001 or it is a crash; $6000 0 a pass,
+$80 (running) or $81 (asking for the reset button) a crash, anything else a fail with its text from $6004.
+Exits 0 when every program passed, 1 when any did not, 2 when the suite or an option is refused."""
 
 import argparse
 import datetime
@@ -110,6 +113,12 @@ SUITES = {
         "repo": "https://github.com/100thCoin/AccuracyCoin.git",
         "commit": "a4807f1cd4d0ef47e86a599b9acc04e5d09ab1b7",
         "license": "MIT",
+    },
+    # the NES's blargg programs and others in christopherpow's collection, each writing its verdict at $6000
+    "nes-test-roms": {
+        "repo": "https://github.com/christopherpow/nes-test-roms.git",
+        "commit": "95d8f621ae55cee0d09b91519a8989ae0e64753b",
+        "license": "none (only the runner here)",
     },
 }
 
@@ -163,6 +172,17 @@ GB_FPS = 59.7275
 NES_FPS = 60.0988
 ACCURACYCOIN_SECONDS = 60
 ACCURACYCOIN_PAD = "60 press start\n70 release start\n"
+# blargg's NES programs (their readme.txt, "Output at $6000"): $6001-$6003 hold DE B0 61 once the program writes
+# there; $6000 is $80 while it runs, $81 when it asks for the reset button, else its result, 0 passed; its text,
+# zero-terminated, from $6004. The folders whose programs report so, each program a case; the MMC3's 6-MMC3_alt
+# tests the MMC3A, which no iNES mapper 4 image names, and is left out, as are mmc3_test (mmc3_test_2 is its later
+# form) and the folders that only draw
+NES_ROMS_FOLDERS = ("instr_test-v5", "instr_misc", "instr_timing", "cpu_dummy_writes", "cpu_exec_space",
+                    "cpu_interrupts_v2", "apu_test", "ppu_vbl_nmi", "mmc3_test_2", "oam_read", "oam_stress",
+                    "ppu_open_bus", "ppu_read_buffer", "sprdma_and_dmc_dma")
+NES_ROMS_LEFT_OUT = ("mmc3_test_2/rom_singles/6-MMC3_alt",)
+NES_ROMS_SECONDS = 40
+BLARGG_NES_MAGIC = b"\xde\xb0\x61"
 # the words its table's tblf1 and tblf2 entries print for these strings
 ACCURACYCOIN_WORDS = {"str_Indirect": "indirect", "str_ZeroPage": "zero page", "str_Absolute": "absolute",
                       "str_Immediate": "immediate"}
@@ -348,6 +368,53 @@ def memory_bytes(data, prefix):
     return got
 
 
+def run_nes_6000(program, seconds, template, work, limit, prefix):
+    """-> (result, detail, None) for one blargg NES program: its run, then its verdict at $6000 from the memory the
+    emulator printed (lines PREFIX ADDRESS WORD)"""
+    os.makedirs(work, exist_ok=True)
+    fill = dict(program=program, work=work, tty=os.path.join(work, "tty.log"), root=os.path.join(work, "root"),
+                seconds=seconds, frames=math.ceil(seconds * NES_FPS), pad="")
+    os.makedirs(fill["root"], exist_ok=True)
+    words = [w.format(**fill) for w in template]
+    try:
+        proc = subprocess.Popen(words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=work,
+                                start_new_session=True)
+        try:
+            stdout, _ = proc.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            return "crash", f"stopped at the time limit of {limit} s", None
+    except OSError as error:
+        return "crash", f"the emulator did not start: {error}", None
+    with open(os.path.join(work, "emulator.log"), "wb") as f:
+        f.write(stdout)
+    if proc.returncode < 0:
+        return "crash", f"the emulator ended on signal {-proc.returncode}", None
+    if proc.returncode != 0:
+        return "crash", f"the emulator exited {proc.returncode}", None
+    memory = memory_bytes(stdout, prefix)
+    sign = bytes(memory.get(0x6001 + i, 0) for i in range(3))
+    if sign != BLARGG_NES_MAGIC:
+        return "crash", (f"no verdict: $6001-$6003 hold {sign.hex(' ').upper()}, not DE B0 61"
+                         if all(0x6001 + i in memory for i in range(3)) else
+                         f"the emulator printed no bytes at $6001-$6003 (lines {prefix!r}ADDRESS WORD)"), None
+    words_at = bytearray()
+    for a in range(0x6004, 0x6100):
+        if memory.get(a, 0) == 0:
+            break
+        words_at.append(memory[a])
+    said = " / ".join(line.strip() for line in words_at.decode("ascii", "replace").split("\n") if line.strip())
+    status = memory.get(0x6000, 0)
+    if status == 0x80:
+        return "crash", f"it did not finish in {seconds:g} s (status $80): {said}", None
+    if status == 0x81:
+        return "crash", f"it asks for the reset button (status $81), which this runner does not press: {said}", None
+    if status == 0:
+        return "pass", "", None
+    return "fail", f"status ${status:02X}: {said}", None
+
+
 def run_accuracycoin(root, template, work, limit, prefix, seconds):
     """-> (case, result, detail, None) for each AccuracyCoin test: one run of the program with Start pressed, then
     each test's result byte from the memory the emulator printed"""
@@ -478,6 +545,15 @@ def programs(name, root, built, model="dmg"):
         return out, other
     if name == "accuracycoin":
         return [("AccuracyCoin", os.path.join(root, "AccuracyCoin.nes"), None, "memory", ACCURACYCOIN_SECONDS)], 0
+    if name == "nes-test-roms":
+        for folder in NES_ROMS_FOLDERS:
+            for dirpath, dirs, files in sorted(os.walk(os.path.join(root, folder))):
+                dirs.sort()
+                for f in sorted(files):
+                    rel = os.path.relpath(os.path.join(dirpath, f[: -len(".nes")]), root)
+                    if f.endswith(".nes") and rel not in NES_ROMS_LEFT_OUT:
+                        out.append((rel, os.path.join(root, rel + ".nes"), None, "nes-6000", NES_ROMS_SECONDS))
+        return out, 0
     if name in ("blargg", "dmg-acid2"):
         for rel, per in (BLARGG if name == "blargg" else (ACID2,)):
             if model not in per:
@@ -853,7 +929,8 @@ def main(argv=None):
     parser.add_argument("--model", choices=GB_MODELS,
                         help="the Game Boy the emulator is, for the Game Boy's suites (default dmg: SoC A, B or C)")
     parser.add_argument("--memory-prefix", default="peek ",
-                        help="AccuracyCoin: the emulator's memory lines, PREFIX ADDRESS WORD (default 'peek ')")
+                        help="AccuracyCoin and nes-test-roms: the emulator's memory lines, PREFIX ADDRESS WORD "
+                             "(default 'peek ')")
     parser.add_argument("--seconds", type=float,
                         help="the emulated seconds each Game Boy or NES program runs, in place of the suite's own")
     parser.add_argument("--screen-file", default="screen.ppm",
@@ -878,8 +955,9 @@ def main(argv=None):
             raise Refused(f"--timeout {args.timeout} is no time: it takes seconds above 0")
         if args.seconds is not None and args.seconds <= 0:
             raise Refused(f"--seconds {args.seconds} is no time: it takes seconds above 0")
-        if args.seconds is not None and "release" not in SUITES[args.suite] and args.suite != "accuracycoin":
-            raise Refused(f"--seconds is for the Game Boy's suites and accuracycoin, not {args.suite}")
+        if args.seconds is not None and "release" not in SUITES[args.suite] and args.suite not in ("accuracycoin",
+                                                                                                   "nes-test-roms"):
+            raise Refused(f"--seconds is for the Game Boy's suites, accuracycoin and nes-test-roms, not {args.suite}")
         if args.recomp and not args.build_commit:
             raise Refused("--recomp needs --build-commit, the emulator's commit the run judges")
         if args.build_kind == "pr" and args.pr is None:
@@ -925,7 +1003,9 @@ def main(argv=None):
                     results.append((case, result, detail, known))
                     print(f"autotests: {case}: {result}{': ' + detail if detail else ''}", file=sys.stderr)
             continue
-        if gb:
+        if where == "nes-6000":
+            result, detail, known = run_nes_6000(exe, seconds, template, work, args.timeout, args.memory_prefix)
+        elif gb:
             result, detail, known = run_gb(exe, expected, where, seconds, template, work, args.timeout,
                                            args.screen_file)
         else:

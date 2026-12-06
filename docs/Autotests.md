@@ -7,6 +7,7 @@
 * [The suites](#the-suites)
   * [The Game Boy's](#the-game-boys)
   * [AccuracyCoin](#accuracycoin)
+  * [The NES's test ROMs](#the-ness-test-roms)
 * [Running one](#running-one)
 * [What it writes](#what-it-writes)
 * [The port](#the-port)
@@ -59,6 +60,7 @@ They are xspe's, which registers these programs as failures it expects, each wit
 | [blargg](https://github.com/retrio/gb-test-roms) | game-boy-test-roms `v7.0` | none given | 9, 8 of them on a DMG | the last picture |
 | [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) | game-boy-test-roms `v7.0` | MIT | 1 | the last picture |
 | [accuracycoin](https://github.com/100thCoin/AccuracyCoin) | `a4807f1` | MIT | 1, its 147 tests a case each | the NES's RAM, $400-$4FF |
+| [nes-test-roms](https://github.com/christopherpow/nes-test-roms) | `95d8f62` | none given | the ones of 14 folders that report at $6000 | the NES's PRG RAM, $6000-$60FF |
 
 Only ps2autotests' licence lets its code come into Amberlith (GPL-3.0); the others are run where they are, ps3autotests
 and pspautotests until their authors settle it.
@@ -97,6 +99,20 @@ behaviour N`, a fail with `error N:` and the README's sentence, or a crash when 
 FF (it did not finish) or the emulator printed no byte there. The memory comes from the emulator's lines `PREFIX
 ADDRESS WORD` (`--memory-prefix`, default xspe's `peek `): each word's four bytes from the address, the lowest first.
 
+### The NES's test ROMs
+
+christopherpow's collection gathers the NES's test programs, most of them blargg's. Those that report at `$6000`
+(blargg's readme.txt, "Output at $6000") are the cases: each program in `instr_test-v5`, `instr_misc`, `instr_timing`,
+`cpu_dummy_writes`, `cpu_exec_space`, `cpu_interrupts_v2`, `apu_test`, `ppu_vbl_nmi`, `mmc3_test_2`, `oam_read`,
+`oam_stress`, `ppu_open_bus`, `ppu_read_buffer` and `sprdma_and_dmc_dma`. Left out: `mmc3_test_2`'s `6-MMC3_alt`,
+which tests the MMC3A that no iNES mapper 4 image names, `mmc3_test` (`mmc3_test_2` is its later form), and the
+folders whose programs only draw. Each runs for 40 emulated seconds (`--seconds`), and its memory from `$6000`
+(`--memory-prefix`, as AccuracyCoin's) gives the verdict:
+- `$6001-$6003` must hold DE B0 61, which the program writes once it reports. Without them it is a crash (`no verdict`).
+- `$6000` is the status: 0 a pass; `$80`, still running, a crash (`it did not finish`); `$81`, asking for the reset
+  button, a crash, as the runner presses none; anything else a fail naming the status and the program's text from
+  `$6004` (its lines joined by ` / `).
+
 ## Running one
 
     tools/autotests.py ps3autotests --emulator "kit --no-gpu --deterministic --tty {tty} --fs-root {root} {program}" \
@@ -111,6 +127,7 @@ For the Game Boy, xspe's kit of a Game Boy build:
 For AccuracyCoin, xspe's kit of a NES build, its memory from `--peek` at the end:
 
     tools/autotests.py accuracycoin --emulator "kit --no-gpu --deterministic --frames {frames} --pad-script {pad} --peek 0x400 {program}"
+    tools/autotests.py nes-test-roms --emulator "kit --no-gpu --deterministic --frames {frames} --peek 0x6000 {program}"
 
 `--emulator` is the emulator's command line, its words formatted with `{program}` (the program's path), `{tty}` (a file
 for the guest's console output), `{root}` (an empty folder for the guest's files) and `{work}` (the program's folder
