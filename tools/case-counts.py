@@ -104,6 +104,7 @@ EXTRA_FAMILIES = {
     "ps1bios": "kernel",
     "ps1cd": "fs",
     "ps1cycles": "cpu",
+    "ps1card": "fs",
 }
 # What a family is called in a table, and its page under docs/families/.
 FAMILY_PAGES = collections.OrderedDict(
