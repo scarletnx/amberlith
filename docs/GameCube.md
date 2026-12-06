@@ -74,6 +74,6 @@ every gcgx case: it runs no GX command yet, so no draw-done token comes back.
 ## Where it leaves its report
 
 On the expansion interface's UART (channel 0, device 1, the address 0x800400, as libogc's `WriteUARTN` drives it),
-every line in pieces of at most 254 bytes, each ending in a newline, as the PS2's are
-([On the PS2](PS2.md#where-it-leaves-its-report)), then `AMBERLITH DONE` with the counts. A USB Gecko in slot B gets
-the same bytes. There is no file: the report says so in a note.
+every line in pieces of at most 254 bytes, each ending in a carriage return and a newline (Dolphin logs a line at
+the first), as the PS2's are ([On the PS2](PS2.md#where-it-leaves-its-report)), then `AMBERLITH DONE` with the
+counts. A USB Gecko in slot B gets the same bytes. There is no file: the report says so in a note.
