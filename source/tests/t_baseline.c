@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../append.h"
 #include "../baseline.h"
 #include "../check.h"
 #include "../mode.h"
@@ -463,7 +464,7 @@ static void CheckSameName(const char *scratch) {
 
 /// Appends @p text to the file at @p path as it is, for a file a write was cut short in.
 static void Append(const char *path, const char *text) {
-    FILE *const file = fopen(path, "a");
+    FILE *const file = AppendOpen(path);
     if (file != NULL) {
         fputs(text, file);
         fclose(file);
