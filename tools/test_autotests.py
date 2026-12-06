@@ -284,6 +284,27 @@ class Autotests(unittest.TestCase):
         self.assertEqual((cases["cpu/ee/branch"]["result"], cases["cpu/ee/branch"]["detail"]),
                          ("crash", "the program's output has no '-- TEST END' line (exit 0)"))
 
+    def test_psp_blank_lines_at_the_end_not_counted(self):
+        # pspautotests as PPSSPP's headless compares it: an .expected without its last newline, and output with a
+        # blank line more at its end, pass; a blank line inside still counts, and the other suites stay exact
+        where = self.suite("pspautotests", {
+            "tests/cpu/icache/icache.expected": "1\n2",
+            "tests/cpu/icache/icache.prx": json.dumps({"stdout": "tty: 1\ntty: 2\n"}),
+            "tests/cpu/lsu/lsu.expected": "a\n",
+            "tests/cpu/lsu/lsu.prx": json.dumps({"stdout": "tty: a\ntty: \n"}),
+            "tests/cpu/fpu/fpu.expected": "a\nb\n",
+            "tests/cpu/fpu/fpu.prx": json.dumps({"stdout": "tty: a\ntty: \ntty: b\n"}),
+        })
+        code, lines, err = self.run_tool("pspautotests", "--suite-dir", where, "--output-prefix", "tty: ")
+        cases = {c["name"]: c for c in lines if c["type"] == "case"}
+        self.assertEqual(cases["cpu/icache/icache"]["result"], "pass", cases["cpu/icache/icache"]["detail"])
+        self.assertEqual(cases["cpu/lsu/lsu"]["result"], "pass", cases["cpu/lsu/lsu"]["detail"])
+        self.assertEqual((cases["cpu/fpu/fpu"]["result"], cases["cpu/fpu/fpu"]["detail"]),
+                         ("fail", "line 2 is '', the console printed 'b'"))
+        where = self.ps3({"cpu/basic": ({"tty": "x\n\n"}, "x\n")})
+        code, lines, err = self.run_tool("ps3autotests", "--suite-dir", where, "--only", "cpu/basic")
+        self.assertEqual([c["result"] for c in lines if c["type"] == "case"], ["fail"])
+
     def test_the_recomp_run(self):
         where = self.ps3({"cpu/basic": ({"tty": "x\n"}, "x\n")})
         recomp = os.path.join(self.root, "run.json")

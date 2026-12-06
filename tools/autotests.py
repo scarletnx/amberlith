@@ -26,7 +26,9 @@ reads beside it, as the PS3's /app_home is the program's own folder); with --out
 the guest's console among its own lines (xspe's "tty: ") gives the lines that start with it, without it. Everything
 the emulator printed is kept in the program's folder under --work, as emulator.log. The output is compared with the
 program's .expected as that runner does: text, with CRLF read as LF; ps2autotests' output runs from its "-- TEST
-BEGIN" line to its "-- TEST END" line, as gentest.py cuts what the loader printed around it. A program's line is a
+BEGIN" line to its "-- TEST END" line, as gentest.py cuts what the loader printed around it; pspautotests' blank
+lines at the end are not counted, as PPSSPP's headless compares it (headless/Compare.cpp), so a last line is the
+same with or without its newline (31 of its .expected files end without one). A program's line is a
 pass when the two are the same, a fail with the first line that differs when they are not, and a crash with the
 reason when the emulator did not start, ended with an error or a signal before the program finished, or was stopped
 at --timeout (default 60): never a skip.
@@ -782,6 +784,9 @@ def run_one(name, rel, program, expected, where, template, work, seconds, prefix
         begin = got_text.find(PS2_BEGIN)
         got_text = got_text[begin:] if begin >= 0 else got_text
         want = want if want.endswith("\n") else want + "\n"
+    if name == "pspautotests":
+        # the blank lines at the end not counted, as PPSSPP's headless compares this suite
+        got_text, want = got_text.rstrip("\n") + "\n", want.rstrip("\n") + "\n"
     if got_text == want:
         return "pass", "", None
     if proc.returncode != 0:
