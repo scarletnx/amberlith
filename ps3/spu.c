@@ -134,12 +134,13 @@ static bool SpusAsked(const char *name) {
     return false;
 }
 
-/// lv2's SPUs for the program and the SPU program's image, once a run -> whether they are there.
+/// lv2's SPUs for the program and the SPU program's image, once a run -> whether they are there. The
+/// image is DIRECT: its segments are read where the SELF holds them, which stay for the whole run.
 static bool Setup(void) {
     if (g_spu.setup == 0u) {
         g_spu.setup = Took(SPU_CALL_INITIALIZE, sysSpuInitialize(SPU_THREADS, 0)) &&
                               Took(SPU_CALL_IMPORT, sysSpuImageImport(&g_spu.image, amberlith_spu_elf,
-                                                                      SPU_IMAGE_PROTECT))
+                                                                      SPU_IMAGE_DIRECT))
                           ? 1u
                           : 2u;
     }
