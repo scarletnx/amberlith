@@ -55,8 +55,27 @@ $(BUILD)/%.o: %.c vita.mk
 # The printf family through newlib/printf.c, which gives newlib the C99 size formats it lacks
 WRAPS   := -Wl,--wrap=snprintf,--wrap=vsnprintf,--wrap=fprintf,--wrap=vfprintf,--wrap=printf
 
+# vita-elf-create writes its SCE data, for this program's imports under 2 KiB, after the text segment, before the
+# data segment, which the linker starts at the next 64 KiB boundary. A link whose text ends nearer it than
+# VITA_SCE_ROOM ("Cannot allocate ... segment 1 overlaps") is made again with a blob in .rodata that takes the text
+# past that boundary, so the data segment starts at the next one and the gap is near 64 KiB
+READELF       := $(PREFIX)readelf
+VITA_SCE_ROOM := 4096
+VITA_TEXT_GAP  = set -- $$($(READELF) -lW $@.linked | awk '$$1 == "LOAD" { print $$3, $$6 }'); \
+                 gap=$$(( $$3 - ($$1 + $$2) ))
 $(BUILD)/amberlith.elf: $(OBJECTS) $(SHADER_OBJ)
-	$(CC) -Wl,-q $(WRAPS) $^ $(LIBS) -o $@
+	$(CC) -Wl,-q $(WRAPS) $^ $(LIBS) -o $@.linked
+	@$(VITA_TEXT_GAP); \
+	if [ "$$gap" -lt $(VITA_SCE_ROOM) ]; then \
+		pad=$$((gap + 1)); \
+		echo "vita.mk: the text segment ends $$gap bytes before the data segment, under the $(VITA_SCE_ROOM) kept for vita-elf-create: linked again with $$pad bytes of padding"; \
+		printf '\t.section .rodata.sceroom,"a"\n\t.space %d\n' $$pad > $(BUILD)/sceroom.s; \
+		$(CC) -c $(BUILD)/sceroom.s -o $(BUILD)/sceroom.o && \
+		$(CC) -Wl,-q $(WRAPS) $^ $(BUILD)/sceroom.o $(LIBS) -o $@.linked || exit 1; \
+		$(VITA_TEXT_GAP); \
+		[ "$$gap" -ge $(VITA_SCE_ROOM) ] || { echo "vita.mk: still $$gap bytes after the padding" >&2; exit 1; }; \
+	fi
+	mv $@.linked $@
 
 $(BUILD)/eboot.bin: $(BUILD)/amberlith.elf
 	$(VITASDK)/bin/vita-elf-create $< $(BUILD)/amberlith.velf
