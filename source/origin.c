@@ -29,6 +29,9 @@ static const struct {
     // A console's own suite: each program against what a console printed for it, its psx.log
     // (docs/Autotests.md)
     { "ps1tests", REPORT_FROM_CONSOLE },
+    // The PS1 BIOS's Kanji font: the addresses and glyphs psx-spx's "BIOS Character Sets" gives
+    // (docs/families/Kernel.md, "ps1bios")
+    { "ps1bios", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },

@@ -8,6 +8,7 @@
 * [What Eden does](#what-eden-does)
 * [The judge, pinned](#the-judge-pinned)
 * [svc](#svc)
+* [ps1bios](#ps1bios)
 
 <!-- counts: family kernel -->
 | Suite | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
@@ -220,3 +221,30 @@ the wait's order of checks (`k_synchronization_object.cpp`: a signaled object, t
 The reference suite holds two cases on `source/svcref.c`: six kernel results against the codes
 switchbrew's error page gives (module 1, the description from bit 9), and a line's name for a known
 code, for success and for a code it does not know.
+
+## ps1bios
+
+The PS1 BIOS's Kanji font, which Japanese programs draw their text from (the SDK's `Krom2Tim` reads it through
+B(51h) Krom2RawAdd), asked on the PS1's EXE only (`ps1/ps1bios/`). psx-spx's "BIOS Character Sets" places its 16x15
+charsets in the ROM, 1Eh bytes a glyph: charset 2, the Shift-JIS codes 8140h to 84BEh, from BFC66000h; charset 3,
+889Fh to 9872h, from BFC69D68h; then charset 4, the 8x15 ASCII, from BFC7F8DEh. Krom2RawAdd gives a code's glyph
+address, -1 for an error; B(53h) Krom2Offset its glyph's index in its charset. Each case asks once and compares one
+answer, so the suite has no judge; a glyph is read only when its address is in the ROM's charsets.
+
+| case | asks | passes when |
+|---|---|---|
+| charset 2's first code | Krom2RawAdd(8140h) | BFC66000h |
+| charset 3's first code | Krom2RawAdd(889Fh) | BFC69D68h |
+| charset 3's last code | Krom2RawAdd(9872h) | the glyph ends at BFC7F8DEh, where charset 4 starts: BFC7F8C0h |
+| charset 3's first glyph index | Krom2Offset(889Fh) | 0 |
+| the code's low 16 bits | Krom2RawAdd(FFFF8260h), 8260h sign-extended as a program passes a `short` | 8260h's address, not -1 |
+| a code of no charset | Krom2RawAdd(0041h) | -1 |
+| the ideographic space | the glyph of 8140h | no pixel set |
+| the full-width Latin A | the glyph of 8260h | a pixel set |
+| two letters | the glyphs of 8260h and 8261h | different bytes |
+
+The suite's lines say `spec`: the addresses are psx-spx's, and the glyphs' cases ask only what any font's glyphs
+are (a space blank, a letter drawn, two letters apart), so the console's own font and an emulator's stand-in both
+pass. That the last glyph of charset 3 ends where charset 4 starts follows from the two addresses psx-spx gives;
+charset 3 then holds 2965 glyphs, the JIS X 0208 level 1 kanji. A machine whose BIOS has no font answers -1 for
+every code and fails all but the case of no charset; one with a ROM of zeros fails the letters.
