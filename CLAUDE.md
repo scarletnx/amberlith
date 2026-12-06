@@ -124,8 +124,8 @@ Android and `tools/vklayer`. Do not move the rest of the repo to C23 until that 
 
 ## Not covered yet (TODO)
 
-- The 3DS's, the DS's and the PS3's frontends run the judge, the libc family and clocks, none of their own suites yet
-  (the PS3's RSX is the next), and the GBA's adds its video suite alone (gbavideo): a ScarletNX change to the 3DS's or the DS's
+- The 3DS's and the DS's frontends run the judge, the libc family and clocks, none of their own suites yet, and the
+  PS3's adds its cores' (ppu, spu, lv2; its RSX is the next), and the GBA's adds its video suite alone (gbavideo): a ScarletNX change to the 3DS's or the DS's
   driver gets a case there only when the engine's suites can ask it, one to the GBA's video a gbavideo case. The DS and
   the GBA run the references of their own suites alone ([On the DS](docs/DS.md#what-fits-in-its-memory), [On the
   GBA](docs/GBA.md#what-fits-in-its-memory)).

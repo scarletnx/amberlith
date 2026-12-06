@@ -566,6 +566,8 @@ static void CheckFamilies(void) {
         { "tex8k", UI_FAMILY_GRAPHICS },
         { "fs", UI_FAMILY_FS },             { "sched", UI_FAMILY_KERNEL },
         { "svc", UI_FAMILY_KERNEL },        { "ctr-svc", UI_FAMILY_KERNEL },
+        { "ppu", UI_FAMILY_CPU },           { "spu", UI_FAMILY_CPU },
+        { "lv2", UI_FAMILY_KERNEL },
         { "pace-cpu", UI_FAMILY_PACE },     { "pace-code", UI_FAMILY_PACE },
         { "pace-mem", UI_FAMILY_PACE },
         { "pace-thread", UI_FAMILY_PACE },  { "pace-timer", UI_FAMILY_PACE },
@@ -631,7 +633,7 @@ static void CheckFamilies(void) {
     }
     // A run with every family has a group for each suite, so the index holds them all.
     CHECK_TRUE(SUITE, "every suite a run reports is shown under its own family", CHECK_NONE,
-               wrong == 0u && count == 123u && count <= UI_MAX_GROUPS &&
+               wrong == 0u && count == 126u && count <= UI_MAX_GROUPS &&
                    UiFamilyOf("weird") == UI_FAMILY_OTHER && UiFamilyOf(NULL) == UI_FAMILY_OTHER,
                "%u of %u suites under the wrong family, the first %s; the index holds %u groups",
                (unsigned)wrong, (unsigned)count, first, (unsigned)UI_MAX_GROUPS);

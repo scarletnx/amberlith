@@ -11,6 +11,7 @@
 * [ctr-svc](#ctr-svc)
 * [gchw](#gchw)
 * [ps1bios](#ps1bios)
+* [lv2](#lv2)
 
 <!-- counts: family kernel -->
 | Suite | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
@@ -289,3 +290,13 @@ are (a space blank, a letter drawn, two letters apart), so the console's own fon
 pass. That the last glyph of charset 3 ends where charset 4 starts follows from the two addresses psx-spx gives;
 charset 3 then holds 2965 glyphs, the JIS X 0208 level 1 kanji. A machine whose BIOS has no font answers -1 for
 every code and fails all but the case of no charset; one with a ROM of zeros fails the letters.
+
+## lv2
+
+The PS3's own ([On the PS3](../PS3.md#its-cores)): lv2's synchronisation objects between the PPU's two hardware
+threads, through lv2's calls, each case two threads at once and each wait with a time limit. A mutex keeps both
+threads' increments of a counter whole, and a try while the other thread holds it says busy (0x8001000a); a
+condition variable hands each of a producer's items to its consumer, in order, through a one-item slot; a semaphore
+counts the other thread's posts, a wait takes one, and a try at nought is busy; an event queue brings each of the
+other thread's events, its three words whole, in the order they were sent (a send to a full queue is tried again).
+Every case is exact; a refused call is named with its code. The word deterministic skips them as asked.

@@ -9,6 +9,7 @@
   * [Run it](#run-it)
   * [Its screens](#its-screens)
   * [What it runs](#what-it-runs)
+  * [Its cores](#its-cores)
   * [Its disc](#its-disc)
 * [Where it leaves its report](#where-it-leaves-its-report)
 
@@ -136,7 +137,9 @@ newlib); system, PSL1GHT's threads (its pthreads over lv2's) and the clock above
 on loopback, brought up by `netInitialize` ([libc](families/Libc.md)). Then the clocks family
 ([clocks](families/Clocks.md)): the time base, lv2's system and current time and the C library's clocks, counted
 against the RSX's vertical blanks (`gcmGetVBlankCount`), for which the family brings the display up as the screens do,
-at the rate of the mode the video output is in. The PS3's own suites come after these as they are written: its RSX through PSL1GHT's `rsx` library, as the Vita's gxm suite asks its GPU, is the first.
+at the rate of the mode the video output is in. Then the PS3's own suites over its cores ([Its cores](#its-cores)):
+ppu and spu in the cpu family, lv2 in the kernel family. Its RSX through PSL1GHT's `rsx` library, as the Vita's gxm
+suite asks its GPU, is the next.
 
 The PPU is in order: it waits on what a desktop core hides. In PSL1GHT's newlib `floor` is a call of about 100 ns,
 `hypot` 400 ns and `log2` 240 ns, a conversion between an integer and a double goes through memory (12 to 16 ns), and a
@@ -145,6 +148,37 @@ build's time there; they now round with `source/roundref.h` and work out once wh
 and verdict the same bit for bit ([Adding a case](AddingACase.md#the-judge-and-its-reference-check)). A whole run on a
 console (HEN 4.92) takes about 18 minutes, 16 of them the Wimsy references': `the heavy levels' crowd` 358 s, where it
 took 476 s, and `level 2 as asked` 53 s, where it took 88 s.
+
+### Its cores
+
+The Cell runs a program on the PPU's two hardware threads at once, and on the six SPUs lv2 gives it, so the
+frontend names two cores (`cores` in its `RunnerFrontend`, [The cores](Frontends.md#the-cores)): every case the
+engine can share out is shared over two threads, and the Wimsy references deal their rows of tiles to both, each
+image and verdict the one thread's. The reference rasteriser works in doubles and its state is past an SPU's 256
+KiB, so it stays on the PPU's two threads; the SPUs get Wimsy's whole-number work, its texels.
+
+Three suites ask what only these processors answer, each case through two PPU threads or a group of six SPU threads,
+and each wait with a time limit, after which the case says what came back instead of hanging:
+
+- **ppu** (cpu family): lwarx and stwcx. add both hardware threads' increments to one word, none lost, and ldarx
+  and stdcx. to one doubleword; a store of the other thread to the reserved 128-byte granule makes the store
+  conditional fail, and with no store it takes; a reader that sees the writer's flag (lwsync before it, isync after
+  the read) reads the data stored before it. The waits read the time base with mftb, never a system call, which
+  may lose a reservation. From the Power ISA's Book II: `spec`.
+- **spu** (cpu family): six SPU threads of one group (`ps3/spu/amberlith_spu.c`, built by ps3dev's spu-gcc and
+  embedded in the SELF) each move their share of main memory by DMA and change every word; read the PPU's words
+  from their inbound mailbox, and from their first signal notification register, in order; add to one word with
+  getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and work out their rows of Wimsy's
+  floor texels with the PPU's own code (`source/wimsytexel.c`), which must give the PPU's. From the Cell Broadband
+  Engine Architecture: `spec`.
+- **lv2** (kernel family): lv2's own calls between the two PPU threads, not PSL1GHT's pthreads over them: a mutex
+  keeps both threads' increments whole and says busy (0x8001000a) to a try while the other holds it; a condition
+  variable hands each of a producer's items to its consumer in order; a semaphore counts the other thread's posts, a
+  wait takes one and a try at nought is busy; an event queue brings each of the other thread's events, its data
+  whole, in order. From lv2's documented calls: `spec`.
+
+The mode word `deterministic` asks for one thread of one core, so every case of the three skips itself, reason
+`asked`: their question is the second thread or another processor.
 
 ### Its disc
 

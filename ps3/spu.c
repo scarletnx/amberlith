@@ -1,0 +1,414 @@
+// SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The PS3's spu suite (docs/families/Cpu.md, docs/PS3.md "Its cores"): the Cell's six SPUs as lv2
+// gives a program them, one group of six SPU threads running ps3/spu/amberlith_spu.c beside the
+// PPU, as the Cell Broadband Engine Architecture defines their channels. Each thread moves its
+// share of main memory by DMA and changes every word; reads the PPU's words from its inbound
+// mailbox, and from its first signal notification register, in order; adds to one word of main
+// memory with getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and
+// works out its rows of Wimsy's floor texels with the PPU's own code, which must give the PPU's.
+// The mode word deterministic, one thread of one core, skips them all: their question is another
+// processor. Every wait has a time limit, after which the group is terminated and the case says
+// what came back, so a machine that never runs an SPU fails, never hangs; an lv2 call that refuses
+// is said with its code.
+
+#include <ppu-lv2.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <lv2/spu.h>
+#include <sys/spu.h>
+#include <sys/systime.h>
+#include <sys/thread.h>
+
+#include "check.h"
+#include "cores.h"
+#include "report.h"
+#include "reservation.h"
+#include "spu.h"
+#include "spu/spu_protocol.h"
+#include "wimsyref.h"
+
+static const char *const SUITE = "spu";
+
+/// The SPU program, embedded by ps3.mk with bin2s
+extern const uint8_t amberlith_spu_elf[];
+
+/// The increments the PPU adds beside the SPUs', and how long the PPU waits for them, in seconds
+#define SPU_PPU_ADDS 200000u
+#define SPU_WAIT_SECONDS 10u
+/// lv2's busy: a mailbox already full
+#define SPU_EBUSY 0x8001000Au
+
+/// The lv2 calls the cases make, by what a refusal names
+typedef enum {
+    SPU_CALL_NONE,
+    SPU_CALL_INITIALIZE,
+    SPU_CALL_IMPORT,
+    SPU_CALL_GROUP_CREATE,
+    SPU_CALL_THREAD_INITIALIZE,
+    SPU_CALL_GROUP_START,
+    SPU_CALL_WRITE_MB,
+    SPU_CALL_WRITE_SIGNAL,
+    SPU_CALL_GROUP_JOIN,
+    SPU_CALL_EXIT_STATUS,
+    SPU_CALL_GROUP_DESTROY,
+    SPU_CALLS,
+} SpuCall;
+
+static const char *const CALL_NAMES[SPU_CALLS] = {
+    "calls",
+    "sys_spu_initialize",
+    "sys_spu_image_import",
+    "sys_spu_thread_group_create",
+    "sys_spu_thread_initialize",
+    "sys_spu_thread_group_start",
+    "sys_spu_thread_write_spu_mb",
+    "sys_spu_thread_write_snr",
+    "sys_spu_thread_group_join",
+    "sys_spu_thread_get_exit_status",
+    "sys_spu_thread_group_destroy",
+};
+
+static struct {
+    alignas(128) volatile uint8_t block[SPU_BLOCK_BYTES];
+    sysSpuImage image;
+    sys_spu_group_t group;
+    sys_spu_thread_t thread[SPU_THREADS];
+    /// What the lv2 setup gave, once a run: 0 until tried, 1 done, 2 refused
+    uint32_t setup;
+    /// The first lv2 call that refused, and what it said
+    SpuCall refused;
+    uint32_t code;
+    /// The threads' exit statuses and how many ended as asked; whether the wait ran out
+    int32_t status[SPU_THREADS];
+    uint32_t exited;
+    bool timed_out;
+    uint64_t wait_ticks;
+} g_spu;
+
+static bool Took(SpuCall call, s32 code) {
+    if (code != 0 && g_spu.refused == SPU_CALL_NONE) {
+        g_spu.refused = call;
+        g_spu.code = (uint32_t)code;
+    }
+    return code == 0;
+}
+
+/// The setup's and the threads' ends for a line's detail.
+static const char *Said(char *out, size_t size) {
+    int wrote = snprintf(out, size, "%u of %u SPU threads ended with their status%s",
+                         (unsigned)g_spu.exited, SPU_THREADS,
+                         g_spu.timed_out ? ", after the PPU waited 10 s for them and ended the group"
+                                         : "");
+    if (g_spu.refused != SPU_CALL_NONE && wrote > 0 && (size_t)wrote < size) {
+        snprintf(out + wrote, size - (size_t)wrote, "; %s returned 0x%08x", CALL_NAMES[g_spu.refused],
+                 (unsigned)g_spu.code);
+    }
+    return out;
+}
+
+static uint64_t BlockAddress(void) {
+    return (uint64_t)(uintptr_t)g_spu.block;
+}
+
+static volatile uint32_t *BlockWord(uint32_t at) {
+    return (volatile uint32_t *)(g_spu.block + at);
+}
+
+/// The result word @p word of thread @p index.
+static uint32_t Result(uint32_t index, uint32_t word) {
+    return *BlockWord(SPU_RESULTS_AT + index * 16u + word * 4u);
+}
+
+/// Whether the run may ask the SPUs: under deterministic it may not, and the case says so as asked.
+static bool SpusAsked(const char *name) {
+    if (!CoresDeterministic()) {
+        return true;
+    }
+    ReportSkip(SUITE, name, REPORT_REASON_ASKED,
+               "the mode word deterministic asks for one thread of one core, and this case's "
+               "question is the Cell's SPUs, other processors");
+    return false;
+}
+
+/// lv2's SPUs for the program and the SPU program's image, once a run -> whether they are there.
+static bool Setup(void) {
+    if (g_spu.setup == 0u) {
+        g_spu.setup = Took(SPU_CALL_INITIALIZE, sysSpuInitialize(SPU_THREADS, 0)) &&
+                              Took(SPU_CALL_IMPORT, sysSpuImageImport(&g_spu.image, amberlith_spu_elf,
+                                                                      SPU_IMAGE_PROTECT))
+                          ? 1u
+                          : 2u;
+    }
+    return g_spu.setup == 1u;
+}
+
+/// A group of six threads of the SPU program, each told @p command, started -> whether it runs.
+static bool Start(uint32_t command) {
+    g_spu.refused = SPU_CALL_NONE;
+    g_spu.code = 0;
+    g_spu.exited = 0;
+    g_spu.timed_out = false;
+    g_spu.wait_ticks = sysGetTimebaseFrequency() * SPU_WAIT_SECONDS;
+    memset((void *)g_spu.block, 0, SPU_RESULTS_AT + SPU_THREADS * 16u);
+    if (!Setup()) {
+        return false;
+    }
+    static const char GROUP[] = "ambrspu";
+    sysSpuThreadGroupAttribute group = { 0 };
+    sysSpuThreadGroupAttributeInitialize(group);
+    sysSpuThreadGroupAttributeName(group, GROUP);
+    if (!Took(SPU_CALL_GROUP_CREATE,
+              sysSpuThreadGroupCreate(&g_spu.group, SPU_THREADS, 100, &group))) {
+        return false;
+    }
+    static const char THREAD[] = "ambrspt";
+    for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+        sysSpuThreadAttribute attribute = { 0 };
+        sysSpuThreadAttributeInitialize(attribute);
+        sysSpuThreadAttributeName(attribute, THREAD);
+        sysSpuThreadArgument argument = { command, BlockAddress(), i, 0 };
+        if (!Took(SPU_CALL_THREAD_INITIALIZE,
+                  sysSpuThreadInitialize(&g_spu.thread[i], g_spu.group, i, &g_spu.image,
+                                         &attribute, &argument))) {
+            (void)sysSpuThreadGroupDestroy(g_spu.group);
+            return false;
+        }
+    }
+    if (!Took(SPU_CALL_GROUP_START, sysSpuThreadGroupStart(g_spu.group))) {
+        (void)sysSpuThreadGroupDestroy(g_spu.group);
+        return false;
+    }
+    return true;
+}
+
+/// Waits until every thread's result is there, or the wait's limit -> whether all came.
+static bool WaitResults(void) {
+    const uint64_t start = Ps3TimeBase();
+    for (;;) {
+        uint32_t there = 0;
+        for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+            there += Result(i, 0u) == SPU_RESULT_MAGIC ? 1u : 0u;
+        }
+        if (there == SPU_THREADS) {
+            return true;
+        }
+        if (Ps3TimeBase() - start > g_spu.wait_ticks) {
+            return false;
+        }
+    }
+}
+
+/// The group ended: waited for, or terminated past the wait's limit; each thread's exit status read
+/// and the group destroyed.
+static void Finish(bool waited) {
+    if (!waited) {
+        g_spu.timed_out = true;
+        (void)sysSpuThreadGroupTerminate(g_spu.group, 0);
+    }
+    u32 cause = 0;
+    u32 status = 0;
+    (void)Took(SPU_CALL_GROUP_JOIN, sysSpuThreadGroupJoin(g_spu.group, &cause, &status));
+    for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+        s32 exit = -1;
+        if (Took(SPU_CALL_EXIT_STATUS, sysSpuThreadGetExitStatus(g_spu.thread[i], &exit))) {
+            g_spu.status[i] = exit;
+            g_spu.exited += exit == SPU_EXIT_DONE + (int32_t)i ? 1u : 0u;
+        }
+    }
+    (void)Took(SPU_CALL_GROUP_DESTROY, sysSpuThreadGroupDestroy(g_spu.group));
+}
+
+static bool AllEnded(void) {
+    return g_spu.refused == SPU_CALL_NONE && !g_spu.timed_out && g_spu.exited == SPU_THREADS;
+}
+
+static void Dma(void) {
+    static const char *const NAME =
+        "six SPU threads each move their share of main memory by DMA and change every word";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    const uint32_t words = SPU_THREADS * SPU_DMA_WORDS;
+    for (uint32_t i = 0; i < words; ++i) {
+        *BlockWord(SPU_DMA_IN_AT + i * 4u) = i * 0x9E3779B9u ^ 0xA5A5A5A5u;
+        *BlockWord(SPU_DMA_OUT_AT + i * 4u) = 0;
+    }
+    __asm__ volatile("sync" ::: "memory");
+    uint32_t wrong = 0;
+    uint32_t first = words;
+    if (Start(SPU_COMMAND_DMA)) {
+        Finish(WaitResults());
+        for (uint32_t i = 0; i < words; ++i) {
+            const uint32_t in = *BlockWord(SPU_DMA_IN_AT + i * 4u);
+            const bool right = *BlockWord(SPU_DMA_OUT_AT + i * 4u) == SpuDmaWord(in, i / SPU_DMA_WORDS);
+            wrong += right ? 0u : 1u;
+            first = !right && first == words ? i : first;
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && wrong == 0u,
+               "%u of %u words put back were not the change of the word read (the first, word %u); %s",
+               (unsigned)wrong, (unsigned)words, (unsigned)first, Said(said, sizeof(said)));
+}
+
+/// The word the PPU writes to thread @p index's mailbox or signal register at @p k.
+static uint32_t PpuWord(uint32_t index, uint32_t k) {
+    return (index + 1u) * 0x01000193u + k * 0x9E3779B9u;
+}
+
+static uint32_t ExpectedFold(uint32_t index, uint32_t count) {
+    uint32_t fold = SPU_FOLD_START;
+    for (uint32_t k = 0; k < count; ++k) {
+        fold = SpuMailFold(fold, PpuWord(index, k));
+    }
+    return fold;
+}
+
+static void Mailbox(void) {
+    static const char *const NAME =
+        "each SPU thread reads the PPU's words from its inbound mailbox, in order";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    uint32_t right = 0;
+    if (Start(SPU_COMMAND_MAILBOX)) {
+        // Round by round over the threads, each word tried again while the mailbox is full, up to
+        // the wait's limit
+        const uint64_t start = Ps3TimeBase();
+        bool sent = true;
+        for (uint32_t k = 0; k < SPU_MAILS && sent; ++k) {
+            for (uint32_t i = 0; i < SPU_THREADS && sent; ++i) {
+                s32 code;
+                while ((uint32_t)(code = sysSpuThreadWriteMb(g_spu.thread[i], PpuWord(i, k))) ==
+                           SPU_EBUSY &&
+                       Ps3TimeBase() - start <= g_spu.wait_ticks) {
+                    (void)sysThreadYield();
+                }
+                sent = Took(SPU_CALL_WRITE_MB, code);
+            }
+        }
+        Finish(sent && WaitResults());
+        for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+            right += Result(i, 1u) == ExpectedFold(i, SPU_MAILS) && Result(i, 2u) == SPU_MAILS ? 1u : 0u;
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && right == SPU_THREADS,
+               "%u of %u threads read the %u words in the order the PPU wrote them; %s",
+               (unsigned)right, SPU_THREADS, SPU_MAILS, Said(said, sizeof(said)));
+}
+
+static void Signal(void) {
+    static const char *const NAME =
+        "each SPU thread reads the PPU's words from its first signal notification register";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    uint32_t right = 0;
+    if (Start(SPU_COMMAND_SIGNAL)) {
+        // A word to every thread, then the wait until each said it read it, before the next: the
+        // register holds one word in its overwrite mode
+        const uint64_t start = Ps3TimeBase();
+        bool kept = true;
+        for (uint32_t k = 0; k < SPU_SIGNALS && kept; ++k) {
+            for (uint32_t i = 0; i < SPU_THREADS && kept; ++i) {
+                kept = Took(SPU_CALL_WRITE_SIGNAL, sysSpuThreadWriteSignal(g_spu.thread[i], 0u,
+                                                                           PpuWord(i, k)));
+            }
+            for (uint32_t i = 0; i < SPU_THREADS && kept; ++i) {
+                while (Result(i, 2u) != k + 1u && kept) {
+                    kept = Ps3TimeBase() - start <= g_spu.wait_ticks;
+                }
+            }
+        }
+        Finish(kept && WaitResults());
+        for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+            right += Result(i, 1u) == ExpectedFold(i, SPU_SIGNALS) && Result(i, 2u) == SPU_SIGNALS
+                         ? 1u
+                         : 0u;
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && right == SPU_THREADS,
+               "%u of %u threads read the %u words the PPU wrote, in order; %s", (unsigned)right,
+               SPU_THREADS, SPU_SIGNALS, Said(said, sizeof(said)));
+}
+
+static void Atomic(void) {
+    static const char *const NAME =
+        "getllar and putllc on six SPUs and lwarx and stwcx. on the PPU add every increment to one word";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    volatile uint32_t *const counter = BlockWord(SPU_COUNTER_AT);
+    *counter = 0;
+    __asm__ volatile("sync" ::: "memory");
+    uint32_t lost = 0;
+    uint32_t ppu_failed = 0;
+    if (Start(SPU_COMMAND_ATOMIC)) {
+        for (uint32_t i = 0; i < SPU_PPU_ADDS; ++i) {
+            ppu_failed += Ps3AddWord(counter, 1u);
+        }
+        Finish(WaitResults());
+        for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+            lost += Result(i, 2u);
+        }
+    }
+    const uint32_t want = SPU_PPU_ADDS + SPU_THREADS * SPU_ATOMIC_ADDS;
+    const uint32_t got = *counter;
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && got == want,
+               "the word holds %u, not the %u of the PPU's %u and six SPUs' %u increments each (the "
+               "PPU's stwcx. failed %u times, the SPUs' putllc %u); %s",
+               (unsigned)got, (unsigned)want, SPU_PPU_ADDS, SPU_ATOMIC_ADDS, (unsigned)ppu_failed,
+               (unsigned)lost, Said(said, sizeof(said)));
+}
+
+static void Texels(void) {
+    static const char *const NAME =
+        "Wimsy's floor texels six SPU threads work out with the PPU's code are the PPU's own";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    memset((void *)(g_spu.block + SPU_TEXELS_AT), 0, SPU_THREADS * SPU_TEXEL_BYTES);
+    __asm__ volatile("sync" ::: "memory");
+    const uint32_t rows = SPU_THREADS * SPU_TEXEL_ROWS;
+    uint32_t wrong = 0;
+    uint32_t first_x = 0;
+    uint32_t first_y = rows;
+    if (Start(SPU_COMMAND_TEXELS)) {
+        Finish(WaitResults());
+        for (uint32_t y = 0; y < rows; ++y) {
+            for (uint32_t x = 0; x < SPU_TEXEL_SIDE; ++x) {
+                uint8_t want[4];
+                WimsyTexel(WIMSY_TEXTURE_FLOOR, SPU_TEXEL_LEVEL, x, y, want);
+                const volatile uint8_t *const got =
+                    g_spu.block + SPU_TEXELS_AT + (y * SPU_TEXEL_SIDE + x) * 4u;
+                const bool right =
+                    got[0] == want[0] && got[1] == want[1] && got[2] == want[2] && got[3] == want[3];
+                wrong += right ? 0u : 1u;
+                if (!right && first_y == rows) {
+                    first_x = x;
+                    first_y = y;
+                }
+            }
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && wrong == 0u,
+               "%u of %u texels of level %u were not the PPU's (the first at %u, %u); %s",
+               (unsigned)wrong, (unsigned)(rows * SPU_TEXEL_SIDE), SPU_TEXEL_LEVEL,
+               (unsigned)first_x, (unsigned)first_y, Said(said, sizeof(said)));
+}
+
+void RunPs3Spu(void) {
+    Dma();
+    Mailbox();
+    Signal();
+    Atomic();
+    Texels();
+}
