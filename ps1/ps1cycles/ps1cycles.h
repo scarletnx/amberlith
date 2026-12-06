@@ -17,6 +17,9 @@ void Ps1CyclesLoop(uint32_t passes);
 /// @p address each with an add of its register, or 4 of them stores to the 4 words from @p address on
 void Ps1CyclesLoads(uint32_t passes, uint32_t address);
 void Ps1CyclesStores(uint32_t passes, uint32_t address);
+/// The loop of a run of stores (loop.S): @p passes passes of 63 instructions, 16 of them stores in a row to the 16
+/// words from @p address on
+void Ps1CyclesStoreRun(uint32_t passes, uint32_t address);
 
 /// EnterCriticalSection and ExitCriticalSection (loop.S)
 void Ps1CyclesQuiet(void);

@@ -183,4 +183,6 @@
   the access time "Memory Control"'s formula gives for the Delay/Size and COM_DELAY the program reads there, within
   a cycle (29 for the BIOS's 0013243Fh and 00031125h); from I_STAT, an I/O port, the cost no document gives yet,
   said as `unreferenced`. Four stores in a row to RAM, with 56 NOPs after them in each pass, cost a cycle each, as
-  psx-spx's write queue holds 4 words (between 0.990 and 1.050 an instruction).
+  psx-spx's write queue holds 4 words (between 0.990 and 1.050 an instruction). Sixteen in a row, more than it
+  holds, wait for it to empty, at a rate no document gives: that case says a store's cost over the run,
+  `unreferenced`, so a console's run gives the number.
