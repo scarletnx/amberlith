@@ -3,8 +3,9 @@
 
 // The PS1's frontend (docs/Frontends.md, docs/PS1.md), in the GBA's shape: no files for the
 // runner's journal and crash list, so the run is the report alone, with its mode compiled in: the
-// judge's selfcheck, the references of the libc and clocks families, then the libc suite and the
-// clocks family over the root counters, each line on the BIOS's TTY (platform_ps1.c). Its 2 MiB
+// judge's selfcheck, the references of the libc and clocks families, then the libc suite, the
+// clocks family over the root counters, ps1-tests and the BIOS's Kanji font, each line on the BIOS's
+// TTY (platform_ps1.c). Its 2 MiB
 // hold neither the judge's support step nor the other families' references, and it has no threads
 // or clock for the system suite.
 
@@ -12,13 +13,14 @@
 
 #include "mode.h"
 #include "platform.h"
+#include "ps1bios/ps1bios.h"
 #include "ps1tests/ps1tests.h"
 #include "report.h"
 #include "tests/tests.h"
 
-// The words of the mode file it has none of: a quick run of the libc and clocks families and of
-// the console's own suite, which the cpu family holds
-static const char PS1_MODE[] = "quick libc clocks cpu";
+// The words of the mode file it has none of: a quick run of the libc and clocks families, of the
+// console's own suite, which the cpu family holds, and of the BIOS's font, the kernel family's
+static const char PS1_MODE[] = "quick libc clocks cpu kernel";
 
 typedef struct {
     const char *name;
@@ -43,6 +45,7 @@ static const Ps1Step PS1_STEPS[] = {
     { "libc", RunLibc },
     { "clocks", RunClocks },
     { "ps1tests", RunPs1Tests },
+    { "ps1bios", RunPs1Bios },
 };
 
 int main(void) {
@@ -58,7 +61,7 @@ int main(void) {
     const RunMode mode = ModeFromText(PS1_MODE);
     char described[REPORT_NOTE_MAX + 1];
     ModeDescribe(described, sizeof(described), &mode,
-                 (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_CPU));
+                 (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_CPU | MODE_FAMILY_KERNEL));
     ReportNote("%s", described);
     for (size_t i = 0; i < sizeof(PS1_STEPS) / sizeof(PS1_STEPS[0]); ++i) {
         PS1_STEPS[i].run();
