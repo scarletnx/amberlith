@@ -40,7 +40,8 @@ New here? Start with [Build](./Build.md), then [the mode file](./ModeFile.md) an
   - **[An older driver](./OlderDriver.md)** - the masquerade layer
 - **[The NVN layer](./NvnLayer.md)** - NVN for a homebrew program, a module of its own: on deko3d for the Switch,
   the names alone for the Switch 2
-- **[The probe as a Switch 2 program](./Ounce.md)** - the ExeFS build ScarletNX runs, and what a pass there says
+- **[The probe as a Switch 2 program](./Ounce.md)** - the ExeFS build ScarletNX runs, the Switch's families it also
+  carries for a separate Switch 2 machine, and what a pass there says
 - **[The probe as a mod of a game](./Mod.md)** - the module a game's process loads, its NVN the game's own driver: on a console and under ScarletNX
 - Reading a run:
   - **[The report](./Report.md)** - its lines, and where a run leaves them
