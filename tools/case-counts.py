@@ -100,6 +100,7 @@ EXTRA_FAMILIES = {
     "gccpu": "cpu",
     "gcoea": "cpu",
     "gchw": "kernel",
+    "gcgx": "graphics",
     "ps1tests": "cpu",
     "ps1bios": "kernel",
     "ps1cd": "fs",

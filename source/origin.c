@@ -35,6 +35,9 @@ static const struct {
     // The GameCube's interfaces: what its SDK, libogc, does with them, and the television standards'
     // field rates (docs/families/Kernel.md, "gchw")
     { "gchw", REPORT_FROM_SPEC },
+    // The GameCube's graphics processor (gc/gcgx/gcgx.c): libogc's GX, YAGCD's texture formats, the
+    // SDK's texture encoder's byte order, BT.601 for the XFB (docs/families/Graphics.md, "gcgx")
+    { "gcgx", REPORT_FROM_SPEC },
     // A console's own suite: each program against what a console printed for it, its psx.log
     // (docs/Autotests.md)
     { "ps1tests", REPORT_FROM_CONSOLE },

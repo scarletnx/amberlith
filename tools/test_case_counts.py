@@ -48,6 +48,7 @@ ORIGIN = """static const struct { const char *suite; ReportFrom from; } ORIGINS[
     { "gccpu", REPORT_FROM_SPEC },
     { "gcoea", REPORT_FROM_SPEC },
     { "gchw", REPORT_FROM_SPEC },
+    { "gcgx", REPORT_FROM_SPEC },
     { "ps1tests", REPORT_FROM_CONSOLE },
     { "ps1bios", REPORT_FROM_SPEC },
     { "ps1cd", REPORT_FROM_SPEC },

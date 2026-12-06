@@ -48,6 +48,7 @@
 * [tex8k](#tex8k)
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
+* [gcgx](#gcgx)
 * [What a console run settles](#what-a-console-run-settles)
 * [Where reden falls short](#where-reden-falls-short)
 
@@ -1653,6 +1654,77 @@ would come from an emulator.
   `0x6016000` read at `0x601E000`, through `0x601E002` at `0x6016002`, and through `0x600E000` at `0x602E000`.
 
 Each case puts back what it stored, and the display mode it found.
+
+## gcgx
+
+The GameCube's graphics processor, the GameCube frontend's own suite ([On the GameCube](../GameCube.md)):
+`gc/gcgx/gcgx.c`, driving GX through libogc. Every case draws into the embedded frame buffer (EFB, 640 pixels a
+line, here RGB8 with a 24-bit Z), waits for a draw-done token to come back as the pixel engine's finish interrupt (50
+ms at most; without it the case fails saying so, as nothing drawn can be read), then reads what it drew: the EFB's
+pixels the way libogc's `GX_PeekARGB` reads them (a word at `0xc8000000 + y * 4096 + x * 4`), or the bytes a copy
+wrote to main memory. A failure says how many pixels or texels were wrong out of how many, and the first one with the
+range that was right, so a machine's distance from the answer is a number.
+
+Where the answers come from (`spec`): libogc's `gx.h` and `gx.c` for what each call sets (the combiner, the swap
+tables, the copies, every sample point at the pixel's centre with antialiasing off, the default vertical copy filter
+of 21, 22 and 21 sixty-fourths, the texture formats' tile sizes in `GX_GetTexBufferSize`); YAGCD's chapter 17 for the
+texels' bit fields and CMPR's sub-blocks; devkitPro's `gxtexconv`, the SDK's own encoder, for the order of the bytes
+in a tile; ITU-R BT.601 for the XFB's Y'CbCr. A channel of n bits stands for v / (2^n - 1) of full scale: a 4- or
+8-bit one has one 8-bit form (v times 17, or v), a 3-, 5- or 6-bit one is held within one of v * 255 / (2^n - 1),
+which every rounding and bit repetition of it meets (tier bound). What no document gives has no case: the TEV's
+compare operations, an intensity texture's alpha, the copies to intensity formats (they take a Y' whose
+coefficients no document gives), what an RGBA8 copy of an EFB without alpha writes as alpha, and a Z copy's order of
+bytes.
+
+Drawing, each over a filled rectangle of a known colour:
+
+- **A draw-done token sent after a draw comes back as the pixel engine's finish interrupt.**
+- **A triangle of one colour covers every pixel whose centre is inside it and none whose centre is outside**: a right
+  triangle with legs of 120 pixels; the pixels within 1.4 pixels of an edge are not judged.
+- **A rectangle whose edges lie on pixel boundaries covers exactly the pixels between them**: every pixel of it and
+  of an 8-pixel ring around it.
+- **A triangle of red, green and blue corners gives each pixel inside it the corners' colours weighted by its
+  centre's place, within 3** (tier bound: no document gives the interpolation's precision).
+- **With the depth test LEQUAL the nearer of two rectangles shows where they overlap, whichever came first; with
+  ALWAYS the later one does.**
+- **A draw changes only the pixels inside the scissor rectangle.**
+- **The blender's logic operation XOR leaves each pixel's colour XOR the fragment's.**
+- **Blending by the source's alpha and its inverse keeps the fragment where its alpha is 255 and the pixel where it
+  is 0.**
+- **The alpha test GREATER 128 writes a fragment of alpha 200 and drops one of alpha 100.**
+
+The texture environment, each case one 16 by 16 rectangle, its colour `d + ((1 - c) a + c b)` with the bias, the
+scale and the clamp (gx.h's `GX_SetTevColorOp`), for values where that formula leaves no rounding: register 0
+passed; d plus a; c one giving b and c zero giving a; a subtraction clamped at 0; scales of 2 and 4 clamped at 255
+and a division by 2 of even values; a result written to register 2 and read by the next stage; sixteen stages each
+adding their constant colour, K0 to K3 in turn (88, 104, 120); a stage's alpha read as a colour through `APREV`; a
+swap table of blue, red and green. Three are held within one (tier bound), as 0.5 is 127.5 or 128 on the 8-bit scale:
+the biases of +0.5 and -0.5 and c of one half.
+
+Textures, each format a case: a 16 by 16 texture, two to four tiles across and down, each texel's channels mixed
+from its place so one read from the wrong place shows, drawn at one texel a pixel with nearest filtering, once for
+its colour and once with its alpha as a grey: I4 (the even column in the high nibble), I8, IA4 (alpha in the high
+nibble), IA8 (alpha in the high byte), RGB565, RGB5A3 (RGB555 and opaque with the top bit set, alpha 3 and RGB444
+without it), RGBA8 (alpha and red in a tile's first 32 bytes, green and blue in its second), CI4, CI8 and CI14X2 (the
+halfword's low 14 bits; its top two bits set in some) through an IA8 table, and CMPR. CMPR's colours are one channel
+or more full and the others empty, so its two stored colours read exactly; in a block of four colours the third lies
+nearer the first and the fourth nearer the second (YAGCD's thirds, without a claim on their rounding), in a block of
+three the third is their mean within 2 and the fourth transparent.
+
+Copies, of a ramp drawn one pixel a rectangle (each channel linear down a column, so the vertical filter gives each
+line back and every 2 by 2 mean is whole), from a line above to a line below what is copied:
+
+- **A texture copy that clears copies the pixels first, then leaves the copy-clear colour in exactly the rectangle it
+  copied.**
+- **An RGBA8 texture copy holds each pixel's red in its tile's first 32 bytes after the alpha, and its green and blue
+  in the second** (red, green and blue judged).
+- **An RGB565 texture copy keeps a colour that RGB565 holds exactly as its 5, 6 and 5 bits**: each channel's 8 bits
+  its 5 or 6 repeated, which the high bits and any rounding to 5 or 6 bits give alike.
+- **R8, G8 and B8 texture copies each hold one channel of every pixel, 8 by 4 to a tile.**
+- **A texture copy with the box filter halves the picture, each texel the mean of its 2 by 2 pixels.**
+- **A display copy writes Y'CbCr 4:2:2 pairs, Y0 Cb Y1 Cr, one line of the EFB a line** (tier bound): black, white
+  and grey at one of BT.601's two swings (16 to 235, or 0 to 255, black's Y' telling which) with Cb and Cr at 128
+  within 1, red with Cr above 230 and Cb below 100, nothing written past the copy's last line.
 
 ## What a console run settles
 
