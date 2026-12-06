@@ -17,6 +17,7 @@
 #define SPU_COMMAND_SIGNAL 3u
 #define SPU_COMMAND_ATOMIC 4u
 #define SPU_COMMAND_TEXELS 5u
+#define SPU_COMMAND_MAILBOX_FULL 6u
 
 /// A thread's exit status: SPU_EXIT_DONE plus its index when it did its command
 #define SPU_EXIT_DONE 0x100
@@ -28,6 +29,11 @@
 #define SPU_DMA_WORDS 4096u
 #define SPU_MAILS 64u
 #define SPU_SIGNALS 32u
+/// The words the PPU sends thread 0's inbound mailbox, which holds four, before it reads any; and
+/// how long a thread waits for one more word before it says what it read, in time base ticks (the
+/// Cell's 79.8 MHz: 100 ms)
+#define SPU_FULL_WORDS 5u
+#define SPU_FULL_QUIET_TICKS 7980000u
 #define SPU_ATOMIC_ADDS 20000u
 #define SPU_TEXEL_LEVEL 2u
 #define SPU_TEXEL_SIDE 256u

@@ -5,7 +5,9 @@
 // gives a program them, one group of six SPU threads running ps3/spu/amberlith_spu.c beside the
 // PPU, as the Cell Broadband Engine Architecture defines their channels. Each thread moves its
 // share of main memory by DMA and changes every word; reads the PPU's words from its inbound
-// mailbox, and from its first signal notification register, in order; adds to one word of main
+// mailbox, and from its first signal notification register, in order; is refused as busy a fifth
+// word for its inbound mailbox while four wait unread (the case tells that apart from a write that
+// blocks and from one that takes the fourth word's place); adds to one word of main
 // memory with getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and
 // works out its rows of Wimsy's floor texels with the PPU's own code, which must give the PPU's.
 // The mode word deterministic, one thread of one core, skips them all: their question is another
@@ -339,6 +341,89 @@ static void Signal(void) {
                SPU_THREADS, SPU_SIGNALS, Said(said, sizeof(said)));
 }
 
+/// The fifth word of MailboxFull comes from a thread of its own (CoresRun's part 1), so that a write
+/// that blocks shows: what it returned, and whether that was before part 0 said go to the SPUs.
+static struct {
+    volatile uint32_t four_sent;
+    volatile uint32_t returned;
+    volatile uint32_t code;
+    volatile uint32_t before_go;
+    volatile uint32_t go;
+} g_full;
+
+static void FullWork(uint32_t part, void *context) {
+    (void)context;
+    if (part == 1u) {
+        const uint64_t start = Ps3TimeBase();
+        while (g_full.four_sent == 0u && Ps3TimeBase() - start <= g_spu.wait_ticks) {
+        }
+        if (g_full.four_sent == 1u) {
+            g_full.code = (uint32_t)sysSpuThreadWriteMb(g_spu.thread[0], PpuWord(0, SPU_FULL_WORDS - 1u));
+            g_full.before_go = g_full.go == 0u ? 1u : 0u;
+            __asm__ volatile("sync" ::: "memory");
+            g_full.returned = 1u;
+        }
+        return;
+    }
+    bool sent = true;
+    for (uint32_t k = 0; k + 1u < SPU_FULL_WORDS && sent; ++k) {
+        sent = Took(SPU_CALL_WRITE_MB, sysSpuThreadWriteMb(g_spu.thread[0], PpuWord(0, k)));
+    }
+    __asm__ volatile("sync" ::: "memory");
+    g_full.four_sent = sent ? 1u : 2u;
+    // half a second for the fifth write to come back while no word is read
+    const uint64_t start = Ps3TimeBase();
+    while (sent && g_full.returned == 0u && Ps3TimeBase() - start <= sysGetTimebaseFrequency() / 2u) {
+    }
+    g_full.go = 1u;
+    __asm__ volatile("sync" ::: "memory");
+    for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+        (void)Took(SPU_CALL_WRITE_SIGNAL, sysSpuThreadWriteSignal(g_spu.thread[i], 0u, 1u));
+    }
+}
+
+static void MailboxFull(void) {
+    static const char *const NAME =
+        "a fifth word for an SPU thread's inbound mailbox, four waiting unread, is refused as busy";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    memset((void *)&g_full, 0, sizeof g_full);
+    uint32_t own = 0;
+    if (Start(SPU_COMMAND_MAILBOX_FULL)) {
+        // Four words thread 0 does not read yet, the fifth from the other thread, then go
+        own = CoresRun(2u, FullWork, nullptr);
+        Finish(WaitResults());
+    }
+    const uint32_t fold = Result(0, 1u);
+    const uint32_t count = Result(0, 2u);
+    // a fifth word in the fourth's place: the first three, then the fifth
+    uint32_t replaced = SPU_FOLD_START;
+    for (uint32_t k = 0; k < 3u; ++k) {
+        replaced = SpuMailFold(replaced, PpuWord(0, k));
+    }
+    replaced = SpuMailFold(replaced, PpuWord(0, SPU_FULL_WORDS - 1u));
+    const bool at_once = g_full.returned == 1u && g_full.before_go == 1u;
+    const bool busy = at_once && g_full.code == SPU_EBUSY && count == 4u && fold == ExpectedFold(0, 4u);
+    const char *what = "did none of those";
+    if (busy) {
+        what = "was refused as busy at once, and thread 0 read the four before it";
+    } else if (at_once && g_full.code == 0u && count == 4u && fold == replaced) {
+        what = "was taken at once in the fourth word's place: thread 0 read the first three and the fifth";
+    } else if (g_full.returned == 1u && g_full.before_go == 0u && g_full.code == 0u && count == 5u &&
+               fold == ExpectedFold(0, 5u)) {
+        what = "blocked until thread 0 read, which read all five";
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && busy,
+               "the fifth write %s (it returned 0x%08x %s; thread 0 read %u words, fold 0x%08x; the writer "
+               "had %s); %s",
+               what, (unsigned)g_full.code,
+               g_full.returned == 0u ? "never" : g_full.before_go == 1u ? "before the go" : "after the go",
+               (unsigned)count, (unsigned)fold, own == 1u ? "a thread of its own" : "no thread of its own",
+               Said(said, sizeof(said)));
+}
+
 static void Atomic(void) {
     static const char *const NAME =
         "getllar and putllc on six SPUs and lwarx and stwcx. on the PPU add every increment to one word";
@@ -410,6 +495,7 @@ void RunPs3Spu(void) {
     Dma();
     Mailbox();
     Signal();
+    MailboxFull();
     Atomic();
     Texels();
 }
