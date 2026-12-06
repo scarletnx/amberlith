@@ -47,6 +47,9 @@ static const struct {
     // The R3000A's cost of an instruction from the i-cache and from RAM uncached, as psx-spx gives it
     // (docs/families/Cpu.md, "ps1cycles")
     { "ps1cycles", REPORT_FROM_SPEC },
+    // The PS1 BIOS's memory card files: the direntry psx-spx's "BIOS File Functions" gives, for a
+    // name of the most a directory frame holds (docs/families/Fs.md, "ps1card")
+    { "ps1card", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },

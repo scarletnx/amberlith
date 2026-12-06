@@ -52,6 +52,7 @@ ORIGIN = """static const struct { const char *suite; ReportFrom from; } ORIGINS[
     { "ps1bios", REPORT_FROM_SPEC },
     { "ps1cd", REPORT_FROM_SPEC },
     { "ps1cycles", REPORT_FROM_SPEC },
+    { "ps1card", REPORT_FROM_SPEC },
 };
 """
 

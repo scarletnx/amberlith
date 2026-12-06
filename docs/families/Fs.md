@@ -55,3 +55,26 @@ case takes the range both readings allow, 865823 to 1160962 cycles from the INT3
 console has run it yet. GetTN probes the disc first: a drive that answers INT5, as with no disc, has every case but
 GetStat skipped as `unavailable`, with the error it gave.
 
+## ps1card
+
+<!-- counts: suite ps1card -->
+_No report in docs/cases.tsv has this suite yet._
+<!-- /counts -->
+
+The PS1 BIOS's memory card files (`ps1/ps1card/`, the PS1's EXE and disc), through the BIOS's own functions as psx-spx's
+"BIOS Memory Card Functions" orders them: InitCARD2, StartCARD2 and _bu_init, then open, close, firstfile2, nextfile and
+erase on "bu00:", slot 1. The file is the suite's own, `BAAMBR-00001AMBERTST`: 20 characters, the most a directory
+frame holds ("Memory Card Data Format"), in a game's form with a product code no game has. A direntry is 28h bytes, its
+name first, "terminated with 00h" ("BIOS File Functions"): a name of 20 characters ends in the attribute's low byte,
+which [OPENBIOS] writes last for that. A game that compares the direntry with the name it made took its new file for
+missing, and asked to make it again, on a machine that wrote the attribute over that 00h (xspe#383).
+
+| case | does | passes when |
+|---|---|---|
+| made and found | open with bit 9 and one block, close, firstfile2 by the name | the direntry's name ends at its 20th character and is the name, its size 2000h |
+| erased | erase by the name, then the card's files listed | erase gives 1, and the list is the one before the file was made, names and sizes in order |
+
+On a person's card the suite touches only its file: before making it, it lists the card's files, and skips as
+`unavailable`, saying why, when _card_info's status is 11h (no card), when the card already holds a file of its name,
+or when its files take all 15 blocks. The second case erases only the file the first made, and skips when the first
+made none. The suite's lines say `spec`; no console has run it yet.
