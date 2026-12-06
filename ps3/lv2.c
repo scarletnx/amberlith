@@ -108,6 +108,10 @@ static struct {
     uint32_t code[2];
     uint32_t wrong[2];
     uint32_t busy;
+    /// Whether each thread's wait for the other came, in the mutex's try
+    uint32_t waited[2];
+    /// The increments each thread made, in the mutex's count
+    uint32_t made[2];
     /// The time base's ticks in the wait's limit, from lv2 before a case's threads start
     uint64_t wait_ticks;
 } g_lv2;
@@ -128,6 +132,8 @@ static void Clear(void) {
     g_lv2.code[0] = g_lv2.code[1] = 0;
     g_lv2.wrong[0] = g_lv2.wrong[1] = 0;
     g_lv2.busy = 0;
+    g_lv2.waited[0] = g_lv2.waited[1] = 0;
+    g_lv2.made[0] = g_lv2.made[1] = 0;
 }
 
 /// What the threads' refusals were, for a line's detail: "none", or each call and its code.
@@ -183,33 +189,39 @@ static bool MakeMutex(void) {
     return Took(0u, LV2_MUTEX_CREATE, sysMutexCreate(&g_lv2.mutex, &attr));
 }
 
-/// Each thread adds LV2_ADDS to the counter under the mutex. Between its halves thread 1 holds the
-/// mutex while thread 0 tries it, which must say busy, then lets it go.
+/// Each thread adds LV2_ADDS to the counter under the mutex, counting its own.
 static void MutexAdds(uint32_t part, [[maybe_unused]] void *context) {
     for (uint32_t i = 0; i < LV2_ADDS; ++i) {
-        if (i == LV2_ADDS / 2u) {
-            if (part == 1u) {
-                if (!Took(1u, LV2_MUTEX_LOCK, sysMutexLock(g_lv2.mutex, LV2_WAIT_US))) {
-                    return;
-                }
-                g_lv2.step = 1;
-                // Held until thread 0 has tried, or the wait's limit
-                (void)WaitStep(2u);
-                (void)Took(1u, LV2_MUTEX_UNLOCK, sysMutexUnlock(g_lv2.mutex));
-            } else {
-                if (WaitStep(1u)) {
-                    g_lv2.busy = (uint32_t)sysMutexTryLock(g_lv2.mutex);
-                }
-                g_lv2.step = 2;
-            }
-        }
         if (!Took(part, LV2_MUTEX_LOCK, sysMutexLock(g_lv2.mutex, LV2_WAIT_US))) {
             return;
         }
         g_lv2.counter = g_lv2.counter + 1u;
+        g_lv2.made[part] += 1u;
         if (!Took(part, LV2_MUTEX_UNLOCK, sysMutexUnlock(g_lv2.mutex))) {
             return;
         }
+    }
+}
+
+/// Thread 1 locks the mutex and says so (step 1), then holds it until thread 0 has tried it (step
+/// 2); thread 0 tries it once thread 1 holds it, and lets go of it should the try take it.
+static void MutexTry(uint32_t part, [[maybe_unused]] void *context) {
+    if (part == 1u) {
+        if (!Took(1u, LV2_MUTEX_LOCK, sysMutexLock(g_lv2.mutex, LV2_WAIT_US))) {
+            return;
+        }
+        g_lv2.step = 1;
+        g_lv2.waited[1] = WaitStep(2u) ? 1u : 0u;
+        (void)Took(1u, LV2_MUTEX_UNLOCK, sysMutexUnlock(g_lv2.mutex));
+    } else {
+        g_lv2.waited[0] = WaitStep(1u) ? 1u : 0u;
+        if (g_lv2.waited[0] != 0u) {
+            g_lv2.busy = (uint32_t)sysMutexTryLock(g_lv2.mutex);
+            if (g_lv2.busy == 0u) {
+                (void)Took(0u, LV2_MUTEX_UNLOCK, sysMutexUnlock(g_lv2.mutex));
+            }
+        }
+        g_lv2.step = 2;
     }
 }
 
@@ -221,15 +233,19 @@ static void Mutex(void) {
     }
     if (MakeMutex()) {
         (void)CoresRun(2u, MutexAdds, nullptr);
+        (void)CoresRun(2u, MutexTry, nullptr);
         (void)Took(0u, LV2_MUTEX_DESTROY, sysMutexDestroy(g_lv2.mutex));
     }
     char said[200];
+    const bool waited = g_lv2.waited[0] != 0u && g_lv2.waited[1] != 0u;
     CHECK_TRUE(SUITE, NAME, CHECK_EXACT,
-               Clean() &&
-                   g_lv2.counter == 2u * LV2_ADDS && g_lv2.busy == LV2_EBUSY,
-               "the counter is %u, not the %u of two threads' %u increments; the try while the "
-               "other held the mutex returned 0x%08x, not EBUSY 0x%08x; %s",
+               Clean() && waited && g_lv2.counter == 2u * LV2_ADDS && g_lv2.busy == LV2_EBUSY,
+               "the counter is %u, not the %u of two threads' %u increments (thread 0 made %u, thread "
+               "1 %u); %s 0x%08x, not EBUSY 0x%08x; %s",
                (unsigned)g_lv2.counter, (unsigned)(2u * LV2_ADDS), (unsigned)LV2_ADDS,
+               (unsigned)g_lv2.made[0], (unsigned)g_lv2.made[1],
+               waited ? "the try while the other held the mutex returned"
+                      : "a thread waited past 2 s for the other, which never answered; the try returned",
                (unsigned)g_lv2.busy, LV2_EBUSY, Refusals(said, sizeof(said)));
 }
 
