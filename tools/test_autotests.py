@@ -628,5 +628,94 @@ class AccuracyCoin(unittest.TestCase):
         self.assertIn("--seconds 0.0 is no time", err)
 
 
+# The fake NES emulator for blargg's programs: its program is JSON giving $6000's status, whether the signature is
+# written and the text; it prints the 256 bytes from $6000 as xspe's --peek does
+NES_6000_EMULATOR = r'''
+import json, sys
+p = json.load(open(sys.argv[1]))
+assert sys.argv[2].isdigit()
+mem = bytearray(256)
+if "status" in p:
+    mem[0] = p["status"]
+    if p.get("signed", True):
+        mem[1:4] = bytes((0xDE, 0xB0, 0x61))
+    text = p.get("text", "").encode()
+    mem[4:4 + len(text)] = text
+if p.get("peek", True):
+    for base in range(0, 256, 4):
+        print(f"peek {0x6000 + base:08X} {int.from_bytes(mem[base:base + 4], 'little'):08X}")
+sys.exit(p.get("exit", 0))
+'''
+
+
+class NesTestRoms(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.emulator = os.path.join(self.root, "nes6000.py")
+        with open(self.emulator, "w") as f:
+            f.write(NES_6000_EMULATOR)
+        self.saved = dict(tool.SUITES["nes-test-roms"])
+
+    def tearDown(self):
+        tool.SUITES["nes-test-roms"].update(self.saved)
+        self.tmp.cleanup()
+
+    def repo(self, programs):
+        where = os.path.join(self.root, "nes-test-roms")
+        for rel, body in programs.items():
+            os.makedirs(os.path.dirname(os.path.join(where, rel)), exist_ok=True)
+            with open(os.path.join(where, rel), "w") as f:
+                f.write(json.dumps(body))
+        git(where, "init", "-q")
+        git(where, "add", "-A")
+        git(where, "commit", "-q", "-m", "suite")
+        tool.SUITES["nes-test-roms"]["commit"] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=where, check=True,
+                                                                capture_output=True, text=True).stdout.strip()
+        return where
+
+    def run_tool(self, where, *args):
+        out, err = io.StringIO(), io.StringIO()
+        report = os.path.join(self.root, "report.jsonl")
+        with redirect_stdout(out), redirect_stderr(err):
+            code = tool.main(["nes-test-roms", "--suite-dir", where, *args, "--work", os.path.join(self.root, "work"),
+                              "--report", report,
+                              "--emulator", f"{sys.executable} {self.emulator} {{program}} {{frames}}"])
+        lines = read_lines(report) if os.path.isfile(report) else []
+        return code, lines, err.getvalue()
+
+    def test_each_program_by_its_status_at_6000(self):
+        where = self.repo({
+            "instr_test-v5/official_only.nes": {"status": 0, "text": "All 16 tests passed\n"},
+            "instr_test-v5/rom_singles/03-immediate.nes": {"status": 1, "text": "AB ATX #n\n\n03-immediate\nFailed\n"},
+            "cpu_interrupts_v2/cpu_interrupts.nes": {"status": 0x80, "text": "running"},
+            "apu_test/apu_test.nes": {"status": 0x81, "text": "Press reset"},
+            "ppu_vbl_nmi/ppu_vbl_nmi.nes": {"status": 0, "signed": False},
+            "mmc3_test_2/rom_singles/6-MMC3_alt.nes": {"status": 1},
+            "mmc3_test/1-clocking.nes": {"status": 1},
+            "oam_read/oam_read.nes": {"peek": False},
+        })
+        code, lines, err = self.run_tool(where)
+        self.assertEqual(code, 1, err)
+        cases = {c["name"]: (c["result"], c["detail"]) for c in lines if c["type"] == "case"}
+        self.assertEqual(cases, {
+            "instr_test-v5/official_only": ("pass", ""),
+            "instr_test-v5/rom_singles/03-immediate": ("fail", "status $01: AB ATX #n / 03-immediate / Failed"),
+            "cpu_interrupts_v2/cpu_interrupts": ("crash", "it did not finish in 40 s (status $80): running"),
+            "apu_test/apu_test": ("crash", "it asks for the reset button (status $81), which this runner does not "
+                                           "press: Press reset"),
+            "ppu_vbl_nmi/ppu_vbl_nmi": ("crash", "no verdict: $6001-$6003 hold 00 00 00, not DE B0 61"),
+            "oam_read/oam_read": ("crash", "the emulator printed no bytes at $6001-$6003 (lines 'peek 'ADDRESS WORD)"),
+        })
+        code, lines, err = self.run_tool(where, "--only", "instr_test-v5/o", "--seconds", "2")
+        self.assertEqual([c["name"] for c in lines if c["type"] == "case"], ["instr_test-v5/official_only"])
+
+    def test_a_failed_emulator(self):
+        where = self.repo({"instr_misc/instr_misc.nes": {"status": 0, "exit": 3}})
+        code, lines, err = self.run_tool(where)
+        self.assertEqual([(c["result"], c["detail"]) for c in lines if c["type"] == "case"],
+                         [("crash", "the emulator exited 3")])
+
+
 if __name__ == "__main__":
     unittest.main()
