@@ -20,6 +20,7 @@
 #include <unistd.h>
 #endif
 
+#include "../append.h"
 #include "../bans.h"
 #include "../check.h"
 #include "../cpuref.h"
@@ -2141,7 +2142,7 @@ static void CheckRelaunchTimeout(const char *scratch) {
     const int first = RelaunchOnce(root);
     // What tools/run.py writes once it has stopped a launch at its limit.
     snprintf(path, sizeof(path), "%s/runs/relaunch/journal", root);
-    FILE *const file = fopen(path, "a");
+    FILE *const file = AppendOpen(path);
     const bool marked = file != NULL && fputs("timeout 60 58\t\n", file) >= 0;
     if (file != NULL) {
         fclose(file);

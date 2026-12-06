@@ -3,6 +3,7 @@
 
 #include "baseline.h"
 
+#include "append.h"
 #include "report.h"
 
 #include <errno.h>
@@ -726,7 +727,7 @@ static Added AddTo(const char *path, const char *build, const char *label) {
     added.sample = read.highest + 1u;
     added.samples_after = read.samples;
     added.left_out = read.left_out;
-    FILE *const file = fopen(path, "a");
+    FILE *const file = AppendOpen(path);
     if (file == NULL) {
         added.error = errno;
         return added;
