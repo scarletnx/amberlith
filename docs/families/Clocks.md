@@ -147,6 +147,10 @@ pass. A console's run of the case gives the reference.
 | GBA | timer 3 at a 1024th of the system clock | counter, 16 bits | 16384 | 1 | the same |
 | GBA | `clock_gettime(CLOCK_MONOTONIC)`, `time()` | | | | devkitARM's newlib answers ENOSYS: unavailable |
 | GBA | DISPSTAT's V-Blank flag, the beat | | 2^24 / 280896, 59.7275 | | GBATEK: a frame is 280896 cycles |
+| GameCube | the time base (`mftbu`, `mftb`), first | counter | 40500000 | 1 | libogc's `PPC_TIMER_CLOCK`, a quarter of the 162 MHz bus clock (`tuxedo/ppc/clock.h`); the Programming Environments manual's time base counts by one |
+| GameCube | `clock_gettime(CLOCK_MONOTONIC)` | counter | 1000000000 | no reference | POSIX's nanoseconds, over libogc's time base |
+| GameCube | `time()` | date | 1 | 1 | POSIX, over the RTC on the expansion interface's IPL device |
+| GameCube | the video interface's retrace interrupt, the beat | | 60000 / 1001, or 50 on PAL | | libogc's post-retrace callback, one a field; ITU-R BT.601's NTSC and PAL field rates |
 
 The host has no display: its counters are judged against each other and the date, not against a vertical blank. The
 Vita lists none yet: VitaSDK's headers give no unit for `sceKernelGetProcessTimeWide` or `sceRtcGetCurrentTick` (the

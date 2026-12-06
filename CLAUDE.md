@@ -14,8 +14,8 @@ runs a pinned release of it on every pull request, so a case here is a rule Scar
   is the list of cases a machine is known to end on.
 - Frontends ([Frontends](docs/Frontends.md)): the NRO (`source/main.c`, `Makefile`), the Switch 2 ExeFS (`ounce/`,
   `ounce.mk`), a mod of a game (`mod/`, `mod.mk`), Android (`android/`), the Vita (`vita/`, `vita.mk`), the 3DS
-  (`3ds/`, `3ds.mk`), the DS (`nds/`, `nds.mk`), the GBA (`gba/`, `gba.mk`), the PS3 (`ps3/`, `ps3.mk`), and the host
-  build (`host.mk`).
+  (`3ds/`, `3ds.mk`), the DS (`nds/`, `nds.mk`), the GBA (`gba/`, `gba.mk`), the PS3 (`ps3/`, `ps3.mk`), the
+  GameCube (`gc/`, `gc.mk`), and the host build (`host.mk`).
 - `docs/families/`: one page a family, its suites and cases. `docs/cases.tsv`: the catalogue of every case.
 - `tools/`: the scripts and their tests. `.github/`: the CI and the release scripts. `hooks/`: the commit hook.
 
@@ -65,13 +65,14 @@ the ScarletNX pull request's body. The case binds ScarletNX's CI once a release 
 | NDS | `make -f nds.mk` | `DEVKITPRO` set, with devkitARM, libnds and calico in it ([On the DS](docs/DS.md)) |
 | GBA | `make -f gba.mk` | `DEVKITPRO` set, with devkitARM and libgba in it ([On the GBA](docs/GBA.md)) |
 | SELF, PKG | `make -f ps3.mk` | `PS3DEV` set, ps3dev's release with the PPU's toolchain and PSL1GHT ([On the PS3](docs/PS3.md)) |
+| DOL | `make -f gc.mk` | `DEVKITPRO` set, with devkitPPC and libogc in it ([On the GameCube](docs/GameCube.md)) |
 
 The mode file chooses what runs ([Mode file](docs/ModeFile.md)); `quick all` runs every family that needs nobody.
 In ScarletNX: `scripts/amberlith.py run --runtime <build>/scarletnx --nro amberlith-<version>.nro --out <folder>
 --mode "<words>"`, headless, in its own folders.
 
 The CI (`.github/workflows/build.yml`) builds the NRO, the ExeFS and the mod, the APK, the VPK, the 3DSX, the NDS, the
-GBA ROM, the PS3's SELF and package, the PS2's ELF and the PS1's EXE, runs the host build, and links each build from the pull request. `publish.yml`
+GBA ROM, the PS3's SELF and package, the PS2's ELF, the PS1's EXE and the GameCube's DOL, runs the host build, and links each build from the pull request. `publish.yml`
 makes a push to `main` a nightly and a `v<version>` tag a release ([Releases](docs/Releases.md)). A pull request merges
 on green, by rebase.
 
@@ -107,8 +108,8 @@ change; a fix to a commit already pushed is a commit of its own.
 
 ## C by target
 
-The Vita frontend (`vita/`) and the 3DS, DS, GBA and PS3 frontends are C23 (`-std=c23`; the DS and the GBA
-`-std=gnu23` and the PS3 GCC 13's `-std=gnu2x` for their libraries' headers; `newlib/`, which the Vita and the PS3
+The Vita frontend (`vita/`) and the 3DS, DS, GBA, PS3 and GameCube frontends are C23 (`-std=c23`; the DS, the GBA
+and the GameCube `-std=gnu23` and the PS3 GCC 13's `-std=gnu2x` for their libraries' headers; `newlib/`, which the Vita and the PS3
 share, too), written by [Code style](docs/CodeStyle.md): `static_assert`, `[[...]]`, `alignas`, `nullptr`, `= {0}`
 over `memset`, no undefined or implementation-defined behaviour, one `g_<file>` global a file, no pointer kept in data,
 one allocation an owner. Everything else is C11: `host.mk`, the NRO, the ExeFS and the mod,
