@@ -21,6 +21,28 @@ void Ps1CyclesStores(uint32_t passes, uint32_t address);
 /// words from @p address on
 void Ps1CyclesStoreRun(uint32_t passes, uint32_t address);
 
+/// The loop of loads each with 6 NOPs that do not need its value before an add that does (loop.S): @p passes
+/// passes of 63 instructions, 6 such groups at @p address
+void Ps1CyclesLoadOverlap(uint32_t passes, uint32_t address);
+
+/// The multiply and divide loops (loop.S): @p passes passes of 63 instructions, 30 of them the operation on @p rs
+/// and @p rt each followed by an MFLO
+void Ps1CyclesMultu(uint32_t passes, uint32_t rs, uint32_t rt);
+void Ps1CyclesMult(uint32_t passes, uint32_t rs, uint32_t rt);
+void Ps1CyclesDivu(uint32_t passes, uint32_t rs, uint32_t rt);
+void Ps1CyclesDiv(uint32_t passes, uint32_t rs, uint32_t rt);
+
+/// The GTE command loops (loop.S): COP2 on, then @p passes passes of 63 instructions, 30 of them the command each
+/// followed by an MFC2
+void Ps1CyclesGteRtps(uint32_t passes);
+void Ps1CyclesGteRtpt(uint32_t passes);
+void Ps1CyclesGteNclip(uint32_t passes);
+void Ps1CyclesGteAvsz3(uint32_t passes);
+void Ps1CyclesGteMvmva(uint32_t passes);
+void Ps1CyclesGteSqr(uint32_t passes);
+void Ps1CyclesGteNcds(uint32_t passes);
+void Ps1CyclesGteNcct(uint32_t passes);
+
 /// EnterCriticalSection and ExitCriticalSection (loop.S)
 void Ps1CyclesQuiet(void);
 void Ps1CyclesLoud(void);

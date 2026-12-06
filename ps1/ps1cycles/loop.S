@@ -90,6 +90,92 @@ Ps1CyclesStoreRun:
     nop
     .size Ps1CyclesStoreRun, . - Ps1CyclesStoreRun
 
+# void Ps1CyclesLoadOverlap(uint32_t passes, uint32_t address), passes at least 1: each pass is 63 instructions,
+# the count's decrement, 6 groups of a load of the word at address, 6 NOPs that do not need it and an add of it,
+# 12 NOPs, the branch back and its slot
+    .section .text.Ps1CyclesLoadOverlap, "ax", @progbits
+    .globl Ps1CyclesLoadOverlap
+    .type Ps1CyclesLoadOverlap, @function
+    .balign 16
+Ps1CyclesLoadOverlap:
+1:  addiu   $a0, $a0, -1
+    .rept 6
+    lw      $t0, 0($a1)
+    .rept 6
+    nop
+    .endr
+    addu    $t1, $t1, $t0
+    .endr
+    .rept 12
+    nop
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1CyclesLoadOverlap, . - Ps1CyclesLoadOverlap
+
+# The multiply and divide loops, void Ps1Cycles<Op>(uint32_t passes, uint32_t rs, uint32_t rt), passes at least 1:
+# each pass is 63 instructions, the count's decrement, 30 of the operation on rs and rt (its word, so no assembler
+# adds a check for a zero divisor) each followed by an MFLO, which waits for it, the branch back and its slot
+    .macro muldiv name, word
+    .section .text.Ps1Cycles\name, "ax", @progbits
+    .globl Ps1Cycles\name
+    .type Ps1Cycles\name, @function
+    .balign 16
+Ps1Cycles\name:
+1:  addiu   $a0, $a0, -1
+    .rept 30
+    .word   \word
+    mflo    $t0
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1Cycles\name, . - Ps1Cycles\name
+    .endm
+    muldiv Multu, 0x00a60019             # multu $a1, $a2
+    muldiv Mult, 0x00a60018             # mult $a1, $a2
+    muldiv Divu, 0x00a6001b             # divu $a1, $a2
+    muldiv Div, 0x00a6001a             # div $a1, $a2
+
+# The GTE command loops, void Ps1CyclesGte<Command>(uint32_t passes), passes at least 1: SR's COP2 enable bit set
+# (psx-spx: it takes effect 2 cycles on, hence the NOPs), then each pass is 63 instructions, the count's decrement,
+# 30 of the command (its COP2 imm25 word) each followed by an MFC2 of OTZ, which waits for it, the branch back and
+# its slot
+    .macro gte name, word
+    .section .text.Ps1CyclesGte\name, "ax", @progbits
+    .globl Ps1CyclesGte\name
+    .type Ps1CyclesGte\name, @function
+    .balign 16
+Ps1CyclesGte\name:
+    mfc0    $t2, $12
+    lui     $t3, 0x4000
+    or      $t2, $t2, $t3
+    mtc0    $t2, $12
+    nop
+    nop
+1:  addiu   $a0, $a0, -1
+    .rept 30
+    .word   \word
+    mfc2    $t0, $7
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1CyclesGte\name, . - Ps1CyclesGte\name
+    .endm
+    gte Rtps, 0x4a180001
+    gte Rtpt, 0x4a280030
+    gte Nclip, 0x4b400006
+    gte Avsz3, 0x4b58002d
+    gte Mvmva, 0x4a400012
+    gte Sqr, 0x4aa00428
+    gte Ncds, 0x4ae80413
+    gte Ncct, 0x4b18043f
+
 # The BIOS's EnterCriticalSection and ExitCriticalSection (psx-spx's "BIOS Function Summary": SYSCALL with 1 or 2 in
 # $a0), so no interrupt's handler runs inside a timed pass
     .section .text.Ps1CyclesQuiet, "ax", @progbits
