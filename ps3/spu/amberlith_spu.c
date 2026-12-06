@@ -81,6 +81,26 @@ static void Mailbox(uint64_t block, uint32_t index) {
     PutResult(block, index, fold, SPU_MAILS, 0u);
 }
 
+/// The words the PPU sent this thread's inbound mailbox before it read any: none read until the
+/// PPU's word in the first signal notification register says go, then each word that comes within
+/// SPU_FULL_QUIET_TICKS of the last, folded, and how many (only thread 0 is sent any).
+static void MailboxFull(uint64_t block, uint32_t index) {
+    (void)spu_read_signal1();
+    uint32_t fold = SPU_FOLD_START;
+    uint32_t count = 0;
+    while (count < SPU_FULL_WORDS + 1u) {
+        spu_write_decrementer(SPU_FULL_QUIET_TICKS);
+        while (spu_stat_in_mbox() == 0u && (int32_t)spu_read_decrementer() > 0) {
+        }
+        if (spu_stat_in_mbox() == 0u) {
+            break;
+        }
+        fold = SpuMailFold(fold, spu_read_in_mbox());
+        ++count;
+    }
+    PutResult(block, index, fold, count, 0u);
+}
+
 /// SPU_SIGNALS words through the first signal notification register: each read, then said done
 /// in the block's results, before the PPU writes the next.
 static void Signal(uint64_t block, uint32_t index) {
@@ -140,6 +160,9 @@ int main(uint64_t command, uint64_t block, uint64_t index) {
         break;
     case SPU_COMMAND_TEXELS:
         Texels(block, (uint32_t)index);
+        break;
+    case SPU_COMMAND_MAILBOX_FULL:
+        MailboxFull(block, (uint32_t)index);
         break;
     default:
         spu_thread_exit(SPU_EXIT_UNKNOWN);

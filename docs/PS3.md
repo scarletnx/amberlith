@@ -167,7 +167,10 @@ and each wait with a time limit, after which the case says what came back instea
   may lose a reservation. From the Power ISA's Book II: `spec`.
 - **spu** (cpu family): six SPU threads of one group (`ps3/spu/amberlith_spu.c`, built by ps3dev's spu-gcc and
   embedded in the SELF) each move their share of main memory by DMA and change every word; read the PPU's words
-  from their inbound mailbox, and from their first signal notification register, in order; add to one word with
+  from their inbound mailbox, and from their first signal notification register, in order; are refused as busy
+  (0x8001000a) a fifth word for an inbound mailbox while four wait unread, as lv2's sys_spu_thread_write_spu_mb is
+  taken to (RPCS3 puts it in the fourth word's place, as the raw SPU_In_Mbox write does; the case tells that and a
+  write that blocks apart, and no console has answered it yet); add to one word with
   getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and work out their rows of Wimsy's
   floor texels with the PPU's own code (`source/wimsytexel.c`), which must give the PPU's. From the Cell Broadband
   Engine Architecture: `spec`.

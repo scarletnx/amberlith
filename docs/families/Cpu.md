@@ -55,7 +55,8 @@
 
 - **ppu** and **spu**, the PS3's own (see [On the PS3](../PS3.md#its-cores)): the PPU's two hardware threads on one
   word (lwarx/stwcx. and ldarx/stdcx. under contention, a reservation the other thread's store takes, a writer's data
-  before its flag), and a group of six SPU threads beside them (DMA, the inbound mailbox, the first signal register,
+  before its flag), and a group of six SPU threads beside them (DMA, the inbound mailbox and a fifth word for it
+  while four wait, the first signal register,
   getllar/putllc against the PPU's lwarx/stwcx., and Wimsy's texels with the PPU's code). The word deterministic
   skips them as asked.
 
