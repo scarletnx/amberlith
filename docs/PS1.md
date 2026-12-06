@@ -69,7 +69,8 @@ ps1bios, the BIOS's Kanji font: where B(51h) Krom2RawAdd puts charsets 2 and 3 a
 ([ps1bios](families/Kernel.md#ps1bios)). Last, ps1cd, the CD-ROM controller through its registers, with its IRQ masked:
 the interrupts that answer each command and their order, the TOC of the program's own disc, a read's rate and Pause's
 time ([ps1cd](families/Fs.md#ps1cd)); run from the EXE alone, with no disc in the drive, it runs its first case and
-skips the rest. The mode `quick libc clocks cpu kernel fs`, compiled in. No system suite: the PS1 has no threads, and
+skips the rest. Then ps1cycles, the CPU's cost of an instruction, a loop timed with root counter 2 at the CPU clock
+from the instruction cache and from RAM uncached ([ps1cycles](families/Cpu.md#ps1cycles)). The mode `quick libc clocks cpu kernel fs`, compiled in. No system suite: the PS1 has no threads, and
 the C library no clock. No socket suite: it has no network.
 
 ### What fits in its memory

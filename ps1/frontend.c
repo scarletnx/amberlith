@@ -4,8 +4,8 @@
 // The PS1's frontend (docs/Frontends.md, docs/PS1.md), in the GBA's shape: no files for the
 // runner's journal and crash list, so the run is the report alone, with its mode compiled in: the
 // judge's selfcheck, the references of the libc and clocks families, then the libc suite, the
-// clocks family over the root counters, ps1-tests, the BIOS's Kanji font and the CD-ROM controller,
-// each line on the BIOS's TTY (platform_ps1.c). Its 2 MiB
+// clocks family over the root counters, ps1-tests, the BIOS's Kanji font, the CD-ROM controller and
+// the CPU's cost of an instruction, each line on the BIOS's TTY (platform_ps1.c). Its 2 MiB
 // hold neither the judge's support step nor the other families' references, and it has no threads
 // or clock for the system suite.
 
@@ -15,6 +15,7 @@
 #include "platform.h"
 #include "ps1bios/ps1bios.h"
 #include "ps1cd/ps1cd.h"
+#include "ps1cycles/ps1cycles.h"
 #include "ps1tests/ps1tests.h"
 #include "report.h"
 #include "tests/tests.h"
@@ -49,6 +50,7 @@ static const Ps1Step PS1_STEPS[] = {
     { "ps1tests", RunPs1Tests },
     { "ps1bios", RunPs1Bios },
     { "ps1cd", RunPs1Cd },
+    { "ps1cycles", RunPs1Cycles },
 };
 
 int main(void) {

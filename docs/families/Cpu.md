@@ -166,3 +166,13 @@
   floating point rules and the shifts, CRCs, roundings, fused rows, compares and lanes. The count leading zeros, the
   three gap cases, the stores of a NaN, the exclusive pair, the counter's frequency and the two system registers,
   whose answers only the Arm ARM gives here, say `spec` ([Where an answer comes from](../Report.md)).
+
+- **ps1cycles**, on the PS1's EXE only (`ps1/ps1cycles/`): the R3000A's cost of an instruction as a program sees it,
+  a loop of 63 instructions (its count's decrement, 60 NOPs, the branch and its delay slot) timed with root counter
+  2 at the CPU clock, with interrupts off (EnterCriticalSection), as the difference between 2n and n passes so the
+  call around them drops out. Run at its own address in KSEG0 once to fill the instruction cache, then timed there,
+  it should cost 1 cycle an instruction (between 0.990 and 1.050): psx-spx's R3000A runs an instruction a cycle and
+  its i-cache holds 4096 bytes of KUSEG and KSEG0 code. Run at its KSEG1 mirror, which bypasses the cache, each
+  instruction is a fetch from RAM, and psx-spx's "DRAM Hyper Page mode" gives a CPU DRAM access as "1 opcode cycle
+  plus 6 waitstates, ie. 7 cycles in total" (between 6.5 and 7.5). Both lines say `spec`; no console has run them
+  yet. A machine that costs every instruction the same, wherever it comes from, fails one of the two or both.
