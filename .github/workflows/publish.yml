@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Publish builds
 
-# The NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF and package, the PS2's ELF, the PS1's EXE
-# and the two ExeFS zips as a release (.github/scripts/publish-builds.py, docs/Releases.md): a push to main whose Build run passed becomes the prerelease nightly-<date>-<commit>, the newest
+# The NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF and package, the PS2's ELF, the PS1's EXE,
+# the GameCube's DOL and the two ExeFS zips as a release (.github/scripts/publish-builds.py, docs/Releases.md): a push to main whose Build run passed becomes the prerelease nightly-<date>-<commit>, the newest
 # 30 kept, and the prerelease "nightly" takes its files and notes; a version tag (v...) whose run passed becomes that
 # version's release, the latest. Each file is named after the version, a nightly's after the commit too. A pull
 # request's builds are not published: they stay its run's artifacts. Nothing of a pull request runs here: the checkout
@@ -159,6 +159,15 @@ jobs:
         with:
           name: amberlith-ps1-disc-${{ steps.plan.outputs.stem }}.zip
           path: artifacts/amberlith-ps1-disc-${{ steps.plan.outputs.stem }}.zip
+          run-id: ${{ steps.plan.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          skip-decompress: true
+      - name: Download the GameCube's DOL
+        if: steps.plan.outputs.run
+        uses: actions/download-artifact@v8
+        with:
+          name: amberlith-gc-${{ steps.plan.outputs.stem }}.dol
+          path: artifacts/amberlith-gc-${{ steps.plan.outputs.stem }}.dol
           run-id: ${{ steps.plan.outputs.run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           skip-decompress: true

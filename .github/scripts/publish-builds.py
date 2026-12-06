@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Publish a Build run's NRO, APK, VPK, 3DSX, NDS, GBA ROM, PS3 SELF and package, PS2 ELF, PS1 EXE and ExeFS folders
-as a release, and say so on Discord.
+"""Publish a Build run's NRO, APK, VPK, 3DSX, NDS, GBA ROM, PS3 SELF and package, PS2 ELF, PS1 EXE, GameCube DOL and
+ExeFS folders as a release, and say so on Discord.
 
     .github/scripts/publish-builds.py plan --repo OWNER/REPO
     .github/scripts/publish-builds.py publish --repo OWNER/REPO --kind nightly|release --run ID --sha SHA [--tag TAG]
@@ -16,17 +16,18 @@ the run whose files publish takes (kind, run, sha, short, tag, stem), when there
   nightlies staying; the prerelease "nightly" takes its files and notes, its tag moved to that commit.
 A pull request's run is not published: its files are the run's artifacts, which build.yml links from the pull request.
 Nothing is built: the NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF, package and disc image,
-the PS2's ELF and disc image, the PS1's EXE and disc and the two ExeFS folders are the run's artifacts
+the PS2's ELF and disc image, the PS1's EXE and disc, the GameCube's DOL and the two ExeFS folders are the run's artifacts
 amberlith-<stem>.nro, amberlith-<stem>.apk, amberlith-<stem>.vpk, amberlith-<stem>.3dsx, amberlith-<stem>.nds,
 amberlith-<stem>.gba, amberlith-<stem>.self, amberlith-<stem>.pkg, amberlith-ps3-<stem>.iso, amberlith-ps2-<stem>.elf,
 amberlith-ps2-<stem>.iso, amberlith-ps1-<stem>.exe, amberlith-ps1-disc-<stem>.zip (its CUE and BIN),
+amberlith-gc-<stem>.dol,
 amberlith-ounce-<stem>.zip (the probe as a Switch 2 program) and amberlith-mod-<stem>.zip (the probe as a mod of a
 game), <stem> the commit's VERSION and
 its first 7 digits (0.18.0-0123abc), which the workflow downloads into DIR between the two. A nightly holds them under those names, a version's release as amberlith-0.18.0.nro
 and so on, each with its .sha256 beside it, which sha256sum -c reads. A zip holds its ExeFS folder, exefs/, with
 exactly the files that program's loader reads, the VPK the Vita's program and its param.sfo; the 3DSX starts with its
 header, the NDS's and the GBA ROM's headers name Amberlith, the PS3's SELF and package start with theirs, the PS2's
-ELF with an ELF's and the PS1's EXE with "PS-X EXE"; each disc image of 2048-byte sectors has "CD001" in sector 16,
+ELF with an ELF's, the PS1's EXE with "PS-X EXE" and the GameCube's DOL with its first section's offset, 0x100; each disc image of 2048-byte sectors has "CD001" in sector 16,
 and the PS1's disc zip holds exactly amberlith.cue, naming amberlith.bin, and amberlith.bin, starting with a
 sector's sync pattern.
 
@@ -73,7 +74,8 @@ ROLLING = "nightly"
 # a module an NSO's, a descriptor an NPDM's, the Vita's program a SELF's and its title's details an SFO's; a 3DSX its
 # header's, at its start; an NDS the title nds.mk gives its header, at its start, and a GBA ROM the one gba.mk gives
 # its header, at 0xA0; the PS3's program a SELF's, and its package a PKG's, at their start; the PS2's program an ELF's;
-# the PS1's a PS-X EXE's
+# the PS1's a PS-X EXE's; a DOL has none, and the GameCube's starts with its first text section's offset, right
+# after the 256 bytes of the header elf2dol writes
 MAGIC, AT = b"NRO0", 16
 ZIP = b"PK\x03\x04"
 NSO, NPDM = b"NSO0", b"META"
@@ -84,6 +86,7 @@ GBA_TITLE_AT = 0xA0
 PKG = b"\x7fPKG"
 ELF = b"\x7fELF"
 PSX_EXE = b"PS-X EXE"
+DOL = b"\x00\x00\x01\x00"
 # A disc image of 2048-byte sectors: its primary volume descriptor's identifier, in sector 16 after its type byte
 ISO, ISO_AT = b"CD001", 16 * 2048 + 1
 # The PS1's disc: the CUE naming its BIN, and the BIN's first sector's sync pattern
@@ -104,6 +107,7 @@ FILES = (
     ("ps2iso", "PS2 disc image", "PS2 disc", ISO, ISO_AT, None),
     ("ps1", "PS1 EXE", "PS1", PSX_EXE, 0, None),
     ("ps1disc", "PS1 disc", "PS1 disc", ZIP, 0, {"amberlith.cue": CUE, "amberlith.bin": SYNC}),
+    ("gc", "GameCube DOL", "GameCube", DOL, 0, None),
     ("ounce", "Switch 2 program", "Switch 2", ZIP, 0, {"exefs/main": NSO, "exefs/main.npdm": NPDM}),
     ("mod", "mod of a game", "Mod", ZIP, 0, {"exefs/subsdk9": NSO, "exefs/main.npdm": NPDM}),
 )

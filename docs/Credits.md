@@ -18,6 +18,9 @@
   License 2.1, in its `COPYING`.
 - **libgba**, https://github.com/devkitPro/libgba: the GBA's library (`gba.mk`), as devkitPro's devkitARM container
   holds it. LGPL, with its exception that static linking makes no derivative work, in its `libgba_license.txt`.
+- **libogc**, https://github.com/devkitPro/libogc: the GameCube's library (`gc.mk`), as devkitPro's devkitPPC
+  container holds it. zlib licence, in its `LICENSE`. Its sources are what the GameCube's gchw suite reads the
+  hardware's registers from.
 - **PSL1GHT**, https://github.com/ps3dev/PSL1GHT, and **ps3toolchain**, https://github.com/ps3dev/ps3toolchain:
   the PS3's library and the PPU's toolchain the PS3 frontend builds with (`ps3.mk`), as ps3dev's release of
   2026-11-16 (https://github.com/ps3dev/ps3dev) holds them. PSL1GHT under the MIT licence, in its `LICENSE`

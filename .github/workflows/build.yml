@@ -639,6 +639,54 @@ jobs:
 
   # The judge, the screens and the tools' tests on the machine itself (docs/Build.md), and the tests of
   # .github/scripts: a nightly is published only when they pass
+  # The GameCube's DOL (docs/GameCube.md) in devkitPro's devkitPPC container, held to its digest: devkitPPC's GCC
+  # 16.2.0 and libogc
+  gc:
+    name: GameCube (devkitPPC)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    container: devkitpro/devkitppc:20261102@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVKITPRO: /opt/devkitpro
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      # The commit itself and its whole history, for the version tags the build describes itself from, as the NRO's
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      # The container's root reads a checkout the runner's user owns, which git refuses: the build would name itself
+      # "unknown"
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Name the builds
+        id: name
+        run: |
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || { echo "::error::VERSION holds \"$version\", not a version"; exit 1; }
+          echo "stem=$version-${SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build the GameCube's DOL
+        run: make -f gc.mk -j"$(nproc)"
+      # The program names this commit, clean, as the NRO's version.h does: what a report from it opens with. elf2dol
+      # puts the first text section right after its 256-byte header
+      - name: Check the DOL names its commit
+        run: |
+          set -euo pipefail
+          hash=$(git describe --always --dirty --abbrev=7 --exclude='*')
+          case $hash in ''|*-dirty) echo "::error::the build names its commit \"$hash\""; exit 1 ;; esac
+          [ "$(head -c 4 build-gc/amberlith.dol | od -An -tx1 | tr -d ' ')" = 00000100 ] || { echo "::error::amberlith.dol's first section is not at 0x100"; exit 1; }
+          grep -aq "$hash" build-gc/amberlith.dol || { echo "::error::amberlith.dol does not name $hash"; exit 1; }
+          cp build-gc/amberlith.dol "amberlith-gc-${{ steps.name.outputs.stem }}.dol"
+      # Not zipped: the artifact is the DOL itself, named after it
+      - uses: actions/upload-artifact@v7
+        with:
+          path: amberlith-gc-${{ steps.name.outputs.stem }}.dol
+          archive: false
+          if-no-files-found: error
+
   host:
     name: Host tests
     runs-on: ubuntu-26.04
@@ -657,7 +705,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    needs: [nro, apk, vpk, three-ds, nds, gba, ps3, ps2, ps1]
+    needs: [nro, apk, vpk, three-ds, nds, gba, ps3, ps2, ps1, gc]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
