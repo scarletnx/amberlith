@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tools/ps2-report.py: the report from xspe's output, a long line joined from its pieces of 254 bytes and one of
-exactly 254 from its empty last piece, xspe's other lines left out; from a serial capture with its carriage returns;
-no summary, and a file with no report line, refused by their exit codes."""
+exactly 254 from its empty last piece, xspe's other lines left out; the same from xspe's GameCube, its UART's lines
+after "exi uart: "; from a serial capture with its carriage returns; no summary, and a file with no report line,
+refused by their exit codes."""
 
 import importlib.util
 import io
@@ -31,11 +32,11 @@ def sent(line):
     return pieces
 
 
-def xspe(lines):
+def xspe(lines, mark="tty: "):
     """xspe's output for those lines: each piece after its mark, among the kit's own lines"""
     out = ["kit: boot cdrom0:\\AMBERLITH.ELF"]
     for line in lines:
-        out += [f"tty: {piece}" for piece in sent(line)]
+        out += [f"{mark}{piece}" for piece in sent(line)]
     return out + ["run: instructions 123, vertical blanks 4"]
 
 
@@ -61,6 +62,14 @@ class Ps2Report(unittest.TestCase):
         self.assertEqual(report, [NOTE, LONG, EXACT, SUMMARY])
         self.assertIn(f"sent: {SAID}", err)
         self.assertNotIn("run: instructions", err)
+
+    def test_xspe_gamecube_output_from_its_uart(self):
+        # the GameCube's DOL sends its lines in the same pieces through the UART, which xspe prints after
+        # "exi uart: ", an empty piece as the mark alone
+        code, report, err = self.run_tool("\n".join(xspe([NOTE, SAID, LONG, EXACT, SUMMARY], "exi uart: ")) + "\n")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(report, [NOTE, LONG, EXACT, SUMMARY])
+        self.assertIn(f"sent: {SAID}", err)
 
     def test_a_serial_capture_with_carriage_returns(self):
         pieces = [piece for line in [NOTE, LONG, SUMMARY] for piece in sent(line)]
