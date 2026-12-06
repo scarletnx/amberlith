@@ -7,16 +7,26 @@ no output file and a PS2 program with no end line are crashes, never skips; ps2a
 "-- TEST END" line; a ps3autotests program runs from a copy of its folder as /app_home and reads the files beside
 it; a known difference makes a fail that says so, and any other difference beside it a plain fail; the report lines,
 the summary and the recomp-run/1 file say the same; a checkout at another commit and --recomp without a commit are
+refused. The Game Boy's suites, from a release zip of the test's making pinned by its hash: a model's name in a mooneye
+program's name picks the programs a model runs; the link port's Fibonacci bytes pass, its six 42s fail, neither is a
+crash, and a run is stopped as soon as its verdict came; a blargg or dmg-acid2 program's last picture passes only
+when it is the console's, a PPM against PNGs of 2-bit grey and of RGB with their rows filtered, and fails naming how
+many pixels differ and the first; a zip of another hash, --model on another suite and a folder for the zip are
 refused."""
 
+import hashlib
 import importlib.util
 import io
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import zipfile
+import zlib
 from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +51,49 @@ if "file" in p:
 sys.stdout.write(p.get("stdout", ""))
 sys.exit(p.get("exit", 0))
 '''
+
+
+# The fake Game Boy emulator: its program is JSON saying what the link port sends (hex), the last picture (width,
+# height, RGB in hex) to leave at {screen}, how long to sleep after them and what to exit with; it writes the {frames}
+# it was given beside the picture
+GB_EMULATOR = r'''
+import json, os, sys, time
+program, serial, screen, frames = sys.argv[1:5]
+p = json.load(open(program))
+open(os.path.join(os.path.dirname(screen), "frames.txt"), "w").write(frames)
+if "serial" in p:
+    with open(serial, "wb") as f:
+        f.write(bytes.fromhex(p["serial"]))
+if "screen" in p:
+    w, h, rgb = p["screen"]
+    with open(screen, "wb") as f:
+        f.write(b"P6\n# a comment\n%d %d\n255\n" % (w, h) + bytes.fromhex(rgb))
+time.sleep(p.get("sleep", 0))
+sys.exit(p.get("exit", 0))
+'''
+
+PASS, FAIL = "030508" "0d1522", "42" * 6
+
+
+def png(w, h, rows, ctype, depth, filters):
+    """a PNG of ROWS (each a row's bytes before its filter), each row filtered as FILTERS says (0 none, 1 Sub, 2 Up)"""
+    step = max(1, {0: 1, 2: 3}[ctype] * depth // 8)
+    raw, prev = b"", bytes(len(rows[0]))
+    for row, kind in zip(rows, filters):
+        if kind == 1:
+            out = bytes((row[x] - (row[x - step] if x >= step else 0)) & 255 for x in range(len(row)))
+        elif kind == 2:
+            out = bytes((row[x] - prev[x]) & 255 for x in range(len(row)))
+        else:
+            out = row
+        raw += bytes((kind,)) + out
+        prev = row
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
 def read_lines(path):
@@ -252,6 +305,157 @@ class Autotests(unittest.TestCase):
         code, lines, err = self.run_tool("ps2autotests", "--suite-dir", where, "--recomp", "x.json")
         self.assertEqual(code, 2)
         self.assertIn("--recomp needs --build-commit", err)
+
+
+class GameBoy(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.emulator = os.path.join(self.root, "gbemu.py")
+        with open(self.emulator, "w") as f:
+            f.write(GB_EMULATOR)
+        self.saved = (dict(tool.RELEASES["gb"]), tool.BLARGG, tool.ACID2)
+
+    def tearDown(self):
+        tool.RELEASES["gb"] = self.saved[0]
+        tool.BLARGG, tool.ACID2 = self.saved[1], self.saved[2]
+        self.tmp.cleanup()
+
+    def release(self, files):
+        """a release zip holding FILES ({path: bytes or JSON}), pinned as the Game Boy suites' release"""
+        path = os.path.join(self.root, "gb-test-roms.zip")
+        with zipfile.ZipFile(path, "w") as z:
+            for name, body in files.items():
+                z.writestr(name, body if isinstance(body, bytes) else json.dumps(body))
+        with open(path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        tool.RELEASES["gb"] = {"url": "file://" + path, "sha256": digest, "version": "v0.1"}
+        return path
+
+    def run_tool(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        report = os.path.join(self.root, "report.jsonl")
+        with redirect_stdout(out), redirect_stderr(err):
+            code = tool.main([*args, "--work", os.path.join(self.root, "work"), "--report", report, "--emulator",
+                              f"{sys.executable} {self.emulator} {{program}} {{serial}} {{screen}} {{frames}}"])
+        lines = read_lines(report) if os.path.isfile(report) else []
+        return code, lines, err.getvalue()
+
+    def test_mooneye_names_give_the_models(self):
+        m = tool.gb_models
+        self.assertIsNone(m("add_sp_e_timing"))
+        self.assertIsNone(m("oam_dma_start"))
+        self.assertIsNone(m("rom_512kb"))
+        self.assertEqual(m("boot_regs-dmgABC"), {"dmg"})
+        self.assertEqual(m("boot_div-dmgABCmgb"), {"dmg", "mgb"})
+        self.assertEqual(m("boot_hwio-dmg0"), {"dmg0"})
+        self.assertEqual(m("di_timing-GS"), {"dmg0", "dmg", "mgb", "sgb", "sgb2"})
+        self.assertEqual(m("boot_div-S"), {"sgb", "sgb2"})
+        self.assertEqual(m("boot_regs-sgb2"), {"sgb2"})
+        self.assertEqual(m("boot_div-cgbABCDE"), {"cgb"})
+        self.assertEqual(m("boot_regs-A"), {"agb", "ags"})
+        self.assertEqual(m("boot_hwio-C"), {"cgb", "agb", "ags"})
+        self.assertIsNone(m("multicart_rom_8Mb"))
+
+    def test_mooneye_judged_by_its_link_port(self):
+        self.release({
+            "mooneye-test-suite/acceptance/good.gb": {"serial": "00" + PASS},
+            "mooneye-test-suite/acceptance/bad.gb": {"serial": FAIL},
+            "mooneye-test-suite/acceptance/quiet.gb": {"serial": "0102"},
+            "mooneye-test-suite/acceptance/late.gb": {"serial": PASS, "sleep": 30},
+            "mooneye-test-suite/acceptance/boot_regs-sgb.gb": {"serial": PASS},
+            "mooneye-test-suite/acceptance/timer/di_timing-GS.gb": {"serial": PASS},
+            "mooneye-test-suite/misc/boot_div-dmg0.gb": {"serial": PASS},
+            "mooneye-test-suite/manual-only/sprite_priority.gb": {"serial": PASS},
+        })
+        t0 = time.monotonic()
+        code, lines, err = self.run_tool("mooneye-test-suite", "--timeout", "20")
+        self.assertLess(time.monotonic() - t0, 15, "the late program was not stopped at its verdict")
+        self.assertEqual(code, 1, err)
+        cases = {c["name"]: c for c in lines if c["type"] == "case"}
+        self.assertEqual(sorted(cases), ["acceptance/bad", "acceptance/good", "acceptance/late", "acceptance/quiet",
+                                         "acceptance/timer/di_timing-GS"])
+        self.assertEqual(cases["acceptance/good"]["result"], "pass")
+        self.assertEqual(cases["acceptance/late"]["result"], "pass")
+        self.assertEqual(cases["acceptance/timer/di_timing-GS"]["result"], "pass")
+        self.assertEqual((cases["acceptance/bad"]["result"], cases["acceptance/bad"]["detail"]),
+                         ("fail", "the link port sent 42 42 42 42 42 42: an assertion failed (the program's screen "
+                                  "says which)"))
+        self.assertEqual((cases["acceptance/quiet"]["result"], cases["acceptance/quiet"]["detail"]),
+                         ("crash", "the link port sent 2 bytes (01 02) and no verdict in 120 s (exit 0)"))
+        self.assertIn("autotests: 2 programs of mooneye-test-suite are for other models than dmg: left out", err)
+        with open(os.path.join(self.root, "work", "runs", "mooneye-test-suite", "acceptance", "good",
+                               "frames.txt")) as f:
+            self.assertEqual(f.read(), "7168")
+        self.assertEqual(lines[-1], {"type": "summary", "passed": 3, "failed": 1, "skipped": 0, "crashed": 1,
+                                     "known": 0})
+        code, lines, err = self.run_tool("mooneye-test-suite", "--model", "dmg0", "--only", "misc/", "acceptance/t")
+        self.assertEqual((code, [c["name"] for c in lines if c["type"] == "case"]),
+                         (0, ["acceptance/timer/di_timing-GS", "misc/boot_div-dmg0"]), err)
+
+    def test_screens_judged_against_the_consoles(self):
+        grey = [0x00, 0x55, 0xAA, 0xFF]
+        # 4 x 2: the first row the four shades, the second the other way round
+        rgb_rows = [bytes(v for g in grey for v in (g, g, g)), bytes(v for g in grey[::-1] for v in (g, g, g))]
+        screen = (4, 2, b"".join(rgb_rows).hex())
+        other = (4, 2, (b"\x00" * 3 + b"\xAA" * 3 + rgb_rows[0][6:] + rgb_rows[1]).hex())
+        tool.BLARGG = (("halt_bug", {"dmg": (2, "halt_bug-dmg-cgb.png")}),
+                       ("mem_timing/mem_timing", {"dmg": (3, "mem_timing/mem_timing-dmg-cgb.png")}),
+                       ("oam_bug/oam_bug", {"dmg": (1, "oam_bug/oam_bug-dmg.png")}),
+                       ("cgb_sound/cgb_sound", {"cgb": (37, "cgb_sound/cgb_sound-cgb.png")}))
+        tool.ACID2 = ("dmg-acid2", {"dmg": (2, "dmg-acid2-dmg.png")})
+        rgb_png = png(4, 2, rgb_rows, 2, 8, (1, 2))
+        grey_png = png(4, 2, [bytes((0b00011011,)), bytes((0b11100100,))], 0, 2, (0, 0))
+        self.release({
+            "blargg/halt_bug.gb": {"screen": screen},
+            "blargg/halt_bug-dmg-cgb.png": rgb_png,
+            "blargg/mem_timing/mem_timing.gb": {"screen": other},
+            "blargg/mem_timing/mem_timing-dmg-cgb.png": rgb_png,
+            "blargg/oam_bug/oam_bug.gb": {},
+            "blargg/oam_bug/oam_bug-dmg.png": rgb_png,
+            "blargg/cgb_sound/cgb_sound.gb": {"screen": screen},
+            "dmg-acid2/dmg-acid2.gb": {"screen": screen},
+            "dmg-acid2/dmg-acid2-dmg.png": grey_png,
+        })
+        code, lines, err = self.run_tool("blargg")
+        self.assertEqual(code, 1, err)
+        cases = {c["name"]: c for c in lines if c["type"] == "case"}
+        self.assertEqual(cases["halt_bug"]["result"], "pass", cases["halt_bug"]["detail"])
+        self.assertEqual((cases["mem_timing/mem_timing"]["result"], cases["mem_timing/mem_timing"]["detail"]),
+                         ("fail", "1 of 8 pixels differ from the console's screen, the first at (1, 0): #AAAAAA, "
+                                  "the console's #555555"))
+        self.assertEqual(cases["oam_bug/oam_bug"]["result"], "crash")
+        self.assertRegex(cases["oam_bug/oam_bug"]["detail"], r"^the emulator left no screen at .*/screen\.ppm \(exit 0\)$")
+        self.assertNotIn("cgb_sound/cgb_sound", cases)
+        self.assertIn("autotests: 1 programs of blargg are for other models than dmg: left out", err)
+        with open(os.path.join(self.root, "work", "runs", "blargg", "halt_bug", "frames.txt")) as f:
+            self.assertEqual(f.read(), "120")
+        code, lines, err = self.run_tool("dmg-acid2")
+        self.assertEqual((code, lines[0]["result"]), (0, "pass"), err)
+
+    def test_the_recomp_run_names_the_release(self):
+        self.release({"mooneye-test-suite/acceptance/good.gb": {"serial": PASS}})
+        recomp = os.path.join(self.root, "run.json")
+        code, lines, err = self.run_tool("mooneye-test-suite", "--recomp", recomp, "--build-commit", "0123456789ab")
+        with open(recomp) as f:
+            run = json.load(f)
+        self.assertEqual((code, run["suite"]["name"], run["suite"]["version"]), (0, "mooneye-test-suite", "v0.1"), err)
+
+    def test_refusals(self):
+        path = self.release({"mooneye-test-suite/acceptance/good.gb": {"serial": PASS}})
+        tool.RELEASES["gb"]["sha256"] = "0" * 64
+        code, lines, err = self.run_tool("mooneye-test-suite")
+        self.assertEqual(code, 2)
+        self.assertRegex(err, r"has SHA-256 [0-9a-f]{16}\.\.\., not the pinned release's 0000000000000000\.\.\.")
+        code, lines, err = self.run_tool("mooneye-test-suite", "--suite-dir", self.root)
+        self.assertEqual(code, 2)
+        self.assertIn(f"--suite-dir {self.root} is no file: mooneye-test-suite takes the release's zip", err)
+        code, lines, err = self.run_tool("ps3autotests", "--model", "dmg")
+        self.assertEqual(code, 2)
+        self.assertIn("--model dmg is a Game Boy's, and ps3autotests is not a Game Boy suite", err)
+        code, lines, err = self.run_tool("blargg", "--suite-dir", path, "--screen-file", "../x.ppm")
+        self.assertEqual(code, 2)
+        self.assertIn("--screen-file ../x.ppm is not a file name in the program's folder", err)
 
 
 if __name__ == "__main__":

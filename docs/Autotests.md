@@ -5,6 +5,7 @@
 * [What the runner does](#what-the-runner-does)
 * [Known differences](#known-differences)
 * [The suites](#the-suites)
+  * [The Game Boy's](#the-game-boys)
 * [Running one](#running-one)
 * [What it writes](#what-it-writes)
 * [The port](#the-port)
@@ -14,7 +15,7 @@
 ## What the runner does
 
 Some consoles have test suites of their own: programs written for the console, run on it, whose output on the console
-was saved beside them as `.expected`. `tools/autotests.py` runs such a suite under an emulator and judges each program
+was saved beside them as `.expected`, or whose verdict the console gives itself (the Game Boy's, below). `tools/autotests.py` runs such a suite under an emulator and judges each program
 by that output, as the suite's own runner does, so an emulator's run of the suite reads like any of Amberlith's
 reports and goes to RecompReady. The suite is fetched at the commit the tool pins (or read from a checkout at it), and
 nothing of it is copied into Amberlith: only the results are written.
@@ -52,18 +53,49 @@ They are xspe's, which registers these programs as failures it expects, each wit
 | [ps2autotests](https://github.com/unknownbrackets/ps2autotests) | `97469ff` | ISC | 78 in the repository, 55 for the EE (`.elf`) and 23 for the IOP (`.irx`) | standard output, from its `-- TEST BEGIN` line to its `-- TEST END` line, as `gentest.py` cuts the loader's lines around them |
 | [ps3autotests](https://github.com/RPCS3/ps3autotests) | `b5cff06` | GPL-2.0 | 18 in the repository: the 16 its `run-tests.py` runs, and the two RSX programs it does not list (`rsx/methods_pfifo_puller`, `rsx/methods_sce_driver`), as xspe runs them | the console's TTY or the `output.txt` a program writes, as `run-tests.py` says for each |
 | [pspautotests](https://github.com/hrydgard/pspautotests) | `e614d1e` | none given | 735, in the repository | standard output |
+| [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite) | game-boy-test-roms `v7.0` | MIT | `acceptance/`, `emulator-only/`, `misc/`: 111, those of the emulator's model | the link port's bytes |
+| [blargg](https://github.com/retrio/gb-test-roms) | game-boy-test-roms `v7.0` | none given | 9, 8 of them on a DMG | the last picture |
+| [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) | game-boy-test-roms `v7.0` | MIT | 1 | the last picture |
 
-Only ps2autotests' licence lets its code come into Amberlith (GPL-3.0); the other two are run where they are, until
-their authors settle it.
+Only ps2autotests' licence lets its code come into Amberlith (GPL-3.0); the others are run where they are, ps3autotests
+and pspautotests until their authors settle it.
+
+### The Game Boy's
+
+The Game Boy's suites come built, from one release of c-sp's collection,
+[game-boy-test-roms](https://github.com/c-sp/game-boy-test-roms/releases/tag/v7.0) `v7.0`, which the tool pins by the
+zip's SHA-256 and unpacks under `--work` (or reads from `--suite-dir`, the zip itself). Their programs judge themselves
+on the console, so a program's verdict is what its authors checked there, for the model the emulator is (`--model`,
+default `dmg`: a DMG of SoC revision A, B or C; `dmg0`, `mgb`, `sgb`, `sgb2`, `cgb`, `agb`, `ags`):
+
+- **mooneye-test-suite**: a program whose name gives the models it passes on (mooneye's
+  [Test naming](https://github.com/Gekkio/mooneye-test-suite#test-naming): `boot_regs-sgb`, `di_timing-GS` for the
+  DMG, MGB, SGB and SGB2) runs only for one of them; the others are left out, and stderr counts them. A program passes
+  when the link port sends `03 05 08 0D 15 22` (its registers B, C, D, E, H, L at its end) and fails on six `42`s; the
+  tool stops the emulator as soon as either came, and a program with neither within mooneye's 120 seconds is a crash.
+  `manual-only/` (judged by eye), `madness/` and `utils/` are not run.
+- **blargg** and **dmg-acid2**: a program runs for the seconds c-sp's notes give it for the model (cpu_instrs 55 on a
+  DMG, dmg_sound 36, oam_bug 21, ...; dmg-acid2 2), and its last picture (`{screen}`, a PPM or a PNG) passes when it is
+  the console's, the release's PNG for the model, pixel for pixel, in the release's shades (`#000000`, `#555555`,
+  `#AAAAAA`, `#FFFFFF` for a DMG). A fail names how many pixels differ and the first, with both colours. A program with
+  no screen for the model (`cgb_sound` on a DMG) is left out.
 
 ## Running one
 
     tools/autotests.py ps3autotests --emulator "kit --no-gpu --deterministic --tty {tty} --fs-root {root} {program}" \
         --report ps3autotests.jsonl --recomp ps3autotests.json --build-commit <the emulator's commit>
 
+For the Game Boy, xspe's kit of a Game Boy build:
+
+    tools/autotests.py mooneye-test-suite --emulator "kit --no-gpu --deterministic --frames {frames} --serial {serial} {program}"
+    tools/autotests.py blargg --emulator "kit --headless --deterministic --frames {frames} --shot {program}" \
+        --screen-file kit-shot.ppm
+
 `--emulator` is the emulator's command line, its words formatted with `{program}` (the program's path), `{tty}` (a file
 for the guest's console output), `{root}` (an empty folder for the guest's files) and `{work}` (the program's folder
-under `--work`). `--only` takes the programs whose names start with its words (`cpu/`, `lv2/sys_process`);
+under `--work`); for the Game Boy's suites also `{serial}` (a file for the link port's bytes), `{screen}` (where it
+leaves its last picture, `--screen-file` in `{work}`, default `screen.ppm`), `{seconds}` and `{frames}` (how long the
+program runs, at 59.73 frames a second). `--only` takes the programs whose names start with its words (`cpu/`, `lv2/sys_process`);
 `--timeout` (default 60 seconds) bounds each; `--programs` takes them from another folder laid out as the suite's
 `tests/`, as one built from its sources would be; `--output-prefix` reads the guest's console from an emulator that
 prints it among its own lines, the lines that start with it (xspe's PS2 kit: `--output-prefix "tty: "`).
