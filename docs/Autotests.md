@@ -59,6 +59,7 @@ They are xspe's, which registers these programs as failures it expects, each wit
 | [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite) | game-boy-test-roms `v7.0` | MIT | `acceptance/`, `emulator-only/`, `misc/`: 111, those of the emulator's model | the link port's bytes |
 | [blargg](https://github.com/retrio/gb-test-roms) | game-boy-test-roms `v7.0` | none given | 9, 8 of them on a DMG | the last picture |
 | [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) | game-boy-test-roms `v7.0` | MIT | 1 | the last picture |
+| [cgb-acid2](https://github.com/mattcurrie/cgb-acid2) | game-boy-test-roms `v7.0` | MIT | 1, on a CGB | the last picture |
 | [accuracycoin](https://github.com/100thCoin/AccuracyCoin) | `a4807f1` | MIT | 1, its 147 tests a case each | the NES's RAM, $400-$4FF |
 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms) | `95d8f62` | none given | the ones of 14 folders that report at $6000 | the NES's PRG RAM, $6000-$60FF |
 
@@ -84,6 +85,8 @@ default `dmg`: a DMG of SoC revision A, B or C; `dmg0`, `mgb`, `sgb`, `sgb2`, `c
   the console's, the release's PNG for the model, pixel for pixel, in the release's shades (`#000000`, `#555555`,
   `#AAAAAA`, `#FFFFFF` for a DMG). A fail names how many pixels differ and the first, with both colours. A program with
   no screen for the model (`cgb_sound` on a DMG) is left out.
+- **cgb-acid2**: the Color's picture test, a `.gbc`, runs only for `--model cgb`, 2 seconds. Its screen is the CGB's,
+  each 5-bit colour component as `(c << 3) | (c >> 2)`, the conversion its README gives the emulator.
 
 ### AccuracyCoin
 
