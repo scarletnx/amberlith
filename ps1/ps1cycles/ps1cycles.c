@@ -38,6 +38,11 @@ constexpr uint32_t BIOS_ROM_KSEG1 = 0xbfc00000u;
 constexpr uint32_t I_STAT = 0x1f801070u;
 // RAM the load and the store loops read and write, outside every cache: the R3000A has no data cache
 static uint32_t g_ram_words[16];
+// DPCR, and the ordering table the OTC burst writes, 2000h words: 8192 cycles at its 1 a word
+#define PS1_DPCR ((volatile uint32_t *)(uintptr_t)0x1f8010f0u)
+constexpr uint32_t DPCR_OTC_ON = 1u << 27;
+constexpr uint32_t OTC_WORDS = 0x2000u;
+static uint32_t g_ordering_table[0x2000];
 
 // The cycles @p passes passes of @p loop take, read off counter 2 around the call
 static uint32_t Time(Ps1Loop loop, uint32_t passes) {
@@ -321,4 +326,30 @@ void RunPs1Cycles(void) {
     GteCost("SQR: an MFC2 after it waits 5 cycles", Ps1CyclesGteSqr, 5u);
     GteCost("NCDS: an MFC2 after it waits 19 cycles", Ps1CyclesGteNcds, 19u);
     GteCost("NCCT: an MFC2 after it waits 39 cycles", Ps1CyclesGteNcct, 39u);
+    // psx-spx's "DMA Channels": "CPU Operation during DMA", the CPU keeps running while it touches only its cache,
+    // the scratchpad, COP0 and the GTE, and a read of RAM or a port waits for the transfer's end; "DMA Transfer
+    // Rates", an OTC transfer moves a word a cycle. So 4095 instructions from the cache run during an OTC burst of
+    // 2000h words, and the counter's read after them comes at the burst's end: from 8192 cycles and below 10240,
+    // half way to the 12287 a CPU that stops for the whole burst takes
+    static const char *const DMA = "an OTC burst of 2000h words: 4095 instructions from the cache run during it, "
+                                   "and a port's read after them waits for its end, not for the two in a row";
+    if (ReportStart(SUITE, DMA)) {
+        const uint32_t madr = (uint32_t)(uintptr_t)&g_ordering_table[OTC_WORDS - 1u];
+        Ps1CyclesQuiet();
+        const uint32_t mode = *PS1_COUNTER2_MODE & 0xffffu;
+        const uint32_t dpcr = *PS1_DPCR;
+        *PS1_COUNTER2_MODE = COUNTER2_CPU_CLOCK;
+        *PS1_DPCR = dpcr | DPCR_OTC_ON;
+        (void)Ps1CyclesDmaOverlap(1u, madr, 1u);
+        const uint32_t cycles = Ps1CyclesDmaOverlap(65u, madr, OTC_WORDS);
+        *PS1_DPCR = dpcr;
+        *PS1_COUNTER2_MODE = mode;
+        Ps1CyclesLoud();
+        char detail[160];
+        snprintf(detail, sizeof(detail),
+                 "%lu cycles from the start to the read: the burst alone 8192, with the 4095 instructions after it "
+                 "12287",
+                 (unsigned long)cycles);
+        ReportCase(SUITE, DMA, CHECK_BOUND, cycles >= OTC_WORDS && cycles < OTC_WORDS + 2048u, detail);
+    }
 }

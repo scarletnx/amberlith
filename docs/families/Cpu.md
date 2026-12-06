@@ -191,4 +191,8 @@
   operation followed at once by a read of its result (MFLO, MFC2), 30 a pass, gives how long the read waits beside
   the two instructions' own cycles, which psx-spx's "Multiply/divide" gives as 6, 9 or 13 for a multiply by rs's
   size (MULTU and MULT, three each) and 36 for DIVU and DIV, and its GTE command list as each command's cycles:
-  RTPS 15, RTPT 23, NCLIP 8, AVSZ3 5, MVMVA 8, SQR 5, NCDS 19, NCCT 39 (each within a cycle).
+  RTPS 15, RTPT 23, NCLIP 8, AVSZ3 5, MVMVA 8, SQR 5, NCDS 19, NCCT 39 (each within a cycle). Then DMA: an OTC
+  burst of 2000h words starts, 4095 instructions run from the cache, and a read of the counter follows, all without
+  a RAM access. psx-spx's "CPU Operation during DMA" keeps the CPU running on its cache during a transfer and holds
+  a RAM or port read until the transfer's end, and its "DMA Transfer Rates" gives OTC a word a cycle: the read comes
+  at the burst's end, from 8192 cycles and below 10240, where a CPU that stops for the whole burst takes 12287.

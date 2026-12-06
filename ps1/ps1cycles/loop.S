@@ -176,6 +176,35 @@ Ps1CyclesGte\name:
     gte Ncds, 0x4ae80413
     gte Ncct, 0x4b18043f
 
+# uint32_t Ps1CyclesDmaOverlap(uint32_t passes, uint32_t madr, uint32_t words): starts an OTC burst (DMA6, CHCR
+# 11000002h: start, trigger, backwards) of words words ending at madr, runs passes passes of 63 instructions from
+# the cache while it goes, then reads root counter 2, which waits for the burst's end: -> the cycles from just
+# before the start to that read, counter 2 at the CPU clock. Nothing between the start and the read touches RAM
+    .section .text.Ps1CyclesDmaOverlap, "ax", @progbits
+    .globl Ps1CyclesDmaOverlap
+    .type Ps1CyclesDmaOverlap, @function
+    .balign 16
+Ps1CyclesDmaOverlap:
+    lui     $t0, 0x1f80
+    sw      $a1, 0x10e0($t0)
+    sw      $a2, 0x10e4($t0)
+    lui     $t1, 0x1100
+    ori     $t1, $t1, 0x0002
+    lw      $t2, 0x1120($t0)
+    sw      $t1, 0x10e8($t0)
+1:  addiu   $a0, $a0, -1
+    .rept 60
+    nop
+    .endr
+    bnez    $a0, 1b
+    nop
+    lw      $t3, 0x1120($t0)
+    nop
+    subu    $v0, $t3, $t2
+    jr      $ra
+    andi    $v0, $v0, 0xffff
+    .size Ps1CyclesDmaOverlap, . - Ps1CyclesDmaOverlap
+
 # The BIOS's EnterCriticalSection and ExitCriticalSection (psx-spx's "BIOS Function Summary": SYSCALL with 1 or 2 in
 # $a0), so no interrupt's handler runs inside a timed pass
     .section .text.Ps1CyclesQuiet, "ax", @progbits
