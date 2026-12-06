@@ -53,8 +53,11 @@ $(BUILD)/amberlith.elf: $(OBJECTS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
 	@$(SIZE) $@
 
+# The file padded to a multiple of 32 bytes: a loader reads each section in whole 32-byte lines, as
+# the console's apploader does, and refuses a DOL whose last section's would end past the file
 $(TARGET): $(BUILD)/amberlith.elf
 	$(ELF2DOL) $< $@
+	truncate -s %32 $@
 
 clean:
 	rm -rf $(BUILD)
