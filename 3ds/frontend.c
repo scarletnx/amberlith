@@ -3,7 +3,8 @@
 
 // The 3DS's frontend (docs/Frontends.md, docs/3DS.md): the engine as the console's and Android's
 // run it, from sdmc:/amberlith, with the 3DS's steps: the judge, then the libc family whole, the C
-// library (newlib, as the consoles'), libctru's threads and clock, and soc:U on loopback. No screens
+// library (newlib, as the consoles'), libctru's threads and clock, and soc:U on loopback, the clocks
+// family, and the kernel's own calls when the word kernel names them (ctrsvc.c). No screens
 // to choose from: the top screen says which step runs, and a run leaves when its report is closed,
 // whatever the mode file says.
 
@@ -15,6 +16,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
+#include "ctrsvc.h"
 #include "mode.h"
 #include "platform.h"
 #include "report.h"
@@ -28,7 +30,7 @@ static void RunSupportSteps(void) {
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, then the clocks
-// family over the 3DS's time sources (platform_3ds.c).
+// family over the 3DS's time sources (platform_3ds.c), then the kernel's own calls (ctr-svc).
 static const RunnerStep STEPS[] = {
     { "selfcheck", RunSelfcheck, 0, false, false },
     { "support", RunSupportSteps, 0, false, false },
@@ -37,6 +39,7 @@ static const RunnerStep STEPS[] = {
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
     { "socket", RunSocket, MODE_FAMILY_LIBC, false, true },
     { "clocks", RunClocks, MODE_FAMILY_CLOCKS, false, true },
+    { "ctr-svc", RunCtrSvc, MODE_FAMILY_KERNEL, false, true },
 };
 
 static struct {
@@ -50,7 +53,7 @@ static struct {
         .hash = AMBERLITH_HASH,
         .steps = STEPS,
         .step_count = sizeof(STEPS) / sizeof(STEPS[0]),
-        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS),
+        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_KERNEL),
         .asked = 0u,
     },
 };

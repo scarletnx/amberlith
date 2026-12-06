@@ -8,6 +8,7 @@
 * [What Eden does](#what-eden-does)
 * [The judge, pinned](#the-judge-pinned)
 * [svc](#svc)
+* [ctr-svc](#ctr-svc)
 * [ps1bios](#ps1bios)
 
 <!-- counts: family kernel -->
@@ -221,6 +222,26 @@ the wait's order of checks (`k_synchronization_object.cpp`: a signaled object, t
 The reference suite holds two cases on `source/svcref.c`: six kernel results against the codes
 switchbrew's error page gives (module 1, the description from bit 9), and a line's name for a known
 code, for success and for a code it does not know.
+
+## ctr-svc
+
+The 3DS's own (`3ds/ctrsvc.c`), after the clocks family, under the word `kernel`. The ARM11 kernel's
+calls that tell a program about a handle, a thread and its process, and the process's data cache
+calls: each case asks with a handle of the kind the call takes and with one of another kind, so a
+kernel that answers every handle alike fails it. No console has run them yet: the answers are
+Azahar's kernel's (`src/core/hle/kernel/svc.cpp` at c9e1e946a0, the codes from its `errors.h`), and
+libctru's `svc.h` says the same of `svcGetThreadInfo`. The line names each result it got and the one
+it wanted.
+
+| case | the calls | expected |
+|---|---|---|
+| process id of a thread | `svcGetProcessIdOfThread` of this thread, then of an event | this process's id (`svcGetProcessId`); 0xd8e007f7 |
+| thread info | `svcGetThreadInfo` type 0 of this thread, then of an event | 0xd8e007ed (no type is a program's); 0xd8e007f7 |
+| handle info | `svcGetHandleInfo` 0 of this process twice across a sleep of 2 ms, then 1, 3, and handle 0 | the tick the process was created at, the same twice and no later than `svcGetSystemTick`; 1 answered; 0xd8e007ed; 0xd8e007f7 |
+| data cache | flush, store and invalidate a block on this process, flush on this thread, store on an event | 0, 0, 0; 0xd8e007f7 twice |
+
+Luma3DS answers some of these calls with more (`svcGetThreadInfo` 0x10000, a thread's TLS); a case
+asks only what the stock kernel answers, so a console with Luma gives the same lines.
 
 ## ps1bios
 

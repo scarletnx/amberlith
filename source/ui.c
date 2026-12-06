@@ -579,7 +579,7 @@ static const struct {
     { "blit2d", UI_FAMILY_GRAPHICS }, { "copy", UI_FAMILY_GRAPHICS },
     { "tex8k", UI_FAMILY_GRAPHICS },
     { "fs", UI_FAMILY_FS },           { "sched", UI_FAMILY_KERNEL },
-    { "svc", UI_FAMILY_KERNEL },
+    { "svc", UI_FAMILY_KERNEL },      { "ctr-svc", UI_FAMILY_KERNEL },
     { "pace-cpu", UI_FAMILY_PACE },   { "pace-code", UI_FAMILY_PACE },
     { "pace-mem", UI_FAMILY_PACE },
     { "pace-thread", UI_FAMILY_PACE }, { "pace-timer", UI_FAMILY_PACE },
