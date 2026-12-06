@@ -8,6 +8,49 @@
 | **All** | **69** | **67** | **31** | **0** | **25** | **0** | **11** | **0** | **2** |
 <!-- /counts -->
 
+- **gccpu**, the Gekko's own instructions, on the GameCube's DOL only (`gc/gccpu/`): the paired singles, the extension
+  IBM's PowerPC 750CL manual describes and the Gekko is the first of, and its 32-bit integer unit. Each case hands the
+  processor its operands from memory, as singles through GQR0 or as integers through a GQR the case sets, and stores
+  what it gave back the same way, so the bits compared are the processor's own; interrupts are off while a GQR of the
+  case's is set, which it puts back to nought after, as libogc leaves them all at boot. Every answer is worked out by
+  hand in the case's comments, from the 750CL manual (section 2.3.4.3 and chapter 12) and the 32-bit Programming
+  Environments manual (chapter 8):
+
+  - the quantized loads (`psq_l`), I x 2^-S for each type, u8, u16, s8 and s16, and LD_SCALE from -2 to 4; W 1 loading
+    1.0 into the second half; type 0 passing two singles unconverted whatever the scale says;
+  - the quantized stores (`psq_st`), F x 2^S rounded toward zero and clamped to the type's range: the manual's own
+    table 2-48 for 100.0 at ST_SCALE 2 (255, 400, 127 and 400), a negative value to an unsigned type, the infinities
+    and the NaNs at the end their sign gives, a single denormal of type 0 stored as 0.0, and W 1 storing one value;
+  - the single loads and stores in paired-single mode: `lfs` into both halves, `stfs` of the first;
+  - `ps_add`, `ps_sub`, `ps_mul` and `ps_div`, each half rounded to a single (1 + 2^-24 ties to 1.0); the merges, the
+    sums, the scalar multiplies and the fused ones, `ps_sel` with -0.0 taken as nought, the sign moves, and the
+    compares into two CR fields;
+  - the estimates, `fres`, `frsqrte`, `ps_res` and `ps_rsqrte`, each within one part in 4096 of the exact value, as
+    the manual bounds them: the bounds are the nearest representable values inside, worked out in exact rational
+    arithmetic (tier bound);
+  - the integer unit: `addc` and `subfc` and XER[CA], `addo.` and XER[OV] and [SO] with CR0, `cmpw` against `cmplw`,
+    `mulhw` against `mulhwu`, a wrapping `rlwinm` mask, and `srawi`'s carry.
+
+  The suite's lines say `spec`. No console has run them yet ([On the
+  GameCube](../GameCube.md#no-console-has-run-it-yet)).
+
+- **gcoea**, the Gekko's operating environment, on the GameCube's DOL only (`gc/gcoea/`). For its exception cases the
+  suite puts a handler of its own in libogc's exception table (`PPCExcptSetHandler`), with interrupts off, and
+  libogc's back after; the handler records SRR0 and SRR1 as libogc's entry saved them and returns past the instruction
+  for a program exception. The answers: the 32-bit Programming Environments manual's tables 6-14 and 6-17, the 750CL
+  manual's table 2-7 for HID2, and libogc's `tuxedo/early_init.S` for the BATs:
+
+  - `sc`: one system call exception, SRR0 the instruction after it, SRR1 the MSR's bits 16 to 23, 25 to 27, 30 and 31
+    with bits 1 to 4 and 10 to 15 clear (the bits the manual leaves to the implementation are not compared);
+  - with HID2[PSE] clear, `ps_add` and `psq_l` each an illegal instruction: a program exception at it, SRR1[12] set
+    and the other cause bits clear; with HID2[LCE] clear, `dcbz_l` the same (HID2 put back after, the instruction
+    cache invalidated each time, as the manual asks);
+  - a word written through the cached mirror at 0x8xxxxxxx and flushed reads the same through the uncached one at
+    0xcxxxxxxx, and one written there reads the same back once the line is invalidated;
+  - the decrementer counting down as fast as the time base counts up, within one tick over a loop (tier bound).
+
+  The suite's lines say `spec`.
+
 - **cpu**, on the processor and in every mode, since it needs no device. Three count
   leading zeros over the sixteen 8-bit, eight 16-bit and four 32-bit lanes of one vector register,
   loaded from memory so a translator cannot fold the answer away, and compared exactly with the

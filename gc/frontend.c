@@ -4,7 +4,8 @@
 // The GameCube's frontend (docs/Frontends.md, docs/GameCube.md), in the PS1's shape: no file
 // system for the runner's journal and crash list, so the run is the report alone, with its mode
 // compiled in: the judge's selfcheck, the references of the suites it runs, then the libc and
-// system suites and the clocks family, each line on the expansion interface's UART and a USB
+// system suites, the clocks family, the Gekko's own instructions (gccpu), its operating
+// environment (gcoea) and the console's interfaces (gchw), each line on the expansion interface's UART and a USB
 // Gecko (platform_gc.c). The screen names each step as it starts; the program stays on the last
 // screen once the report is closed. The run is on a thread with a stack of its own: libogc's main
 // thread has 64 KiB, and the judge's checks keep more in one frame.
@@ -14,13 +15,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "gccpu/gccpu.h"
+#include "gchw/gchw.h"
+#include "gcoea/gcoea.h"
 #include "mode.h"
 #include "platform.h"
 #include "report.h"
 #include "tests/tests.h"
 
-// The words of the mode file it has none of: a quick run of the libc and clocks families
-static const char GC_MODE[] = "quick libc clocks";
+// The words of the mode file it has none of: a quick run of the libc and clocks families, of the
+// processor's, which holds the Gekko's suites, and of the kernel's, which holds the interfaces'
+static const char GC_MODE[] = "quick libc clocks cpu kernel";
 
 typedef struct {
     const char *name;
@@ -41,6 +46,9 @@ static const GcStep GC_STEPS[] = {
     { "libc", RunLibc },
     { "system", RunSystem },
     { "clocks", RunClocks },
+    { "gccpu", RunGcCpu },
+    { "gcoea", RunGcOea },
+    { "gchw", RunGcHw },
 };
 
 #define GC_ENGINE_STACK (1024u * 1024u)
@@ -52,7 +60,8 @@ static void *Run([[maybe_unused]] void *unused) {
     const RunMode mode = ModeFromText(GC_MODE);
     char described[REPORT_NOTE_MAX + 1];
     ModeDescribe(described, sizeof(described), &mode,
-                 (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS));
+                 (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_CPU |
+                            MODE_FAMILY_KERNEL));
     ReportNote("%s", described);
     for (size_t i = 0; i < sizeof(GC_STEPS) / sizeof(GC_STEPS[0]); ++i) {
         printf("%2u %s\n", (unsigned)(i + 1u), GC_STEPS[i].name);

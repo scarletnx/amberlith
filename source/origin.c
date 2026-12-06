@@ -26,6 +26,15 @@ static const struct {
     // The PS2's iop step: what ps2sdk documents of the SIF and of LOADFILE; what only a console
     // can say is skipped as unreferenced, with the value (docs/PS2.md, "The IOP")
     { "iop", REPORT_FROM_SPEC },
+    // The Gekko's own instructions: IBM's 750CL manual for the paired singles and the 32-bit
+    // Programming Environments manual for the integer unit (docs/families/Cpu.md, "gccpu")
+    { "gccpu", REPORT_FROM_SPEC },
+    // The Gekko's operating environment: the 32-bit Programming Environments manual's exceptions,
+    // the 750CL manual's HID2, libogc's mirrors of memory (docs/families/Cpu.md, "gcoea")
+    { "gcoea", REPORT_FROM_SPEC },
+    // The GameCube's interfaces: what its SDK, libogc, does with them, and the television standards'
+    // field rates (docs/families/Kernel.md, "gchw")
+    { "gchw", REPORT_FROM_SPEC },
     // A console's own suite: each program against what a console printed for it, its psx.log
     // (docs/Autotests.md)
     { "ps1tests", REPORT_FROM_CONSOLE },
