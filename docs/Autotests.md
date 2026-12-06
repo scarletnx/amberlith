@@ -54,7 +54,7 @@ They are xspe's, which registers these programs as failures it expects, each wit
 |---|---|---|---|---|
 | [ps2autotests](https://github.com/unknownbrackets/ps2autotests) | `97469ff` | ISC | 78 in the repository, 55 for the EE (`.elf`) and 23 for the IOP (`.irx`) | standard output, from its `-- TEST BEGIN` line to its `-- TEST END` line, as `gentest.py` cuts the loader's lines around them |
 | [ps3autotests](https://github.com/RPCS3/ps3autotests) | `b5cff06` | GPL-2.0 | 18 in the repository: the 16 its `run-tests.py` runs, and the two RSX programs it does not list (`rsx/methods_pfifo_puller`, `rsx/methods_sce_driver`), as xspe runs them | the console's TTY or the `output.txt` a program writes, as `run-tests.py` says for each |
-| [pspautotests](https://github.com/hrydgard/pspautotests) | `e614d1e` | none given | 735, in the repository | standard output |
+| [pspautotests](https://github.com/hrydgard/pspautotests) | `e614d1e` | none given | 735, in the repository | standard output, the blank lines at its end not counted, as PPSSPP's headless compares it (`headless/Compare.cpp`): 31 of the `.expected` files end without their last newline |
 | [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite) | game-boy-test-roms `v7.0` | MIT | `acceptance/`, `emulator-only/`, `misc/`: 111, those of the emulator's model | the link port's bytes |
 | [blargg](https://github.com/retrio/gb-test-roms) | game-boy-test-roms `v7.0` | none given | 9, 8 of them on a DMG | the last picture |
 | [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) | game-boy-test-roms `v7.0` | MIT | 1 | the last picture |
