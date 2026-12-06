@@ -340,7 +340,6 @@ void RunPs1Cycles(void) {
         const uint32_t dpcr = *PS1_DPCR;
         *PS1_COUNTER2_MODE = COUNTER2_CPU_CLOCK;
         *PS1_DPCR = dpcr | DPCR_OTC_ON;
-        (void)Ps1CyclesDmaOverlap(1u, madr, 1u);
         const uint32_t cycles = Ps1CyclesDmaOverlap(65u, madr, OTC_WORDS);
         *PS1_DPCR = dpcr;
         *PS1_COUNTER2_MODE = mode;
