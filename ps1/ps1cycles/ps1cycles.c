@@ -36,7 +36,7 @@ constexpr uint32_t SCRATCHPAD = 0x1f800000u;
 constexpr uint32_t BIOS_ROM_KSEG1 = 0xbfc00000u;
 constexpr uint32_t I_STAT = 0x1f801070u;
 // RAM the load and the store loops read and write, outside every cache: the R3000A has no data cache
-static uint32_t g_ram_words[4];
+static uint32_t g_ram_words[16];
 
 // The cycles @p passes passes of @p loop take, read off counter 2 around the call
 static uint32_t Time(Ps1Loop loop, uint32_t passes) {
@@ -188,5 +188,21 @@ void RunPs1Cycles(void) {
                  (unsigned long)once, (unsigned long)twice, (unsigned long)(each / 1000u),
                  (unsigned long)(each % 1000u));
         ReportCase(SUITE, STORES, CHECK_BOUND, each >= 990u && each <= 1050u, detail);
+    }
+    // Sixteen stores in a row fill the queue and wait for it to empty: how fast it does, no document gives, so the
+    // case says a store's cost over the run, a pass less its 47 other instructions over its 16 stores, unreferenced
+    static const char *const RUN = "sixteen stores in a row to RAM, more than the write queue holds, cost what no "
+                                   "document gives yet";
+    if (ReportStart(SUITE, RUN)) {
+        uint32_t once = 0u;
+        uint32_t twice = 0u;
+        const uint32_t cycles = AccessCycles(Ps1CyclesStoreRun, (uint32_t)(uintptr_t)g_ram_words, 100u, &once, &twice);
+        const uint64_t pass = (uint64_t)cycles * 1000u / 100u;
+        const uint32_t each = pass > 47000u ? (uint32_t)((pass - 47000u) / 16u) : 0u;
+        char detail[160];
+        snprintf(detail, sizeof(detail), "100 passes took %lu cycles, 200 passes %lu: %lu.%03lu cycles a store",
+                 (unsigned long)once, (unsigned long)twice, (unsigned long)(each / 1000u),
+                 (unsigned long)(each % 1000u));
+        ReportSkip(SUITE, RUN, REPORT_REASON_UNREFERENCED, detail);
     }
 }

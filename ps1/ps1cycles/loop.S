@@ -67,6 +67,29 @@ Ps1CyclesStores:
     nop
     .size Ps1CyclesStores, . - Ps1CyclesStores
 
+# void Ps1CyclesStoreRun(uint32_t passes, uint32_t address), passes at least 1: each pass is 63 instructions, the
+# count's decrement, 16 stores in a row to the words from address on, more than the write queue holds, 44 NOPs,
+# the branch back and its slot
+    .section .text.Ps1CyclesStoreRun, "ax", @progbits
+    .globl Ps1CyclesStoreRun
+    .type Ps1CyclesStoreRun, @function
+    .balign 16
+Ps1CyclesStoreRun:
+1:  addiu   $a0, $a0, -1
+    .set i, 0
+    .rept 16
+    sw      $a0, i($a1)
+    .set i, i + 4
+    .endr
+    .rept 44
+    nop
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1CyclesStoreRun, . - Ps1CyclesStoreRun
+
 # The BIOS's EnterCriticalSection and ExitCriticalSection (psx-spx's "BIOS Function Summary": SYSCALL with 1 or 2 in
 # $a0), so no interrupt's handler runs inside a timed pass
     .section .text.Ps1CyclesQuiet, "ax", @progbits
