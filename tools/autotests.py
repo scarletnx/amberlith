@@ -60,7 +60,7 @@ c-sp gives it, and its last picture ({screen}: a PPM or a PNG) passes when it is
 the model, pixel for pixel, in the release's shades (#000000, #555555, #AAAAAA, #FFFFFF for a DMG): a fail names how
 many pixels differ and the first.
 
-AccuracyCoin runs once, with Start pressed on its menu (every test), for --seconds (default 60) emulated seconds; each
+AccuracyCoin runs once, with Start pressed on its menu (every test), for --seconds (default 90) emulated seconds; each
 of its 147 tests (its table in AccuracyCoin.asm, the DRAW screens left out) is a case judged by its result byte in
 $400-$4FF, read from the emulator's lines --memory-prefix ADDRESS WORD (default "peek ", xspe's --peek): 1 passed (a
 code above 0 another accepted behaviour), 2 failed with the code its README explains, 0 or 3 a crash (did not run, did
@@ -174,7 +174,9 @@ GB_FPS = 59.7275
 # byte at its result address in $400-$4FF, bits 0-1 the verdict (1 passed, 2 failed, 3 still running) and bits 2-7
 # the code (a failure's error, a pass's other accepted behaviour); the five DRAW screens keep theirs at $3FF
 NES_FPS = 60.0988
-ACCURACYCOIN_SECONDS = 60
+# on an emulator that runs all 147 tests to a verdict (xspe's NES), the last ones give theirs about 70 emulated
+# seconds in; 90 leaves room
+ACCURACYCOIN_SECONDS = 90
 ACCURACYCOIN_PAD = "60 press start\n70 release start\n"
 # blargg's NES programs (their readme.txt, "Output at $6000"): $6001-$6003 hold DE B0 61 once the program writes
 # there; $6000 is $80 while it runs, $81 when it asks for the reset button, else its result, 0 passed; its text,

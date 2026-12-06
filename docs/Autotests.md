@@ -96,11 +96,13 @@ running) and bits 2 to 7 a code, a failure's error or a pass's other accepted be
 screen). The tool reads the tests from the table in `AccuracyCoin.asm` at the pin (`TestPages:`: each test's page,
 name and result address) and the error codes' sentences from its README, then runs the program once with Start
 pressed on its first page, which runs every test (`{pad}`: a pad script, in xspe's form, that presses Start at frame 60
-and lets go at 70), for 60 emulated seconds (`--seconds`). Each test is a case named by its page and its name
-(`CPU Behavior/Open Bus`, `Unofficial Instructions: SLO/$03 SLO indirect,X`): a pass, a pass with `by its accepted
-behaviour N`, a fail with `error N:` and the README's sentence, or a crash when its byte is 00 (it did not run), 03 or
-FF (it did not finish) or the emulator printed no byte there. The memory comes from the emulator's lines `PREFIX
-ADDRESS WORD` (`--memory-prefix`, default xspe's `peek `): each word's four bytes from the address, the lowest first.
+and lets go at 70), for 90 emulated seconds (`--seconds`): on an emulator that runs all 147 tests to a verdict
+(xspe's NES), the last ones give theirs about 70 seconds in, and 60 left its last 10 unrun. Each test is a case
+named by its page and its name (`CPU Behavior/Open Bus`, `Unofficial Instructions: SLO/$03 SLO indirect,X`): a
+pass, a pass with `by its accepted behaviour N`, a fail with `error N:` and the README's sentence, or a crash when
+its byte is 00 (it did not run), 03 or FF (it did not finish) or the emulator printed no byte there. The memory comes
+from the emulator's lines `PREFIX ADDRESS WORD` (`--memory-prefix`, default xspe's `peek `): each word's four bytes
+from the address, the lowest first.
 
 ### The NES's test ROMs
 
