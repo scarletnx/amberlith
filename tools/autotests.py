@@ -4,30 +4,32 @@
 """Runs a console's own test suite under an emulator and judges each program by what the console printed for it
 (docs/Autotests.md): ps2autotests, ps3autotests and pspautotests, each at the commit this tool pins, and the Game
 Boy's mooneye-test-suite, blargg and dmg-acid2, as c-sp's game-boy-test-roms release this tool pins by its SHA-256
-builds them. Nothing of a suite is copied into Amberlith: the suite is cloned at its pin or the release fetched and
-checked (or read from --suite-dir, which must be at the pin, or be the release's zip), and only its results are
-written.
+builds them, and the NES's AccuracyCoin, at the commit it pins. Nothing of a suite is copied into Amberlith: the
+suite is cloned at its pin or the release fetched and checked (or read from --suite-dir, which must be at the pin,
+or be the release's zip), and only its results are written.
 
     tools/autotests.py SUITE --emulator TEMPLATE [--suite-dir DIR] [--programs DIR] [--only PREFIX ...]
-                       [--output-prefix TEXT] [--model MODEL] [--screen-file NAME] [--timeout SECONDS] [--work DIR]
-                       [--report FILE] [--recomp FILE --build-commit SHA ...]
+                       [--output-prefix TEXT] [--model MODEL] [--screen-file NAME] [--memory-prefix TEXT]
+                       [--seconds SECONDS] [--timeout SECONDS] [--work DIR] [--report FILE]
+                       [--recomp FILE --build-commit SHA ...]
 
-SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg or dmg-acid2. TEMPLATE is the
-emulator's command line, run with no shell, its words formatted with {program} (the program's absolute path), {tty} (a
-file the emulator writes the guest's console output to), {root} (an empty folder for the guest's files), {work} (the
-program's own folder under --work), {serial} (a file the emulator writes the bytes the Game Boy's link port sends
-to), {screen} (the file it writes its last picture to, --screen-file in {work}), {seconds} and {frames} (how long the
-Game Boy program runs, in seconds and in frames of 59.73 a second). Each
-program's output is taken where its suite's own runner takes it: the emulator's standard output, the {tty} file, or
-the file the program writes (ps3autotests' output.txt, in its /app_home: a ps3autotests program runs from a copy of
-its folder at {root}/app_home, the files it reads beside it, as the PS3's /app_home is the program's own folder); with
---output-prefix, an emulator that prints the guest's console among its own lines (xspe's "tty: ") gives the lines
-that start with it, without it. Everything the emulator printed is kept in the program's folder under --work, as
-emulator.log. The output is compared with the program's .expected as that runner does: text, with CRLF read as LF;
-ps2autotests' output runs from its "-- TEST BEGIN" line to its "-- TEST END" line, as gentest.py cuts what the
-loader printed around it. A program's line is a pass when the two are the same, a fail
-with the first line that differs when they are not, and a crash with the reason when the emulator did not start,
-ended with an error or a signal before the program finished, or was stopped at --timeout (default 60): never a skip.
+SUITE is ps2autotests, ps3autotests, pspautotests, mooneye-test-suite, blargg, dmg-acid2 or accuracycoin. TEMPLATE
+is the emulator's command line, run with no shell, its words formatted with {program} (the program's absolute path),
+{tty} (a file the emulator writes the guest's console output to), {root} (an empty folder for the guest's files),
+{work} (the program's own folder under --work), {serial} (a file the emulator writes the bytes the Game Boy's link
+port sends to), {screen} (the file it writes its last picture to, --screen-file in {work}), {seconds} and {frames}
+(how long the Game Boy or NES program runs, in seconds and in frames of 59.73 a second, the NES's 60.10) and {pad}
+(AccuracyCoin's: a pad script in xspe's form that presses Start). Each program's output is taken where its suite's
+own runner takes it: the emulator's standard output, the {tty} file, or the file the program writes (ps3autotests'
+output.txt, in its /app_home: a ps3autotests program runs from a copy of its folder at {root}/app_home, the files it
+reads beside it, as the PS3's /app_home is the program's own folder); with --output-prefix, an emulator that prints
+the guest's console among its own lines (xspe's "tty: ") gives the lines that start with it, without it. Everything
+the emulator printed is kept in the program's folder under --work, as emulator.log. The output is compared with the
+program's .expected as that runner does: text, with CRLF read as LF; ps2autotests' output runs from its "-- TEST
+BEGIN" line to its "-- TEST END" line, as gentest.py cuts what the loader printed around it. A program's line is a
+pass when the two are the same, a fail with the first line that differs when they are not, and a crash with the
+reason when the emulator did not start, ended with an error or a signal before the program finished, or was stopped
+at --timeout (default 60): never a skip.
 
 A few programs print what no machine is asked to give: bytes the console's stack or firmware held, a race the
 console's timing decided. Those differences are listed (KNOWN, from KNOWN_FROM) by line and by the part of the line
@@ -52,7 +54,13 @@ no screen for the model; the line on stderr counts them. A mooneye program passe
 came, and one with neither in mooneye's 120 seconds is a crash. A blargg or dmg-acid2 program runs for the seconds
 c-sp gives it, and its last picture ({screen}: a PPM or a PNG) passes when it is the console's, the release's PNG of
 the model, pixel for pixel, in the release's shades (#000000, #555555, #AAAAAA, #FFFFFF for a DMG): a fail names how
-many pixels differ and the first. Exits 0 when every program passed, 1 when any did not, 2 when the suite or an
+many pixels differ and the first.
+
+AccuracyCoin runs once, with Start pressed on its menu (every test), for --seconds (default 60) emulated seconds; each
+of its 147 tests (its table in AccuracyCoin.asm, the DRAW screens left out) is a case judged by its result byte in
+$400-$4FF, read from the emulator's lines --memory-prefix ADDRESS WORD (default "peek ", xspe's --peek): 1 passed (a
+code above 0 another accepted behaviour), 2 failed with the code its README explains, 0 or 3 a crash (did not run, did
+not finish). Exits 0 when every program passed, 1 when any did not, 2 when the suite or an
 option is refused."""
 
 import argparse
@@ -95,6 +103,12 @@ SUITES = {
     "mooneye-test-suite": {"release": "gb", "folder": "mooneye-test-suite", "license": "MIT", "judge": "serial"},
     "blargg": {"release": "gb", "folder": "blargg", "license": "none (only the runner here)", "judge": "screen"},
     "dmg-acid2": {"release": "gb", "folder": "dmg-acid2", "license": "MIT", "judge": "screen"},
+    # the NES's: one program whose tests write their verdicts to its RAM
+    "accuracycoin": {
+        "repo": "https://github.com/100thCoin/AccuracyCoin.git",
+        "commit": "a4807f1cd4d0ef47e86a599b9acc04e5d09ab1b7",
+        "license": "MIT",
+    },
 }
 
 # The releases the Game Boy's suites come from, pinned by the zip's SHA-256
@@ -140,6 +154,16 @@ BLARGG = (
 ACID2 = ("dmg-acid2", {"dmg": (2, "dmg-acid2-dmg.png"), "cgb": (2, "dmg-acid2-cgb.png")})
 
 GB_FPS = 59.7275
+
+# AccuracyCoin (its README, "Navigating the menus"): Start on the first page's index runs every test; each writes one
+# byte at its result address in $400-$4FF, bits 0-1 the verdict (1 passed, 2 failed, 3 still running) and bits 2-7
+# the code (a failure's error, a pass's other accepted behaviour); the five DRAW screens keep theirs at $3FF
+NES_FPS = 60.0988
+ACCURACYCOIN_SECONDS = 60
+ACCURACYCOIN_PAD = "60 press start\n70 release start\n"
+# the words its table's tblf1 and tblf2 entries print for these strings
+ACCURACYCOIN_WORDS = {"str_Indirect": "indirect", "str_ZeroPage": "zero page", "str_Absolute": "absolute",
+                      "str_Immediate": "immediate"}
 
 # ps3autotests' run-tests.py: the programs it runs, each with where its output goes (the ones it leaves out, it says
 # why: too long, or a wrong .expected); and two RSX programs it does not list, whose console output the suite holds,
@@ -243,6 +267,138 @@ def release_dir(name, given, cache):
     return folder
 
 
+def plain(words):
+    """a title as plain words, to match the README's headings with the table's names: lower case, without the words
+    the two spell differently ("addressing", "wraparound", "apu"), "registers" as "regs", no space before a comma"""
+    w = re.sub(r"\b(addressing|wraparound|apu)\b", "", words.lower()).replace("registers", "regs")
+    return re.sub(r"\s+,", ",", re.sub(r"\s+", " ", w)).strip()
+
+
+def accuracycoin_tests(root):
+    """-> (the case's name, its result address, {error code: the README's sentence}) for each of AccuracyCoin's tests,
+    from its table in AccuracyCoin.asm (TestPages:) and the error codes in its README; the DRAW screens left out"""
+    with open(os.path.join(root, "AccuracyCoin.asm"), encoding="latin-1") as f:
+        asm = f.read()
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        readme = f.read()
+    where = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"^(result_\w+)\s*=\s*\$([0-9A-Fa-f]+)", asm, re.M)}
+    # the README's error codes, by its page and its test's heading, both as plain words
+    sections, page_of, codes = [], "", None
+    for line in readme.split("\n"):
+        m = re.match(r"^## Pages? [^:]*:\s*(.*?)\s*$", line)
+        if m:
+            page_of = plain(m.group(1))
+            continue
+        m = re.match(r"^### (.*?)\s*$", line)
+        if m:
+            codes = {}
+            sections.append((page_of, plain(m.group(1)), codes))
+            continue
+        m = re.match(r"^\s+([0-9A-F]):\s*(.*?)\s*$", line)
+        if m and codes is not None:
+            codes[int(m.group(1), 16)] = m.group(2)
+
+    def sentences(page, name):
+        page, name = plain(page), plain(name)
+        if page.startswith("unofficial"):
+            return next((c for p, h, c in sections if p.startswith("unofficial") and h.startswith("unofficial")), {})
+        return next((c for p, h, c in sections if (p, h) == (page, name)),
+                    next((c for p, h, c in sections if h == name), {}))
+    start = re.search(r"^TestPages:", asm, re.M)
+    if not start:
+        raise Refused(f"{root}/AccuracyCoin.asm has no TestPages: label, where its table of tests is")
+    out, page, prefix = [], None, ""
+    for line in asm[start.end() :].split("\n"):
+        s = line.strip()
+        if re.match(r"^Suite_\w+:", s):
+            page, prefix = None, ""
+        elif re.match(r"^\.byte\s+str_UnofficialInstructions\b", s):
+            prefix = "Unofficial Instructions: "
+        elif page is None and re.match(r'^\.byte\s+"([^"]*)",\s*\$FF', s):
+            page = prefix + re.match(r'^\.byte\s+"([^"]*)"', s).group(1)
+        elif page and re.match(r"^(table|tblf1|tblf2)\s", s):
+            args = re.findall(r'\s*("[^"]*"|[^,"]+?)\s*(?:,|$)', s.split(None, 1)[1].split(";")[0])
+            words = [a.strip('"') if a.startswith('"') else ACCURACYCOIN_WORDS.get(a, a) for a in args[:-3]]
+            name = " ".join(words[0].split())
+            if len(words) > 1:
+                name += " " + words[1] + "".join(words[2:])
+            address = where.get(args[-2])
+            if address is None:
+                raise Refused(f"AccuracyCoin.asm's test {name!r} keeps its result at {args[-2]}, which it never sets")
+            if address >> 8 == 4:
+                out.append((f"{page}/{name}", address, sentences(page, name)))
+        elif re.match(r"^[A-Za-z_]\w*:", s) and out:
+            break
+    return out
+
+
+def memory_bytes(data, prefix):
+    """{address: byte} from the emulator's lines PREFIX ADDRESS WORD (hex), each word four bytes from ADDRESS, the
+    lowest first"""
+    got = {}
+    for line in text(data).split("\n"):
+        if line.startswith(prefix):
+            parts = line[len(prefix) :].split()
+            if len(parts) >= 2 and all(re.fullmatch(r"[0-9A-Fa-f]+", p) for p in parts[:2]):
+                address, word = int(parts[0], 16), int(parts[1], 16)
+                for i in range(4):
+                    got[address + i] = (word >> (8 * i)) & 0xFF
+    return got
+
+
+def run_accuracycoin(root, template, work, limit, prefix, seconds):
+    """-> (case, result, detail, None) for each AccuracyCoin test: one run of the program with Start pressed, then
+    each test's result byte from the memory the emulator printed"""
+    tests = accuracycoin_tests(root)
+    os.makedirs(work, exist_ok=True)
+    pad = os.path.join(work, "start.pad")
+    with open(pad, "w") as f:
+        f.write(ACCURACYCOIN_PAD)
+    fill = dict(program=os.path.join(root, "AccuracyCoin.nes"), pad=pad, work=work, tty=os.path.join(work, "tty.log"),
+                root=os.path.join(work, "root"), seconds=seconds, frames=math.ceil(seconds * NES_FPS))
+    os.makedirs(fill["root"], exist_ok=True)
+    words = [w.format(**fill) for w in template]
+    reason = None
+    try:
+        proc = subprocess.Popen(words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=work,
+                                start_new_session=True)
+        try:
+            stdout, _ = proc.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            stdout, _ = proc.communicate()
+            reason = f"stopped at the time limit of {limit} s"
+        with open(os.path.join(work, "emulator.log"), "wb") as f:
+            f.write(stdout)
+        if reason is None and proc.returncode < 0:
+            reason = f"the emulator ended on signal {-proc.returncode}"
+        elif reason is None and proc.returncode != 0:
+            reason = f"the emulator exited {proc.returncode}"
+    except OSError as error:
+        stdout, reason = b"", f"the emulator did not start: {error}"
+    if reason:
+        return [(name, "crash", reason, None) for name, _, _ in tests]
+    memory = memory_bytes(stdout, prefix)
+    out = []
+    for name, address, sentences in tests:
+        v = memory.get(address)
+        if v is None:
+            out.append((name, "crash", f"the emulator printed no byte at ${address:04X} (lines {prefix!r}ADDRESS WORD)",
+                        None))
+        elif v == 0:
+            out.append((name, "crash", f"it did not run: its result at ${address:04X} is 00", None))
+        elif v == 0xFF or v & 3 == 3:
+            out.append((name, "crash", f"it did not finish: its result at ${address:04X} is {v:02X}", None))
+        elif v & 1:
+            out.append((name, "pass", f"by its accepted behaviour {v >> 2:X}" if v >> 2 else "", None))
+        else:
+            code = v >> 2
+            words = sentences.get(code)
+            out.append((name, "fail", f"error {code:X}: {words}" if words else
+                        f"error {code:X} (its README gives no sentence for it)", None))
+    return out
+
+
 def suite_version(name):
     """the suite's pin as a report names it: the commit's first 12 digits, or the release's tag"""
     if "release" in SUITES[name]:
@@ -318,6 +474,8 @@ def programs(name, root, built, model="dmg"):
                             continue
                         out.append((rel, os.path.join(root, rel + ".gb"), None, "serial", MOONEYE_SECONDS))
         return out, other
+    if name == "accuracycoin":
+        return [("AccuracyCoin", os.path.join(root, "AccuracyCoin.nes"), None, "memory", ACCURACYCOIN_SECONDS)], 0
     if name in ("blargg", "dmg-acid2"):
         for rel, per in (BLARGG if name == "blargg" else (ACID2,)):
             if model not in per:
@@ -552,8 +710,8 @@ def run_gb(program, screen_want, where, seconds, template, work, limit, screen_n
         if good >= 0 and (bad < 0 or good < bad):
             return "pass", "", None
         if bad >= 0:
-            return "fail", "the link port sent 42 42 42 42 42 42: an assertion failed (the program's screen says which)", \
-                None
+            return ("fail", "the link port sent 42 42 42 42 42 42: an assertion failed (the program's screen says "
+                    "which)", None)
         return "crash", (f"the link port sent {len(sent)} bytes ({sent[:12].hex(' ') or 'none'}) and no verdict in"
                          f" {seconds} s (exit {proc.returncode})"), None
     if proc.returncode != 0:
@@ -689,6 +847,10 @@ def main(argv=None):
     parser.add_argument("--output-prefix", help="the guest's lines are the emulator's that start with this")
     parser.add_argument("--model", choices=GB_MODELS,
                         help="the Game Boy the emulator is, for the Game Boy's suites (default dmg: SoC A, B or C)")
+    parser.add_argument("--memory-prefix", default="peek ",
+                        help="AccuracyCoin: the emulator's memory lines, PREFIX ADDRESS WORD (default 'peek ')")
+    parser.add_argument("--seconds", type=float,
+                        help="the emulated seconds each Game Boy or NES program runs, in place of the suite's own")
     parser.add_argument("--screen-file", default="screen.ppm",
                         help="the file in the program's folder the emulator leaves its last picture in ({screen})")
     parser.add_argument("--timeout", type=float, default=60.0)
@@ -709,6 +871,10 @@ def main(argv=None):
     try:
         if args.timeout <= 0:
             raise Refused(f"--timeout {args.timeout} is no time: it takes seconds above 0")
+        if args.seconds is not None and args.seconds <= 0:
+            raise Refused(f"--seconds {args.seconds} is no time: it takes seconds above 0")
+        if args.seconds is not None and "release" not in SUITES[args.suite] and args.suite != "accuracycoin":
+            raise Refused(f"--seconds is for the Game Boy's suites and accuracycoin, not {args.suite}")
         if args.recomp and not args.build_commit:
             raise Refused("--recomp needs --build-commit, the emulator's commit the run judges")
         if args.build_kind == "pr" and args.pr is None:
@@ -726,7 +892,8 @@ def main(argv=None):
     except (Refused, subprocess.CalledProcessError, OSError) as error:
         print(f"autotests: {error}", file=sys.stderr)
         return 2
-    progs = [p for p in progs if not args.only or any(p[0].startswith(o) for o in args.only)]
+    # --only picks programs, or AccuracyCoin's tests within its one program
+    progs = [p for p in progs if p[3] == "memory" or not args.only or any(p[0].startswith(o) for o in args.only)]
     if not progs:
         print(f"autotests: no program of {args.suite} at {root} starts with {' or '.join(args.only)}"
               if args.only else f"autotests: {root} holds no program of {args.suite}", file=sys.stderr)
@@ -738,9 +905,21 @@ def main(argv=None):
     started, t0 = datetime.datetime.now(datetime.timezone.utc), time.monotonic()
     results = []
     for rel, exe, expected, where, seconds in progs:
+        seconds = args.seconds or seconds
         work = os.path.join(args.work, "runs", args.suite, rel)
         if os.path.isdir(work):
             shutil.rmtree(work)
+        if where == "memory":
+            try:
+                cases = run_accuracycoin(root, template, work, args.timeout, args.memory_prefix, seconds)
+            except (Refused, OSError) as error:
+                print(f"autotests: {error}", file=sys.stderr)
+                return 2
+            for case, result, detail, known in cases:
+                if not args.only or any(case.startswith(o) for o in args.only):
+                    results.append((case, result, detail, known))
+                    print(f"autotests: {case}: {result}{': ' + detail if detail else ''}", file=sys.stderr)
+            continue
         if gb:
             result, detail, known = run_gb(exe, expected, where, seconds, template, work, args.timeout,
                                            args.screen_file)

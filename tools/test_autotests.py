@@ -12,7 +12,11 @@ program's name picks the programs a model runs; the link port's Fibonacci bytes 
 crash, and a run is stopped as soon as its verdict came; a blargg or dmg-acid2 program's last picture passes only
 when it is the console's, a PPM against PNGs of 2-bit grey and of RGB with their rows filtered, and fails naming how
 many pixels differ and the first; a zip of another hash, --model on another suite and a folder for the zip are
-refused."""
+refused. AccuracyCoin, in a repository of the test's making: its table read from the .asm (its DRAW screens left out,
+its unofficial instructions named with their addressing), one run with Start pressed, each test judged by its result
+byte in the memory the emulator printed: a pass, a pass by another accepted behaviour, a fail with the README's
+sentence for its error, a test that did not run or did not finish, or had no byte printed, a crash; an emulator that
+failed makes every test a crash."""
 
 import hashlib
 import importlib.util
@@ -425,7 +429,8 @@ class GameBoy(unittest.TestCase):
                          ("fail", "1 of 8 pixels differ from the console's screen, the first at (1, 0): #AAAAAA, "
                                   "the console's #555555"))
         self.assertEqual(cases["oam_bug/oam_bug"]["result"], "crash")
-        self.assertRegex(cases["oam_bug/oam_bug"]["detail"], r"^the emulator left no screen at .*/screen\.ppm \(exit 0\)$")
+        self.assertRegex(cases["oam_bug/oam_bug"]["detail"],
+                         r"^the emulator left no screen at .*/screen\.ppm \(exit 0\)$")
         self.assertNotIn("cgb_sound/cgb_sound", cases)
         self.assertIn("autotests: 1 programs of blargg are for other models than dmg: left out", err)
         with open(os.path.join(self.root, "work", "runs", "blargg", "halt_bug", "frames.txt")) as f:
@@ -456,6 +461,150 @@ class GameBoy(unittest.TestCase):
         code, lines, err = self.run_tool("blargg", "--suite-dir", path, "--screen-file", "../x.ppm")
         self.assertEqual(code, 2)
         self.assertIn("--screen-file ../x.ppm is not a file name in the program's folder", err)
+
+
+# A fake NES emulator: its program is JSON giving the bytes at addresses (hex), which it prints with the rest of
+# $400-$4FF (0) as "peek ADDRESS WORD" lines, and what to exit with; it checks the pad presses Start
+NES_EMULATOR = r'''
+import json, sys
+program, pad = sys.argv[1:3]
+p = json.load(open(program))
+assert "press start" in open(pad).read()
+mem = {int(a, 16): v for a, v in p.get("bytes", {}).items()}
+print("run: a line of the emulator's own")
+for base in range(0x400, 0x500, 4):
+    w = sum(mem.get(base + i, 0) << (8 * i) for i in range(4))
+    print(f"peek {base:08X} {w:08X}")
+sys.exit(p.get("exit", 0))
+'''
+
+ACCURACYCOIN_ASM = """; TestPages: is searched for, so this comment names it
+result_ROMnotWritable = $0405
+result_RAMMirror = $0403
+result_OpenBus = $0408
+result_UnOp_SLO_03 = $409
+result_UnOp_SLO_07 = $40A
+result_Missing = $410
+result_DRAW = $03FF
+TestPages:
+Suite_CPUBehavior:
+\t.byte "CPU Behavior", $FF
+\ttable "ROM is not writable",  $FF, result_ROMnotWritable, TEST_ROMnotWritable
+\ttable "RAM Mirroring",        $FF, result_RAMMirror,      TEST_RamMirroring
+\ttable "Open Bus",             $FF, result_OpenBus,        TEST_OpenBus
+\ttable "PPU RAM",              $FF, result_DRAW,           TEST_DRAW
+\t.byte $FF
+Suite_UnofficialOps_SLO:
+\t.byte str_UnofficialInstructions
+\t.byte "SLO", $FF
+\ttblf2 "$03   SLO", str_Indirect, ",X", $FF, result_UnOp_SLO_03, TEST_SLO_03
+\ttblf1 "$07   SLO", str_ZeroPage,       $FF, result_UnOp_SLO_07, TEST_SLO_07
+\ttable "Never set", $FF, result_Missing, TEST_Missing
+\t.byte $FF
+SomethingElse:
+\ttable "After the table", $FF, result_RAMMirror, TEST_X
+"""
+
+ACCURACYCOIN_README = """# AccuracyCoin
+## Page 1: CPU Behavior
+### ROM is not Writable
+  1: Writing to ROM should not overwrite the byte in ROM.
+### RAM Mirroring
+  1: Reading from a 13-bit mirror of an address in RAM should have the same value as the 11-bit address.
+  2: Writing to a 13-bit mirror of an address in RAM should write to the 11-bit address.
+## Pages 3, 4: Unofficial Instructions
+### Unofficial Instructions: SLO, RLA
+  0: This instruction had the wrong number of operand bytes.
+  2: The A register was not the correct value after the test.
+"""
+
+
+class AccuracyCoin(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.emulator = os.path.join(self.root, "nesemu.py")
+        with open(self.emulator, "w") as f:
+            f.write(NES_EMULATOR)
+        self.saved = dict(tool.SUITES["accuracycoin"])
+
+    def tearDown(self):
+        tool.SUITES["accuracycoin"].update(self.saved)
+        self.tmp.cleanup()
+
+    def repo(self, program):
+        where = os.path.join(self.root, "AccuracyCoin")
+        os.makedirs(where)
+        for name, body in (("AccuracyCoin.asm", ACCURACYCOIN_ASM), ("README.md", ACCURACYCOIN_README),
+                           ("AccuracyCoin.nes", json.dumps(program))):
+            with open(os.path.join(where, name), "w") as f:
+                f.write(body)
+        git(where, "init", "-q")
+        git(where, "add", "-A")
+        git(where, "commit", "-q", "-m", "suite")
+        tool.SUITES["accuracycoin"]["commit"] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=where, check=True,
+                                                               capture_output=True, text=True).stdout.strip()
+        return where
+
+    def run_tool(self, where, *args):
+        out, err = io.StringIO(), io.StringIO()
+        report = os.path.join(self.root, "report.jsonl")
+        with redirect_stdout(out), redirect_stderr(err):
+            code = tool.main(["accuracycoin", "--suite-dir", where, *args, "--work", os.path.join(self.root, "work"),
+                              "--report", report,
+                              "--emulator", f"{sys.executable} {self.emulator} {{program}} {{pad}}"])
+        lines = read_lines(report) if os.path.isfile(report) else []
+        return code, lines, err.getvalue()
+
+    def test_the_table_from_the_asm(self):
+        where = self.repo({})
+        tests = tool.accuracycoin_tests(where)
+        self.assertEqual([(n, hex(a)) for n, a, _ in tests],
+                         [("CPU Behavior/ROM is not writable", "0x405"), ("CPU Behavior/RAM Mirroring", "0x403"),
+                          ("CPU Behavior/Open Bus", "0x408"),
+                          ("Unofficial Instructions: SLO/$03 SLO indirect,X", "0x409"),
+                          ("Unofficial Instructions: SLO/$07 SLO zero page", "0x40a"),
+                          ("Unofficial Instructions: SLO/Never set", "0x410")])
+        self.assertEqual(tests[0][2], {1: "Writing to ROM should not overwrite the byte in ROM."})
+        self.assertEqual(tests[3][2][2], "The A register was not the correct value after the test.")
+        self.assertEqual(tests[2][2], {})
+
+    def test_each_test_by_its_result_byte(self):
+        where = self.repo({"bytes": {"405": 1, "403": 0x0A, "408": 0x0E, "409": 0x05, "40A": 0x03}})
+        code, lines, err = self.run_tool(where)
+        self.assertEqual(code, 1, err)
+        cases = {c["name"]: c for c in lines if c["type"] == "case"}
+        self.assertEqual((cases["CPU Behavior/ROM is not writable"]["result"],
+                          cases["CPU Behavior/ROM is not writable"]["detail"]), ("pass", ""))
+        self.assertEqual((cases["CPU Behavior/RAM Mirroring"]["result"], cases["CPU Behavior/RAM Mirroring"]["detail"]),
+                         ("fail", "error 2: Writing to a 13-bit mirror of an address in RAM should write to the 11-bit "
+                                  "address."))
+        self.assertEqual(cases["CPU Behavior/Open Bus"]["detail"], "error 3 (its README gives no sentence for it)")
+        slo = cases["Unofficial Instructions: SLO/$03 SLO indirect,X"]
+        self.assertEqual((slo["result"], slo["detail"]), ("pass", "by its accepted behaviour 1"))
+        late = cases["Unofficial Instructions: SLO/$07 SLO zero page"]
+        self.assertEqual((late["result"], late["detail"]), ("crash", "it did not finish: its result at $040A is 03"))
+        never = cases["Unofficial Instructions: SLO/Never set"]
+        self.assertEqual((never["result"], never["detail"]), ("crash", "it did not run: its result at $0410 is 00"))
+        self.assertEqual(lines[-1], {"type": "summary", "passed": 2, "failed": 2, "skipped": 0, "crashed": 2,
+                                     "known": 0})
+        code, lines, err = self.run_tool(where, "--only", "CPU Behavior/R")
+        self.assertEqual([c["name"] for c in lines if c["type"] == "case"],
+                         ["CPU Behavior/ROM is not writable", "CPU Behavior/RAM Mirroring"])
+
+    def test_no_memory_and_a_failed_emulator(self):
+        where = self.repo({"bytes": {"405": 1}, "exit": 0})
+        code, lines, err = self.run_tool(where, "--memory-prefix", "mem: ")
+        self.assertEqual(lines[0]["detail"], "the emulator printed no byte at $0405 (lines 'mem: 'ADDRESS WORD)")
+        where2 = os.path.join(self.root, "second")
+        os.rename(where, where2)
+        where = self.repo({"bytes": {"405": 1}, "exit": 4})
+        code, lines, err = self.run_tool(where)
+        self.assertEqual({(c["result"], c["detail"]) for c in lines if c["type"] == "case"},
+                         {("crash", "the emulator exited 4")})
+        code, lines, err = self.run_tool(where, "--seconds", "0")
+        self.assertEqual(code, 2)
+        self.assertIn("--seconds 0.0 is no time", err)
 
 
 if __name__ == "__main__":

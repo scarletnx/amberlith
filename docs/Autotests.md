@@ -6,6 +6,7 @@
 * [Known differences](#known-differences)
 * [The suites](#the-suites)
   * [The Game Boy's](#the-game-boys)
+  * [AccuracyCoin](#accuracycoin)
 * [Running one](#running-one)
 * [What it writes](#what-it-writes)
 * [The port](#the-port)
@@ -15,7 +16,8 @@
 ## What the runner does
 
 Some consoles have test suites of their own: programs written for the console, run on it, whose output on the console
-was saved beside them as `.expected`, or whose verdict the console gives itself (the Game Boy's, below). `tools/autotests.py` runs such a suite under an emulator and judges each program
+was saved beside them as `.expected`, or whose verdict the console gives itself (the Game Boy's and the NES's,
+below). `tools/autotests.py` runs such a suite under an emulator and judges each program
 by that output, as the suite's own runner does, so an emulator's run of the suite reads like any of Amberlith's
 reports and goes to RecompReady. The suite is fetched at the commit the tool pins (or read from a checkout at it), and
 nothing of it is copied into Amberlith: only the results are written.
@@ -56,6 +58,7 @@ They are xspe's, which registers these programs as failures it expects, each wit
 | [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite) | game-boy-test-roms `v7.0` | MIT | `acceptance/`, `emulator-only/`, `misc/`: 111, those of the emulator's model | the link port's bytes |
 | [blargg](https://github.com/retrio/gb-test-roms) | game-boy-test-roms `v7.0` | none given | 9, 8 of them on a DMG | the last picture |
 | [dmg-acid2](https://github.com/mattcurrie/dmg-acid2) | game-boy-test-roms `v7.0` | MIT | 1 | the last picture |
+| [accuracycoin](https://github.com/100thCoin/AccuracyCoin) | `a4807f1` | MIT | 1, its 147 tests a case each | the NES's RAM, $400-$4FF |
 
 Only ps2autotests' licence lets its code come into Amberlith (GPL-3.0); the others are run where they are, ps3autotests
 and pspautotests until their authors settle it.
@@ -80,6 +83,20 @@ default `dmg`: a DMG of SoC revision A, B or C; `dmg0`, `mgb`, `sgb`, `sgb2`, `c
   `#AAAAAA`, `#FFFFFF` for a DMG). A fail names how many pixels differ and the first, with both colours. A program with
   no screen for the model (`cgb_sound` on a DMG) is left out.
 
+### AccuracyCoin
+
+AccuracyCoin is one NES program of 147 tests (and 5 DRAW screens, which test nothing and are left out), each of which
+writes its verdict to one byte of RAM, as its README says: bits 0 and 1 the verdict (1 passed, 2 failed, 3 still
+running) and bits 2 to 7 a code, a failure's error or a pass's other accepted behaviour (the light blue number on its
+screen). The tool reads the tests from the table in `AccuracyCoin.asm` at the pin (`TestPages:`: each test's page,
+name and result address) and the error codes' sentences from its README, then runs the program once with Start
+pressed on its first page, which runs every test (`{pad}`: a pad script, in xspe's form, that presses Start at frame 60
+and lets go at 70), for 60 emulated seconds (`--seconds`). Each test is a case named by its page and its name
+(`CPU Behavior/Open Bus`, `Unofficial Instructions: SLO/$03 SLO indirect,X`): a pass, a pass with `by its accepted
+behaviour N`, a fail with `error N:` and the README's sentence, or a crash when its byte is 00 (it did not run), 03 or
+FF (it did not finish) or the emulator printed no byte there. The memory comes from the emulator's lines `PREFIX
+ADDRESS WORD` (`--memory-prefix`, default xspe's `peek `): each word's four bytes from the address, the lowest first.
+
 ## Running one
 
     tools/autotests.py ps3autotests --emulator "kit --no-gpu --deterministic --tty {tty} --fs-root {root} {program}" \
@@ -91,11 +108,15 @@ For the Game Boy, xspe's kit of a Game Boy build:
     tools/autotests.py blargg --emulator "kit --headless --deterministic --frames {frames} --shot {program}" \
         --screen-file kit-shot.ppm
 
+For AccuracyCoin, xspe's kit of a NES build, its memory from `--peek` at the end:
+
+    tools/autotests.py accuracycoin --emulator "kit --no-gpu --deterministic --frames {frames} --pad-script {pad} --peek 0x400 {program}"
+
 `--emulator` is the emulator's command line, its words formatted with `{program}` (the program's path), `{tty}` (a file
 for the guest's console output), `{root}` (an empty folder for the guest's files) and `{work}` (the program's folder
 under `--work`); for the Game Boy's suites also `{serial}` (a file for the link port's bytes), `{screen}` (where it
 leaves its last picture, `--screen-file` in `{work}`, default `screen.ppm`), `{seconds}` and `{frames}` (how long the
-program runs, at 59.73 frames a second). `--only` takes the programs whose names start with its words (`cpu/`, `lv2/sys_process`);
+program runs, at 59.73 frames a second, the NES's 60.10); for AccuracyCoin `{pad}`. `--only` takes the programs whose names start with its words (`cpu/`, `lv2/sys_process`);
 `--timeout` (default 60 seconds) bounds each; `--programs` takes them from another folder laid out as the suite's
 `tests/`, as one built from its sources would be; `--output-prefix` reads the guest's console from an emulator that
 prints it among its own lines, the lines that start with it (xspe's PS2 kit: `--output-prefix "tty: "`).
