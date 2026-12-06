@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#ifndef AMBERLITH_ONE_THREAD
 #include <pthread.h>
+#endif
 
 #include "cores.h"
 #include "report.h"
@@ -35,6 +37,20 @@ uint32_t CoresCount(void) {
 bool CoresDeterministic(void) {
     return g_cores.deterministic;
 }
+
+#ifdef AMBERLITH_ONE_THREAD
+
+// One thread runs the probe in a game (mod.mk), whose thread pointer is the game's: every part on it,
+// in order, and no thread made, so the build imports no thread call.
+uint32_t CoresRun(uint32_t parts, CoresWork work, void *context) {
+    const uint32_t count = parts > CORES_MAX ? CORES_MAX : parts;
+    for (uint32_t k = 0; k < count; ++k) {
+        work(k, context);
+    }
+    return 0u;
+}
+
+#else
 
 static void *PartThread(void *argument) {
     const CoresPart *const part = (const CoresPart *)argument;
@@ -82,3 +98,5 @@ uint32_t CoresRun(uint32_t parts, CoresWork work, void *context) {
     }
     return threads;
 }
+
+#endif
