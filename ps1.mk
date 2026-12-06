@@ -28,9 +28,10 @@ ARCH    := -march=r3000 -mtune=r3000 -msoft-float -mno-abicalls -fno-pic -G0 \
            -ffunction-sections -fdata-sections
 SOURCES := $(shell grep -v '^\#' source/portable.txt) ps1/platform_ps1.c ps1/frontend.c ps1/posix.c \
            $(wildcard ps1/ps1tests/*.c) $(wildcard ps1/ps1bios/*.c) \
-           $(wildcard ps1/ps1cd/*.c)
+           $(wildcard ps1/ps1cd/*.c) $(wildcard ps1/ps1cycles/*.c)
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/ps1/start.o \
-           $(patsubst %.S,$(BUILD)/%.o,$(wildcard ps1/ps1tests/*.S) $(wildcard ps1/ps1bios/*.S))
+           $(patsubst %.S,$(BUILD)/%.o,$(wildcard ps1/ps1tests/*.S) $(wildcard ps1/ps1bios/*.S) \
+           $(wildcard ps1/ps1cycles/*.S))
 # ps1/include gives what newlib leaves to a system and the engine includes (folders, sockets); the
 # POSIX feature words open the declarations newlib keeps behind them, the clock and the threads the
 # libc suite's system half names, whose calls fail on the PS1 with ENOSYS (ps1/posix.c). The baseline

@@ -44,6 +44,9 @@ static const struct {
     // The PS1's CD-ROM controller: the interrupts, the orders and the times psx-spx's "CDROM Drive" gives
     // (docs/families/Fs.md, "ps1cd")
     { "ps1cd", REPORT_FROM_SPEC },
+    // The R3000A's cost of an instruction from the i-cache and from RAM uncached, as psx-spx gives it
+    // (docs/families/Cpu.md, "ps1cycles")
+    { "ps1cycles", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },
