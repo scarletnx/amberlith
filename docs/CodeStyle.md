@@ -14,9 +14,9 @@ between the probe and the emulator it checks without being rewritten.
 ## Which code
 
 The Vita (`vita/`, `vita.mk`) and the 3DS (`3ds/`, `3ds.mk`) frontends build `-std=c23 -Wall -Wextra -Werror`, the
-DS (`nds/`, `nds.mk`) and the GBA (`gba/`, `gba.mk`) `-std=gnu23`, since libnds's, calico's and libgba's headers write
-inline assembly with GNU's `asm`, and the PS3 (`ps3/`, `ps3.mk`) `-std=gnu2x`, GCC 13's name for it, for PSL1GHT's
-headers; the five follow this page, and so does `newlib/`, which the Vita's and the PS3's builds share, the DS's, the
+DS (`nds/`, `nds.mk`), the GBA (`gba/`, `gba.mk`) and the GameCube (`gc/`, `gc.mk`) `-std=gnu23`, since libnds's,
+calico's, libgba's and libogc's headers write inline assembly with GNU's `asm`, and the PS3 (`ps3/`, `ps3.mk`)
+`-std=gnu2x`, GCC 13's name for it, for PSL1GHT's headers; the six follow this page, and so does `newlib/`, which the Vita's and the PS3's builds share, the DS's, the
 GBA's and the PS3's own code with no GNU spelling either. The engine (`source/portable.txt`) compiles
 unchanged under them. Everything else stays C11 for now: `host.mk`,
 the NRO, the ExeFS and the mod, Android and `tools/vklayer`; a file of theirs keeps the C11 it has.
