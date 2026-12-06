@@ -21,8 +21,8 @@ the console only when named; the host build runs it every time.
 <!-- counts: family clocks -->
 | Suite | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| clocks | 36 | 30 | 0 | 0 | 0 | 0 | 30 | 1 | 5 |
-| **All** | **36** | **30** | **0** | **0** | **0** | **0** | **30** | **1** | **5** |
+| clocks | 58 | 48 | 0 | 0 | 0 | 0 | 48 | 1 | 9 |
+| **All** | **58** | **48** | **0** | **0** | **0** | **0** | **48** | **1** | **9** |
 <!-- /counts -->
 
 ## What it asks

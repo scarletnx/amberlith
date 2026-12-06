@@ -4,8 +4,10 @@
 | Suite | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | cpu | 38 | 36 | 0 | 0 | 25 | 0 | 11 | 0 | 2 |
+| ppu | 4 | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
+| spu | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
 | ps2autotests | 31 | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **All** | **69** | **67** | **31** | **0** | **25** | **0** | **11** | **0** | **2** |
+| **All** | **78** | **76** | **31** | **0** | **25** | **0** | **20** | **0** | **2** |
 <!-- /counts -->
 
 - **gccpu**, the Gekko's own instructions, on the GameCube's DOL only (`gc/gccpu/`): the paired singles, the extension

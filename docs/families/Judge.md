@@ -4,12 +4,12 @@ Three suites that ask the machine nothing, run first and run in the host build t
 family reports can be believed without them.
 
 <!-- counts: family judge -->
-| Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF |
-|---|--:|--:|--:|--:|--:|
-| selfcheck | 16 | 16 | 16 | 16 | 16 |
-| support | 267 | 244 | 237 | 266 | 39 |
-| reference | 591 | 573 | 547 | 591 | 14 |
-| **All** | **874** | **833** | **800** | **873** | **69** |
+| Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF | On the PS3's SELF |
+|---|--:|--:|--:|--:|--:|--:|
+| selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
+| support | 267 | 244 | 237 | 266 | 39 | 252 |
+| reference | 591 | 573 | 547 | 591 | 14 | 587 |
+| **All** | **874** | **833** | **800** | **873** | **69** | **855** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
