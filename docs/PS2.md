@@ -8,6 +8,7 @@
   * [What it runs](#what-it-runs)
   * [Its floats](#its-floats)
   * [Its errno](#its-errno)
+  * [Its memory card](#its-memory-card)
   * [Its disc](#its-disc)
   * [The IOP](#the-iop)
 * [Where it leaves its report](#where-it-leaves-its-report)
@@ -94,6 +95,21 @@ built. So `strtod` and `strtol` past their range return the clamped value and le
 fails on a console for that alone, with no system call between the store and the read for a machine to change, and an
 emulator is held to that failure. Its line then says what the library's own errno held. Fixed in ps2sdk, it would
 pass with no change here.
+
+### Its memory card
+
+What this program writes on the card in slot 1 (`mc0:/AMBERLITH/`) follows MCMAN's rules as ps2sdk's mcman
+(`iop/memorycard/mcman`, a homebrew reimplementation of the console's MCMAN, not the ROM's own module) has them; no
+console has run them, so they are derived:
+
+- A name between slashes is kept in 32 bytes: a longer one is stored cut and not found again (mcman_getdirinfo
+  compares the whole name). The picture writer cuts a stem to 19 bytes, room for its longest suffix,
+  `-expected.pam`, and numbers two that come out alike; a root with a longer name is refused, and the support
+  suite's case for it names the length given and the 32. The longest root is made of names of 32 bytes, a level
+  each.
+- An open with O_CREAT makes a file anew, over one that is there (mcman_open2), and newlib's `fopen(path, "a")`
+  asks for O_CREAT: a file added to is opened as it is and its end sought, and made only when there is none
+  (`source/append.h`).
 
 ### Its disc
 

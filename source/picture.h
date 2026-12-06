@@ -48,6 +48,17 @@ typedef enum {
 /// has, and stated here because the report line is sized off it.
 #define PICTURE_PATH_MAX 160
 
+/// The longest name one directory level takes on this machine's storage, 0 for no limit: the PS2's
+/// memory card keeps 32 bytes and does not find a longer name again (docs/PS2.md, "Its memory card").
+#ifdef _EE
+#define PICTURE_NAME_MAX 32u
+#else
+#define PICTURE_NAME_MAX 0u
+#endif
+
+/// The longest name between the slashes of @p path, in bytes.
+size_t PictureLongestName(const char *path);
+
 /// The largest target a picture is collected for. Not a hardware limit: the scratch below is
 /// static so that collecting one can never fail for want of memory, and a target past this
 /// size gets no picture rather than a partial one.
