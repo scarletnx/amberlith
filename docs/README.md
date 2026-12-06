@@ -50,7 +50,7 @@ New here? Start with [Build](./Build.md), then [the mode file](./ModeFile.md) an
   - **[Failure pictures](./FailurePictures.md)** - the pictures a failing case leaves
   - **[When the program ends in the middle](./Crashes.md)** - the journal, the crash list, the tables
   - **[Versions](./Versions.md)** - the version, the build and the cover
-- **[Consoles' own test suites](./Autotests.md)** - ps2autotests, ps3autotests, pspautotests and the Game Boy's mooneye-test-suite, blargg and dmg-acid2 run under an emulator, judged by the console's output
+- **[Consoles' own test suites](./Autotests.md)** - ps2autotests, ps3autotests, pspautotests the Game Boy's mooneye-test-suite, blargg and dmg-acid2, and the NES's AccuracyCoin run under an emulator, judged by the console's output
 - **[Credits](./Credits.md)**
 
 ## What it checks
