@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The loop ps1cycles times (ps1/ps1cycles/ps1cycles.c): each pass is 63 instructions, the count's
-# decrement, 60 NOPs, the branch back and its delay slot, so its time over a number of passes is
+# The loops ps1cycles times (ps1/ps1cycles/ps1cycles.c). The first: each pass is 63 instructions, the
+# count's decrement, 60 NOPs, the branch back and its delay slot, so its time over a number of passes is
 # the cost of an instruction where it runs from. C calls it at its own address, in KSEG0, which the
-# instruction cache serves, and at its KSEG1 mirror, which goes to RAM for every instruction.
+# instruction cache serves, and at its KSEG1 mirror, which goes to RAM for every instruction. The
+# others put loads or stores in the place of NOPs, at an address C gives, and run from the cache.
 
     .set noreorder
     .set noat
@@ -24,6 +25,47 @@ Ps1CyclesLoop:
     jr      $ra
     nop
     .size Ps1CyclesLoop, . - Ps1CyclesLoop
+
+# void Ps1CyclesLoads(uint32_t passes, uint32_t address), passes at least 1: each pass is 63 instructions, the
+# count's decrement, 30 loads of the word at address each followed by an add of the loaded register (its load delay
+# slot, so the load's time is not hidden behind instructions that do not need it), the branch back and its slot
+    .section .text.Ps1CyclesLoads, "ax", @progbits
+    .globl Ps1CyclesLoads
+    .type Ps1CyclesLoads, @function
+    .balign 16
+Ps1CyclesLoads:
+1:  addiu   $a0, $a0, -1
+    .rept 30
+    lw      $t0, 0($a1)
+    addu    $t1, $t1, $t0
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1CyclesLoads, . - Ps1CyclesLoads
+
+# void Ps1CyclesStores(uint32_t passes, uint32_t address), passes at least 1: each pass is 63 instructions, the
+# count's decrement, 4 stores to the words from address on, 56 NOPs, during which the write queue empties, the
+# branch back and its slot
+    .section .text.Ps1CyclesStores, "ax", @progbits
+    .globl Ps1CyclesStores
+    .type Ps1CyclesStores, @function
+    .balign 16
+Ps1CyclesStores:
+1:  addiu   $a0, $a0, -1
+    sw      $a0, 0($a1)
+    sw      $a0, 4($a1)
+    sw      $a0, 8($a1)
+    sw      $a0, 12($a1)
+    .rept 56
+    nop
+    .endr
+    bnez    $a0, 1b
+    nop
+    jr      $ra
+    nop
+    .size Ps1CyclesStores, . - Ps1CyclesStores
 
 # The BIOS's EnterCriticalSection and ExitCriticalSection (psx-spx's "BIOS Function Summary": SYSCALL with 1 or 2 in
 # $a0), so no interrupt's handler runs inside a timed pass
