@@ -161,6 +161,18 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(rows[("fs", "an iop only read")].builds, ("ps2",))
         self.assertIn("# ps2: Amberlith 9.9.9 (x), machine scarletnx abc1234", self.tree.read("docs", "cases.tsv"))
 
+    def test_the_ps3_s_report_gives_its_cases_the_ps3_build_and_keeps_the_ps2_s(self):
+        ps2 = report(self.tree.path("ps2.jsonl"), [("selfcheck", "integer arithmetic", "none", "pass")])
+        self.tree.catalogue({"nro": [self.nro], "host": [self.host], "ps2": [ps2]})
+        ps3 = report(
+            self.tree.path("ps3.jsonl"),
+            [("selfcheck", "integer arithmetic", "none", "pass"), ("fs", "a read by two threads", "exact", "pass")],
+        )
+        rows = self.tree.catalogue({"ps3": [ps3]})
+        self.assertEqual(rows[("selfcheck", "integer arithmetic")].builds, ("nro", "host", "ps2", "ps3"))
+        self.assertEqual(rows[("fs", "a read by two threads")].builds, ("ps3",))
+        self.assertIn("# ps3: Amberlith 9.9.9 (x), machine scarletnx abc1234", self.tree.read("docs", "cases.tsv"))
+
     def test_a_report_of_a_build_from_before_amberlith_reads_as_one_of_amberlith(self):
         old_nro = report(self.tree.path("old.jsonl"), [("fs", "a read", "exact", "pass")], name="edenprobe")
         old_host = report(

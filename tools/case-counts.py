@@ -7,7 +7,7 @@
     tools/case-counts.py write [--check] [--root DIR]
     tools/case-counts.py unjudged [FAMILY] [--root DIR]
 
-catalogue reads the reports of a run of each build (BUILD one of nro, ounce, mod, apk, host; the report.jsonl a run
+catalogue reads the reports of a run of each build (BUILD one of nro, ounce, mod, apk, host, ps2, ps3; the report.jsonl a run
 left, the host build's amberlith-host-report.jsonl) and writes docs/cases.tsv: a line a case, its suite, its family,
 its judge and the builds that ran it. A build not given keeps its cases as the catalogue has them, so the host
 report alone updates the host's part. A case's judge comes from its lines: the tiers that compare what the machine
@@ -46,7 +46,7 @@ UI = "source/ui.c"
 ORIGIN = "source/origin.c"
 DOCS = "docs"
 
-BUILDS = ("nro", "ounce", "mod", "apk", "host", "ps2")
+BUILDS = ("nro", "ounce", "mod", "apk", "host", "ps2", "ps3")
 # The program's name opening a report's first note, and the host build's note: Amberlith's, then
 # edenprobe's, which the reports of builds before 1.0.0 have.
 PROGRAM_NAMES = ("Amberlith ", "edenprobe ")
@@ -60,6 +60,7 @@ BUILD_WORDS = {
     "apk": "Android",
     "host": "the host build",
     "ps2": "the PS2's ELF",
+    "ps3": "the PS3's SELF",
 }
 # Where a case's expected answer comes from, the strongest first: the words of source/report.c's FROM_WORDS and
 # origin.c's REPORT_FROM_* names, what a count calls each, and the column a table counts it in (astcenc's is one

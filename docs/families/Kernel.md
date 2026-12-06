@@ -293,6 +293,9 @@ every code and fails all but the case of no charset; one with a ROM of zeros fai
 
 ## lv2
 
+<!-- counts: suite lv2 -->
+<!-- /counts -->
+
 The PS3's own ([On the PS3](../PS3.md#its-cores)): lv2's synchronisation objects between the PPU's two hardware
 threads, through lv2's calls, each case two threads at once and each wait with a time limit. A mutex keeps both
 threads' increments of a counter whole, and a try while the other thread holds it says busy (0x8001000a); a
