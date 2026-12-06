@@ -88,6 +88,8 @@ The mode word `deterministic` makes a run one thread of one core, for a run that
 question is a second thread or another processor skips itself, reason `asked` (`CoresDeterministic`). It is never
 the default. A frontend that names no cores spreads nothing: its cases run on the threads they always had, and the
 word changes nothing there, which its report says. The host build names four, so every pull request's build checks the split.
+The PS3 names two, the PPU's hardware threads, and its own suites ask them and the six SPUs
+([On the PS3](PS3.md#its-cores)).
 
 ## The frontends there are
 

@@ -4,8 +4,10 @@
 // The PS3's frontend (docs/Frontends.md, docs/PS3.md): the engine as the other frontends run it,
 // from the game folder of its title, AMBR00001, with the PS3's steps: the judge, then the libc
 // family whole, the C library (PSL1GHT's newlib, as the consoles'), its threads and clock, and the
-// network module's sockets on loopback. A detailed run has the screens every frontend shares
-// (source/screens.c) on the TV, through ps3/screen.c; a quick one, a script's, draws nothing.
+// network module's sockets on loopback, then the clocks, and the PS3's own suites over the PPU's
+// two hardware threads (docs/PS3.md, "Its cores"). A detailed run has the screens every frontend
+// shares (source/screens.c) on the TV, through ps3/screen.c; a quick one, a script's, draws
+// nothing.
 
 #include <errno.h>
 #include <stdio.h>
@@ -16,13 +18,16 @@
 #include <sys/thread.h>
 
 #include "journal.h"
+#include "lv2.h"
 #include "mode.h"
 #include "picture.h"
 #include "platform.h"
+#include "ppu.h"
 #include "report.h"
 #include "runner.h"
 #include "screen.h"
 #include "screens.h"
+#include "spu.h"
 #include "tests/tests.h"
 
 static void RunSupportSteps(void) {
@@ -32,7 +37,9 @@ static void RunSupportSteps(void) {
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, then the clocks
-// family over the PS3's time sources (platform_ps3.c), which brings the display up for its blanks.
+// family over the PS3's time sources (platform_ps3.c), which brings the display up for its blanks;
+// then the PPU's two hardware threads on one word and the six SPUs beside them (cpu), and the two
+// under lv2's objects (kernel).
 static const RunnerStep STEPS[] = {
     { "selfcheck", RunSelfcheck, 0, false, false },
     { "support", RunSupportSteps, 0, false, false },
@@ -41,6 +48,9 @@ static const RunnerStep STEPS[] = {
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
     { "socket", RunSocket, MODE_FAMILY_LIBC, false, true },
     { "clocks", RunClocks, MODE_FAMILY_CLOCKS, false, true },
+    { "ppu", RunPs3Ppu, MODE_FAMILY_CPU, false, true },
+    { "spu", RunPs3Spu, MODE_FAMILY_CPU, false, true },
+    { "lv2", RunPs3Lv2, MODE_FAMILY_KERNEL, false, true },
 };
 
 /// The title's folder on the internal drive, where its package installs it: the root and, under
@@ -60,8 +70,11 @@ static struct {
         .hash = AMBERLITH_HASH,
         .steps = STEPS,
         .step_count = sizeof(STEPS) / sizeof(STEPS[0]),
-        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS),
+        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_CPU |
+                              MODE_FAMILY_KERNEL),
         .asked = 0u,
+        // The PPU's two hardware threads, which lv2 runs a program's threads on at once
+        .cores = 2u,
     },
 };
 

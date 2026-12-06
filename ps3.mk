@@ -32,9 +32,10 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The Cell's PPU with its FPU, as PSL1GHT's rules build every program
 ARCH    := -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections
 SOURCES := $(shell grep -v '^\#' source/portable.txt) ps3/platform_ps3.c ps3/frontend.c ps3/libc.c \
-           ps3/screen.c \
+           ps3/screen.c ps3/ppu.c ps3/lv2.c ps3/spu.c \
            newlib/printf.c
-OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES))
+# The spu suite's SPU program, embedded in the PPU's (bin2s), after the PPU's objects
+OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/spu/amberlith_spu.o
 # C23 as GCC 13 names it, with GNU's asm for PSL1GHT's headers, which take the system's place
 # (-isystem); ps3/libc.h before every source gives the engine the POSIX clock PSL1GHT's newlib
 # lacks
@@ -64,6 +65,20 @@ $(BUILD)/source/demo_fluidref.o: CFLAGS += -ffp-contract=off
 $(BUILD)/%.o: %.c ps3.mk
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+# The spu suite's SPU program (ps3/spu/amberlith_spu.c) with Wimsy's texels, the PPU's code
+# (source/wimsytexel.c), by GCC 9.5 for the SPU in ps3dev's release, whose C2x lacks nullptr and
+# the keyword alignas; then as bytes in a PPU object, amberlith_spu_elf, which lv2 imports
+SPUCC     := $(PS3DEV)/spu/bin/spu-gcc
+SPU_FLAGS := -std=gnu2x -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Isource -Ips3/spu \
+             -isystem $(PS3DEV)/spu/include
+$(BUILD)/spu/amberlith_spu.elf: ps3/spu/amberlith_spu.c ps3/spu/spu_protocol.h source/wimsytexel.c \
+                                source/wimsyref.h ps3.mk
+	@mkdir -p $(dir $@)
+	$(SPUCC) $(SPU_FLAGS) ps3/spu/amberlith_spu.c source/wimsytexel.c -Wl,--gc-sections \
+		-L$(PS3DEV)/spu/lib -lsputhread -o $@
+$(BUILD)/spu/amberlith_spu.o: $(BUILD)/spu/amberlith_spu.elf
+	$(BIN)/bin2s -a 64 $< | $(PS3DEV)/ppu/bin/ppu-as -o $@
 
 # The link, kept only when the main thread's stack its process parameters ask lv2 for (the sixth
 # word of .sys_proc_param, big-endian) is 0x00100000: 1 MiB in bytes, the unit lv2 reads

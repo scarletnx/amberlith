@@ -51,6 +51,12 @@
 
   The suite's lines say `spec`.
 
+- **ppu** and **spu**, the PS3's own (see [On the PS3](../PS3.md#its-cores)): the PPU's two hardware threads on one
+  word (lwarx/stwcx. and ldarx/stdcx. under contention, a reservation the other thread's store takes, a writer's data
+  before its flag), and a group of six SPU threads beside them (DMA, the inbound mailbox, the first signal register,
+  getllar/putllc against the PPU's lwarx/stwcx., and Wimsy's texels with the PPU's code). The word deterministic
+  skips them as asked.
+
 - **cpu**, on the processor and in every mode, since it needs no device. Three count
   leading zeros over the sixteen 8-bit, eight 16-bit and four 32-bit lanes of one vector register,
   loaded from memory so a translator cannot fold the answer away, and compared exactly with the
