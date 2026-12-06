@@ -25,9 +25,10 @@
 #define GC_UART_WRITE 0xA0010000u
 #define GC_UART_PLACES 16u
 
-// A line goes out in pieces of 254 bytes, each followed by a newline, the last one shorter (empty
-// for a line whose length is a multiple of 254), as the PS2's and the PS1's do: a reader joins a
-// piece of 254 to the one after it (tools/ps2-report.py).
+// A line goes out in pieces of 254 bytes, each followed by a carriage return and a newline, the
+// last one shorter (empty for a line whose length is a multiple of 254), as the PS2's and the PS1's
+// do: a reader joins a piece of 254 to the one after it (tools/ps2-report.py). Dolphin's IPL device
+// takes a line at the carriage return, xspe's at either.
 #define GC_LOG_PIECE 254u
 
 static struct {
@@ -100,12 +101,13 @@ static void UartWrite(const char *bytes, size_t length) {
 }
 
 static void LogPiece(const char *bytes, size_t length) {
-    char piece[GC_LOG_PIECE + 1u];
+    char piece[GC_LOG_PIECE + 2u];
     memcpy(piece, bytes, length);
-    piece[length] = '\n';
-    UartWrite(piece, length + 1u);
+    piece[length] = '\r';
+    piece[length + 1u] = '\n';
+    UartWrite(piece, length + 2u);
     if (g_platform_gc.gecko) {
-        usb_sendbuffer_safe(EXI_CHANNEL_1, piece, (int)(length + 1u));
+        usb_sendbuffer_safe(EXI_CHANNEL_1, piece, (int)(length + 2u));
     }
 }
 
