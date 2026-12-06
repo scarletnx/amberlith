@@ -71,6 +71,14 @@ xspe's GameCube machine passes every case of the first three suites but two skip
 `pthread_key_create` (the system suite's thread keys), and no document gives `CLOCK_MONOTONIC`'s step. It fails
 every gcgx case: it runs no GX command yet, so no draw-done token comes back.
 
+Dolphin 2609b ran the DOL as a check of this program, not as a judge, with its CPU's reads of the EFB on
+(`[Hacks] EFBAccessEnable = True` in `GFX.ini`, off by default) and the copies written to memory
+(`EFBToTextureEnable` and `XFBToTextureEnable` off). Every gcgx case passes on one of its renderers at least: 40 of
+41 on its software renderer, whose display copy writes zeros to memory, and 40 of 41 on OpenGL, whose box filter
+leaves 8 of 64 texels one below the mean in one channel. Of the first three suites it fails what it does not
+describe: HID2's enable bits, a quantized store's infinity, NaN and denormal, the decrementer, and `cmpw`'s CR field
+takes a summary overflow that `mtxer 0` cleared.
+
 ## Where it leaves its report
 
 On the expansion interface's UART (channel 0, device 1, the address 0x800400, as libogc's `WriteUARTN` drives it),
