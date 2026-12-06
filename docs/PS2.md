@@ -74,6 +74,14 @@ what `0 / 0` gave; its unit in the last place is made from a value's exponent bi
 whose expected value comes from IEEE arithmetic can fail on the console for that alone; what the console gives is the
 reference an emulator is held to.
 
+The unit's multiplier gives some exact products one unit low: a console's `mul.s` of 1 by `0x3FFFFFFF` is
+`0x3FFFFFFE`, of `0x3FFFFFFF` by 1 `0x3FFFFFFF` (ps2autotests' cpu/ee_fpu/muldiv), the radix-4 Booth tree of PCSX2's
+pull request 12001 (`PS2Float.cpp`), which matched a console on 65,536 multiply-adds there. Through it, newlib's
+`logf(10)` as this ELF computes it (fdlibm's, its constants truncated by the compiler) loses a unit in `3 *
+0x3F317180`, `0x4005151F` where the product is `0x40051520`, and gives `0x40135D8C`, 2 units below the correctly
+rounded `0x40135D8E` (xspe's R5900 description, instruction by instruction). So libc's libm case holds a float to 2
+units here, a double to 1 (doubles are software, IEEE's). No console has run it: the bound is derived.
+
 ### Its disc
 
 ```sh
