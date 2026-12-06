@@ -4,8 +4,10 @@
 // The Switch 2's frontend (docs/Frontends.md, docs/Ounce.md): the engine built as a Switch 2
 // program, an ExeFS of an NSO and an NPDM whose descriptor is a Switch 2's, which is how a
 // machine tells one. No console starts it: ScarletNX does, and what the program asks is what
-// ScarletNX gives such a program, its API 231 NVN first. No deko3d (the library drives the
-// Switch's graphics unit) and no screens: a run leaves when its report is closed.
+// ScarletNX gives such a program, its API 231 NVN first. It also carries the Switch's cpu, kernel,
+// display and service families, for a runtime whose Switch 2 machine is its own, run when the
+// mode file names them. No deko3d (the library drives the Switch's graphics unit) and no screens:
+// a run leaves when its report is closed.
 
 #include <stdio.h>
 #include <string.h>
@@ -56,15 +58,27 @@ static void RunSupportSteps(void) {
 }
 
 // The judge first and always, as on every frontend; then the nvn family, which here asks
-// ScarletNX's API 231 NVN through the layer's names, and runs when the file names no family.
+// ScarletNX's API 231 NVN through the layer's names, and runs when the file names no family; then
+// the Switch's cpu, kernel, display and service families, in the NRO's order and untimed as there,
+// for a runtime whose Switch 2 machine is its own: they run only when the file names them.
 static const RunnerStep STEPS[] = {
     { "selfcheck", RunSelfcheck, 0, false, false },
     { "support", RunSupportSteps, 0, false, false },
     { "reference", RunReference, 0, false, false },
+    { "cpu", RunCpu, MODE_FAMILY_CPU, false, true },
     { "nvn", RunNvn, MODE_FAMILY_NVN, false, true },
     // After nvn, whose device comes down before this suite makes its own.
     { "nvn2", RunNvn2, MODE_FAMILY_NVN, false, true },
+    { "sched", RunSched, MODE_FAMILY_KERNEL, false, true },
+    { "svc", RunSvc, MODE_FAMILY_KERNEL, false, true },
+    { "binder", RunBinder, MODE_FAMILY_DISPLAY, false, true },
+    { "service", RunService, MODE_FAMILY_SERVICE, false, true },
 };
+
+/// The Switch's families this build carries beside the Switch 2's nvn: each runs when the file
+/// names it, never by default.
+#define OUNCE_SWITCH_FAMILIES                                                                     \
+    ((uint32_t)(MODE_FAMILY_CPU | MODE_FAMILY_KERNEL | MODE_FAMILY_DISPLAY | MODE_FAMILY_SERVICE))
 
 static const RunnerFrontend FRONTEND = {
     .root = PROBE_DIRECTORY,
@@ -74,8 +88,8 @@ static const RunnerFrontend FRONTEND = {
     .hash = AMBERLITH_HASH,
     .steps = STEPS,
     .step_count = sizeof(STEPS) / sizeof(STEPS[0]),
-    .present = MODE_FAMILY_NVN,
-    .asked = 0u,
+    .present = MODE_FAMILY_NVN | OUNCE_SWITCH_FAMILIES,
+    .asked = OUNCE_SWITCH_FAMILIES,
     .step_done = HooksReportOwnCode,
 };
 

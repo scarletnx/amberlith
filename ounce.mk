@@ -42,11 +42,17 @@ LIBS     := -L$(LIBNX)/lib -lnx -lm
 
 # The engine (source/portable.txt), the console's side of platform.h, the start through the SDK's
 # functions (a runtime that answers them itself refuses a program that opens the services), the
-# nvn suite, this frontend and the layer.
+# nvn suite, the Switch's cpu, kernel, service and display families as the NRO builds them (for a
+# runtime whose Switch 2 machine is its own, docs/Ounce.md), this frontend and the layer.
 CFILES   := $(shell grep -v '^\#' source/portable.txt) source/platform_switch.c source/hooks.c \
             source/sdk_card.c source/sdk_fs.c source/sdk_time.c source/sdk_other.c \
             source/sdk_audio.c \
-            source/tests/t_nvn.c ounce/frontend.c ounce/t_nvn2.c $(NVNLAYER_SOURCES)
+            source/tests/t_nvn.c \
+            source/tests/t_cpu.c source/cpugaps.c source/jitblocks.c \
+            source/tests/t_sched.c source/tests/t_svc.c \
+            source/tests/t_service.c source/volume.c \
+            source/tests/t_binder.c \
+            ounce/frontend.c ounce/t_nvn2.c $(NVNLAYER_SOURCES)
 
 # The shader programs, of the Switch 2's own code: each source assembled into its code and its
 # control section (docs/Sm86.md), and bin2s turns the two into read-only data.
