@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A release's file names, title and notes: the NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF and package, the PS2's ELF, the PS1's EXE and the two ExeFS folders, named after the version (and a
+"""A release's file names, title and notes: the NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF and package, the PS2's ELF, the PS1's EXE, the GameCube's DOL and the two ExeFS folders, named after the version (and a
 nightly's after its commit too), with their sizes and SHA-256, where to read how to run them, what changed since the
 previous release, and where the source is, which the GPL asks for beside the binary. publish-builds.py beside it takes
 them for each nightly and each version.
@@ -16,8 +16,8 @@ import subprocess
 
 SERVER = "https://github.com"
 # What a release holds, in this order: the NRO, the APK, the VPK, the 3DSX, the NDS, the GBA ROM, the PS3's SELF,
-# package and disc image, the PS2's ELF and disc image, the PS1's EXE and disc (its CUE and BIN zipped) and two
-# ExeFS folders zipped, each with its checksum beside it in the form sha256sum -c reads; each kind's name before the
+# package and disc image, the PS2's ELF and disc image, the PS1's EXE and disc (its CUE and BIN zipped), the
+# GameCube's DOL and two ExeFS folders zipped, each with its checksum beside it in the form sha256sum -c reads; each kind's name before the
 # version, its ending after it
 KINDS = {
     "nro": ("amberlith", ".nro"),
@@ -33,6 +33,7 @@ KINDS = {
     "ps2iso": ("amberlith-ps2", ".iso"),
     "ps1": ("amberlith-ps1", ".exe"),
     "ps1disc": ("amberlith-ps1-disc", ".zip"),
+    "gc": ("amberlith-gc", ".dol"),
     "ounce": ("amberlith-ounce", ".zip"),
     "mod": ("amberlith-mod", ".zip"),
 }
@@ -52,6 +53,7 @@ RUNS = {
     "ps2iso": "the ELF on a disc image whose SYSTEM.CNF boots it, which a PS2 emulator such as xspe boots",
     "ps1": "runs on a PS1 sent through a serial cable or from a disc, and in a PS1 emulator such as xspe, which prints its report",
     "ps1disc": "holds the EXE on a disc, a CUE and its BIN, whose SYSTEM.CNF boots it in a PS1 emulator such as xspe",
+    "gc": "runs on a GameCube from a loader such as Swiss, and in a GameCube emulator such as xspe, which prints its report",
     "ounce": "holds an ExeFS folder, the probe as a Switch 2 program, which ScarletNX runs",
     "mod": (
         "holds an ExeFS folder, the probe as a mod of a game, in the game's mods folder on a console with Atmosphere, "
@@ -155,6 +157,7 @@ def download(url, sha, where, built):
                 ("self", "PS3"),
                 ("ps2", "PS2"),
                 ("ps1", "PS1"),
+                ("gc", "GameCube"),
                 ("ounce", "Ounce"),
                 ("mod", "Mod"),
             )
@@ -254,6 +257,14 @@ def source(tree, built):
                 "sources, and links newlib (BSD and similar licences) and libgcc (GPL, with its runtime exception)."
             ]
             if "ps1" in kinds
+            else []
+        ),
+        *(
+            [
+                "- The GameCube's DOL was built in the devkitPPC container .github/workflows/build.yml names, and "
+                "links libogc (zlib) and devkitPPC's newlib from it."
+            ]
+            if "gc" in kinds
             else []
         ),
         *(

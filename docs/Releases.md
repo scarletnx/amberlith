@@ -19,6 +19,7 @@ nightly's carry the commit after it, `amberlith-0.18.0-0123abc.nro`. Only the CI
 | `amberlith-ps2-0.18.0.iso` | the ELF on a disc image whose `SYSTEM.CNF` boots it, which a PS2 emulator such as xspe boots ([Its disc](PS2.md#its-disc)) |
 | `amberlith-ps1-0.18.0.exe` | the probe on a PS1 sent through a serial cable or from a disc, and in a PS1 emulator such as xspe, which prints its report ([On the PS1](PS1.md)) |
 | `amberlith-ps1-disc-0.18.0.zip` | the EXE on a disc, `amberlith.cue` and the `amberlith.bin` it names, whose `SYSTEM.CNF` boots it in a PS1 emulator such as xspe ([Its disc](PS1.md#its-disc)) |
+| `amberlith-gc-0.18.0.dol` | the probe on a GameCube from a loader such as Swiss, and in a GameCube emulator such as xspe, which prints its report ([On the GameCube](GameCube.md)) |
 | `amberlith-ounce-0.18.0.zip` | the probe as a Switch 2 program, which ScarletNX runs ([Ounce](Ounce.md)) |
 | `amberlith-mod-0.18.0.zip` | the probe as a mod of a game, the nvn suite on the game's own driver ([Mod](Mod.md)) |
 
@@ -45,7 +46,7 @@ sha256sum -c amberlith-*.nro.sha256
 fetched again; a dated nightly and a version never change. A pull request's builds are its Build run's artifacts,
 named as a nightly's, `amberlith-<version>-<commit>.nro`, `.apk`, `.vpk`, `.3dsx`, `.nds`, `.gba`, `.self`, `.pkg`,
 `amberlith-ps3-<version>-<commit>.iso`, `amberlith-ps2-<version>-<commit>.elf` and `.iso`,
-`amberlith-ps1-<version>-<commit>.exe`, `amberlith-ps1-disc-<version>-<commit>.zip`,
+`amberlith-ps1-<version>-<commit>.exe`, `amberlith-ps1-disc-<version>-<commit>.zip`, `amberlith-gc-<version>-<commit>.dol`,
 `amberlith-ounce-<version>-<commit>.zip` and
 `amberlith-mod-<version>-<commit>.zip`, linked from a comment on the pull request (a fork's on the run's page).
 
@@ -69,8 +70,10 @@ named as a nightly's, `amberlith-<version>-<commit>.nro`, `.apk`, `.vpk`, `.3dsx
   `tools/ps1-toolchain.sh` builds, kept between runs while the script stays the same, checked to name the same commit
   and to be the very file PSn00bSDK's `elf2x` makes of the ELF, and uploaded the same way, then its disc with the
   mkpsxiso `tools/mkpsxiso.sh` builds, kept the same way, read back by `tools/disc-check.py` and zipped
-  ([On the PS1](PS1.md)); each disc image is the program's, the file its boot names checked to be the program byte
-  for byte;
+  ([On the PS1](PS1.md)); the GameCube's DOL in devkitPro's devkitPPC container, pinned by tag and digest, checked
+  to name the same commit and to start its first section at 0x100, as elf2dol lays a DOL out, and uploaded the same
+  way ([On the GameCube](GameCube.md)); each disc image is the program's, the file its boot names checked to be the
+  program byte for byte;
   then `make -f host.mk host-run`. Each
   artifact is named after `VERSION` and the commit, and a `VERSION` that is no version stops the build. A tag must be
   `v` and `VERSION`, or the build stops. A newer push to a pull request cancels its older build.
