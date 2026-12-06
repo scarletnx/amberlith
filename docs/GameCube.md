@@ -51,9 +51,12 @@ one a field. Then the GameCube's own suites:
 - **gcoea**, its operating environment ([the processor](families/Cpu.md)): the system call and program
   exceptions, HID2's enable bits, the cached and uncached mirrors of memory, and the decrementer;
 - **gchw**, the console's interfaces as libogc drives them ([kernel](families/Kernel.md#gchw)): the video
-  interface's display interrupt, the SRAM's checksums, a controller's type, and ARAM's DMA.
+  interface's display interrupt, the SRAM's checksums, a controller's type, and ARAM's DMA;
+- **gcgx**, the graphics processor as libogc's GX drives it ([graphics](families/Graphics.md#gcgx)): triangles,
+  depth, scissor, blending and the alpha test read back from the EFB, the texture environment's stages, every
+  texture format, and the EFB's copies to textures and to the XFB.
 
-The mode is `quick libc clocks cpu kernel`, compiled in. No socket suite: the frontend brings up no network. No
+The mode is `quick libc clocks cpu kernel graphics`, compiled in. No socket suite: the frontend brings up no network. No
 support step: it writes files, and the GameCube has nowhere to keep them. The run is on a thread with a 1 MiB stack
 of its own, as libogc's main thread has 64 KiB.
 
@@ -61,10 +64,12 @@ of its own, as libogc's main thread has 64 KiB.
 
 Every answer of the GameCube's suites is this program's reading of the documents each case names: IBM's PowerPC
 750CL User's Manual (the paired singles are the Gekko's extension), the 32-bit PowerPC Programming Environments
-manual, libogc's sources for the hardware's registers, and ITU-R BT.601 for the field rates. None was checked on a
-console yet: until one is, each is a claim about the console, and a case that fails there points at the reading as
-much as at the machine. xspe's GameCube machine passes every case but two skips: libogc's newlib has no
-`pthread_key_create` (the system suite's thread keys), and no document gives `CLOCK_MONOTONIC`'s step.
+manual, libogc's sources for the hardware's registers and for GX, YAGCD and devkitPro's texture encoder for the
+texture formats, and ITU-R BT.601 for the field rates and the XFB. None was checked on a console yet: until one is,
+each is a claim about the console, and a case that fails there points at the reading as much as at the machine.
+xspe's GameCube machine passes every case of the first three suites but two skips: libogc's newlib has no
+`pthread_key_create` (the system suite's thread keys), and no document gives `CLOCK_MONOTONIC`'s step. It fails
+every gcgx case: it runs no GX command yet, so no draw-done token comes back.
 
 ## Where it leaves its report
 
