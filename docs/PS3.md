@@ -75,14 +75,20 @@ Four things PSL1GHT and lv2 give a program differently from the other machines, 
 
 ### Its C library
 
-PSL1GHT's newlib is 1.20.0 (ps3dev's release), and its answers are not all the ones the libc suite asks of other
-libraries. Each below is the library's own, the same on every console: derived from newlib 1.20's source and ps3dev's
-`newlib.h`, and, on xspe's PS3 kit, the same interpreted as recompiled (xspe#389). No console ran them yet.
+PSL1GHT's newlib is 1.20.0 (ps3dev's release), and two of its answers are not the ones the libc suite asks of other
+libraries. Both are the library's own, the same on every console: derived from newlib 1.20's source and ps3dev's
+`newlib.h` and `libm.a`, and, on xspe's PS3 kit, the same interpreted as recompiled (xspe#389). No console ran them
+yet.
 
 - **No C99 formats.** Its `newlib.h` leaves `_WANT_IO_C99_FORMATS` undefined, so `%F` is a conversion it does not know:
   it prints `F` and takes no argument, and each conversion after it reads the argument before its own (`%f|%f|%F|%f`
   of an infinity, its negative, an infinity and a NaN prints `inf|-inf|F|inf`). The snprintf case leaves `%F` out
   wherever newlib is built so (VitaSDK's too) and its line says so, on a pass too.
+- **libm is mathfp.** Its `sin` and `cos` are newlib's `libm/mathfp/s_sine.c` (`lib_a-s_sine.o`, with no fdlibm
+  kernel beside it), which takes the argument down by one double pi: sin(1.0) comes out 24 ulp from its correctly
+  rounded value and cos(10.0) 25. The libm case holds the two to mathfp's own bits (`MATH_MATHFP` in
+  `source/libcmath.h`, which `tools/libc-math.py` computes by running `s_sine.c` in doubles, with a fused multiply-add
+  where the object has `fmadd`), so any distance from them is the machine's; its line says the bound, on a pass too.
 
 ### Run it
 

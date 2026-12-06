@@ -6,12 +6,17 @@ compares the C library with (source/tests/t_libc.c). Each value is computed in d
 digits from the input's exact binary value, then rounded to the nearest double (Python's float()
 of a decimal string is correctly rounded) or float.
 
+The PS3's libm is newlib 1.20's mathfp, whose sine is no correctly rounded one: MATH_MATHFP gives
+the bits its sin and cos come out with, newlib's libm/mathfp/s_sine.c run in doubles with a fused
+multiply-add where ps3dev's libm.a (lib_a-s_sine.o) has fmadd (docs/PS3.md, "Its C library").
+
     tools/libc-math.py > source/libcmath.h
 
 A second run prints the same bytes; test_libc_math.py beside it checks the header against it.
 """
 
 import decimal
+import math
 import struct
 import sys
 from decimal import Decimal as D
@@ -76,6 +81,41 @@ def dbits(d):
     return struct.unpack("<Q", struct.pack("<d", float(d)))[0]
 
 
+# newlib 1.20's libm/mathfp/s_sine.c: its constants, as doubles
+MATHFP_HALF_PI = 1.57079632679489661923
+MATHFP_ONE_OVER_PI = 0.31830988618379067154
+MATHFP_PI = 3.14159265358979323846
+MATHFP_R = [-0.16666666666666665052, 0.83333333333331650314e-02, -0.19841269841201840457e-03,
+            0.27557319210152756119e-05, -0.25052106798274584544e-07, 0.16058936490371589114e-09,
+            -0.76429178068910467734e-12]
+
+
+def mathfp_sine(x, cosine):
+    """mathfp's sine(x, cosine) for a finite x of its range, which these inputs are: cos(x) is
+    sine(x, 1). Each fused step is an fmadd of lib_a-s_sine.o; z_rooteps's shortcut is for an
+    argument within the square root of epsilon of a multiple of pi, which none is here."""
+    sgn = 1
+    if cosine:
+        y = abs(x) + MATHFP_HALF_PI
+    elif x < 0.0:
+        sgn, y = -1, -x
+    else:
+        y = x
+    n = int(math.fma(y, MATHFP_ONE_OVER_PI, 0.5))  # fctiwz: toward zero
+    xn = float(n)
+    if n & 1:
+        sgn = -sgn
+    if cosine:
+        xn -= 0.5
+    y = math.fma(-xn, MATHFP_PI, abs(x))
+    g = y * y
+    r = MATHFP_R[6]
+    for c in reversed(MATHFP_R[:6]):
+        r = math.fma(r, g, c)
+    r *= g
+    return math.fma(y, r, y) * sgn
+
+
 def main():
     one, two, ten, half = D(1), D(2), D(10), D("0.5")
     tiny = D(1e-10)  # the double nearest 1e-10, exactly
@@ -113,6 +153,12 @@ def main():
     out.append("#define MATH_FLOATS(X) \\")
     for name, call, value in floats:
         out.append(f"    X({name}, {call}, 0x{nearest_float(value):08x}U) \\")
+    out.append("")
+    out.append("// The PS3's: sin and cos as newlib 1.20's mathfp gives them, bit for bit (tools/libc-math.py)")
+    out.append("#define MATH_MATHFP(X) \\")
+    for name, call, value in [("sin", "sin(VD(1.0))", mathfp_sine(1.0, 0)),
+                              ("cos", "cos(VD(10.0))", mathfp_sine(10.0, 1))]:
+        out.append(f"    X({name}, {call}, 0x{dbits(value):016x}ULL) /* {value!r} */ \\")
     out.append("")
     sys.stdout.write("\n".join(out) + "\n")
 

@@ -332,9 +332,32 @@ static float VF(float x) {
 #ifdef _EE
 #define LIBM_FLOAT_ULPS 2u
 #define LIBM_BOUND "a float within 2 ulp on the PS2, a double within 1"
+#define LIBM_ALL_IN "every function within 1 ulp"
 #else
 #define LIBM_FLOAT_ULPS 1u
 #endif
+
+// The PS3's libm is newlib 1.20's mathfp (PSL1GHT's libm.a), whose sine reduces its argument by one
+// double pi and so comes out tens of ulp from the correctly rounded value, the same on every
+// console: there sin and cos are held to mathfp's own bits (libcmath.h's MATH_MATHFP), which test
+// the machine's arithmetic bit for bit, derived from mathfp's source and the toolchain's object
+// (docs/PS3.md, "Its C library"); no console ran it yet.
+#ifdef __lv2ppu__
+#define LIBM_MATHFP 1
+#define LIBM_BOUND "sin and cos as newlib 1.20's mathfp gives them (derived), the rest within 1 ulp"
+#define LIBM_ALL_IN "each as expected"
+#endif
+
+/// true for a function whose expected value on this machine is its library's own, not the
+/// correctly rounded one
+static bool LibmOwnBits(const char *fn) {
+#ifdef LIBM_MATHFP
+    return strcmp(fn, "sin") == 0 || strcmp(fn, "cos") == 0;
+#else
+    (void)fn;
+    return false;
+#endif
+}
 
 static void Libm(void) {
     static const char *const NAME = "libm is within 1 ulp of the correctly rounded results";
@@ -348,7 +371,7 @@ static void Libm(void) {
     char wide[192] = "";
     size_t wide_used = 0;
 #define CHECK_DOUBLE(fn, call, bits)                                                              \
-    {                                                                                             \
+    if (!LibmOwnBits(#fn)) {                                                                      \
         const uint64_t want_ = (bits);                                                            \
         double expected_;                                                                         \
         memcpy(&expected_, &want_, sizeof(expected_));                                            \
@@ -377,15 +400,33 @@ static void Libm(void) {
     }
     MATH_DOUBLES(CHECK_DOUBLE)
     MATH_FLOATS(CHECK_FLOAT)
+#ifdef LIBM_MATHFP
+    // the library's own bits, exactly: a distance from them is the machine's
+#define CHECK_OWN_DOUBLE(fn, call, bits)                                                          \
+    {                                                                                             \
+        const uint64_t want_ = (bits);                                                            \
+        double expected_;                                                                         \
+        memcpy(&expected_, &want_, sizeof(expected_));                                            \
+        const uint64_t ulps_ = UlpDistance64((call), expected_);                                  \
+        if (ulps_ != 0u) {                                                                        \
+            ++wrong;                                                                              \
+            used += (size_t)snprintf(off + used, sizeof(off) - used,                              \
+                                     "%s%s %llu ulp from mathfp's", used ? ", " : "", #fn,        \
+                                     (unsigned long long)ulps_);                                  \
+        }                                                                                         \
+    }
+    MATH_MATHFP(CHECK_OWN_DOUBLE)
+#undef CHECK_OWN_DOUBLE
+#endif
 #undef CHECK_DOUBLE
 #undef CHECK_FLOAT
-#ifdef _EE
+#ifdef LIBM_BOUND
     // The name says 1 ulp, as earlier versions' reports have it: the line says the bound in effect,
     // on a pass too
     char detail[768];
     if (wrong == 0) {
         snprintf(detail, sizeof(detail), "%s: %s", LIBM_BOUND,
-                 wide_used ? wide : "every function within 1 ulp");
+                 wide_used ? wide : LIBM_ALL_IN);
     } else {
         snprintf(detail, sizeof(detail), "%d functions past it, %s: %s%s%s", wrong, LIBM_BOUND,
                  off, wide_used ? "; within it: " : "", wide);
