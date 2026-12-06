@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The PS2's report, read back from its serial port (docs/PS2.md): the lines the program sent there, as xspe prints
 them after "tty: " among its own, or as a serial cable captured them, each line of the program in pieces of 254 bytes
-and a shorter last one (ps2/platform_ps2.c), empty for a line whose length is a multiple of 254.
+and a shorter last one (ps2/platform_ps2.c), empty for a line whose length is a multiple of 254. The PS1's TTY and the
+GameCube's UART (docs/GameCube.md), which xspe prints after "exi uart: ", carry it the same way.
 
     python3 tools/ps2-report.py OUTPUT [-o REPORT]
 
@@ -15,15 +16,16 @@ import argparse
 import json
 import sys
 
-MARK = "tty: "
+MARKS = ("tty: ", "exi uart: ")
 PIECE = 254
 
 
 def pieces(text):
-    """the program's pieces: after xspe's mark where any line has it, else every line of a capture"""
+    """the program's pieces: after xspe's mark where any line has one, else every line of a capture"""
     raw = [line.rstrip("\r") for line in text.splitlines()]
-    if any(line.startswith(MARK) for line in raw):
-        return [line[len(MARK) :] for line in raw if line.startswith(MARK)]
+    for mark in MARKS:
+        if any(line.startswith(mark) for line in raw):
+            return [line[len(mark) :] for line in raw if line.startswith(mark)]
     return raw
 
 
