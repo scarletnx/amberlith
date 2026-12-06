@@ -24,6 +24,7 @@ constexpr uintptr_t KSEG1 = 0xa0000000u;
 
 typedef void (*Ps1Loop)(uint32_t passes);
 typedef void (*Ps1Access)(uint32_t passes, uint32_t address);
+typedef void (*Ps1Operation)(uint32_t passes, uint32_t rs, uint32_t rt);
 
 // Memory Control: DEV2's (the BIOS ROM's) Delay/Size and COM_DELAY (psx-spx's "Memory Control")
 #define PS1_BIOS_DELAY_SIZE ((volatile uint32_t *)(uintptr_t)0x1f801010u)
@@ -116,6 +117,73 @@ static void LoadCost(const char *name, uint32_t address, uint32_t passes, uint32
     ReportCase(SUITE, name, CHECK_BOUND, each >= low && each <= high, detail);
 }
 
+// The cycles @p passes passes of the multiply or divide loop @p op on @p rs and @p rt take, timed as AccessCycles
+// times a loop; @p once and @p twice get the two times
+static uint32_t OperationCycles(Ps1Operation op, uint32_t rs, uint32_t rt, uint32_t passes, uint32_t *once,
+                                uint32_t *twice) {
+    Ps1CyclesQuiet();
+    const uint32_t mode = *PS1_COUNTER2_MODE & 0xffffu;
+    *PS1_COUNTER2_MODE = COUNTER2_CPU_CLOCK;
+    op(1u, rs, rt);
+    uint16_t start = (uint16_t)*PS1_COUNTER2;
+    op(passes, rs, rt);
+    *once = (uint16_t)((uint16_t)*PS1_COUNTER2 - start);
+    start = (uint16_t)*PS1_COUNTER2;
+    op(2u * passes, rs, rt);
+    *twice = (uint16_t)((uint16_t)*PS1_COUNTER2 - start);
+    *PS1_COUNTER2_MODE = mode;
+    Ps1CyclesLoud();
+    return *twice > *once ? *twice - *once : 0u;
+}
+
+// How long a result keeps the instruction that reads it waiting, in thousandths of a cycle, from @p cycles for
+// @p passes passes of a loop of 30 operations each followed by a read of its result: a pass less its 3 other
+// instructions, over 30, less the operation's and the read's own cycles
+static uint32_t WaitThousandths(uint32_t cycles, uint32_t passes) {
+    const uint64_t pair = ((uint64_t)cycles * 1000u / passes - 3000u) / 30u;
+    return pair > 2000u ? (uint32_t)(pair - 2000u) : 0u;
+}
+
+// A case on an operation whose result, read at once, keeps the read waiting @p wait cycles, within one; @p cycles
+// for @p passes passes as @p once and @p twice
+static void WaitCase(const char *name, uint32_t wait, uint32_t cycles, uint32_t passes, uint32_t once, uint32_t twice) {
+    const uint32_t each = WaitThousandths(cycles, passes);
+    char detail[200];
+    snprintf(detail, sizeof(detail),
+             "%lu passes took %lu cycles, %lu passes %lu: the read waits %lu.%03lu cycles beside its own and the "
+             "operation's",
+             (unsigned long)passes, (unsigned long)once, (unsigned long)(2u * passes), (unsigned long)twice,
+             (unsigned long)(each / 1000u), (unsigned long)(each % 1000u));
+    ReportCase(SUITE, name, CHECK_BOUND, each + 1000u >= wait * 1000u && each <= wait * 1000u + 1000u, detail);
+}
+
+// A case on the multiply or divide @p op on @p rs and @p rt, its result waited for @p wait cycles
+static void OperationCost(const char *name, Ps1Operation op, uint32_t rs, uint32_t rt, uint32_t wait) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    uint32_t once = 0u;
+    uint32_t twice = 0u;
+    const uint32_t cycles = OperationCycles(op, rs, rt, 20u, &once, &twice);
+    WaitCase(name, wait, cycles, 20u, once, twice);
+}
+
+// A case on the GTE command loop @p loop, its result waited for @p wait cycles
+static void GteCost(const char *name, Ps1Loop loop, uint32_t wait) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    Ps1CyclesQuiet();
+    const uint32_t mode = *PS1_COUNTER2_MODE & 0xffffu;
+    *PS1_COUNTER2_MODE = COUNTER2_CPU_CLOCK;
+    loop(1u);
+    const uint32_t once = Time(loop, 20u);
+    const uint32_t twice = Time(loop, 40u);
+    *PS1_COUNTER2_MODE = mode;
+    Ps1CyclesLoud();
+    WaitCase(name, wait, twice > once ? twice - once : 0u, 20u, once, twice);
+}
+
 // psx-spx's "Memory Control": the cycles a 32-bit read takes through a device whose Delay/Size register is @p delay
 // with COM_DELAY @p com, from the formula for its first and its sequential accesses (the read delay's field plus
 // one is its access time; COM0 when bit 8, COM2 when bit 10, COM3 when bit 11), a word being the first access and
@@ -205,4 +273,52 @@ void RunPs1Cycles(void) {
                  (unsigned long)(each % 1000u));
         ReportSkip(SUITE, RUN, REPORT_REASON_UNREFERENCED, detail);
     }
+    // A load from RAM, then 6 instructions that do not need its value, then one that does: if a load holds the CPU
+    // for its waitstates, as the load case above counts them, a group costs 14 cycles; if the instructions after it
+    // run while it waits, down to 8. No document says which, so the case says a group's cost, unreferenced
+    static const char *const OVERLAP = "a load from RAM with 6 instructions that do not need its value before one "
+                                       "that does: whether they wait for it, which no document gives yet";
+    if (ReportStart(SUITE, OVERLAP)) {
+        uint32_t once = 0u;
+        uint32_t twice = 0u;
+        const uint32_t cycles =
+            AccessCycles(Ps1CyclesLoadOverlap, (uint32_t)(uintptr_t)g_ram_words, 100u, &once, &twice);
+        const uint64_t pass = (uint64_t)cycles * 1000u / 100u;
+        const uint32_t each = pass > 15000u ? (uint32_t)((pass - 15000u) / 6u) : 0u;
+        char detail[200];
+        snprintf(detail, sizeof(detail),
+                 "100 passes took %lu cycles, 200 passes %lu: %lu.%03lu cycles a group of 8 (14 if they wait, 8 if "
+                 "not)",
+                 (unsigned long)once, (unsigned long)twice, (unsigned long)(each / 1000u),
+                 (unsigned long)(each % 1000u));
+        ReportSkip(SUITE, OVERLAP, REPORT_REASON_UNREFERENCED, detail);
+    }
+    // psx-spx's "CPU Specifications", "Multiply/divide": a multiply or a divide starts in a cycle, and reading its
+    // result before it ends holds the CPU until it does; a multiply takes 6, 9 or 13 cycles by rs's size, a divide
+    // 36 whatever its operands, and up to six instructions fit between a fast multiply and its MFLO with no wait, so
+    // an MFLO right after it waits those cycles
+    OperationCost("multu with rs below 800h: its MFLO waits 6 cycles, a fast multiply", Ps1CyclesMultu, 0x123u,
+                  0x12345678u, 6u);
+    OperationCost("multu with rs from 800h below 100000h: its MFLO waits 9 cycles", Ps1CyclesMultu, 0x12345u,
+                  0x12345678u, 9u);
+    OperationCost("multu with rs from 100000h: its MFLO waits 13 cycles", Ps1CyclesMultu, 0x12345678u, 0x12345678u,
+                  13u);
+    OperationCost("mult with rs a small negative, from FFFFF800h: its MFLO waits 6 cycles", Ps1CyclesMult,
+                  0xfffffeddu, 0x12345678u, 6u);
+    OperationCost("mult with rs from FFF00000h below FFFFF800h: its MFLO waits 9 cycles", Ps1CyclesMult, 0xfffe0000u,
+                  0x12345678u, 9u);
+    OperationCost("mult with rs below FFF00000h, a large negative: its MFLO waits 13 cycles", Ps1CyclesMult,
+                  0x80000000u, 0x12345678u, 13u);
+    OperationCost("divu: its MFLO waits 36 cycles, whatever the operands", Ps1CyclesDivu, 0x12345678u, 0x123u, 36u);
+    OperationCost("div: its MFLO waits 36 cycles, whatever the operands", Ps1CyclesDiv, 0xfedcba98u, 0x123u, 36u);
+    // psx-spx's "GTE": reading a GTE register, or a new command, before the command running ends holds the CPU until
+    // it does, and the command list gives each command's cycles; an MFC2 right after a command waits them
+    GteCost("RTPS: an MFC2 after it waits 15 cycles", Ps1CyclesGteRtps, 15u);
+    GteCost("RTPT: an MFC2 after it waits 23 cycles", Ps1CyclesGteRtpt, 23u);
+    GteCost("NCLIP: an MFC2 after it waits 8 cycles", Ps1CyclesGteNclip, 8u);
+    GteCost("AVSZ3: an MFC2 after it waits 5 cycles", Ps1CyclesGteAvsz3, 5u);
+    GteCost("MVMVA: an MFC2 after it waits 8 cycles", Ps1CyclesGteMvmva, 8u);
+    GteCost("SQR: an MFC2 after it waits 5 cycles", Ps1CyclesGteSqr, 5u);
+    GteCost("NCDS: an MFC2 after it waits 19 cycles", Ps1CyclesGteNcds, 19u);
+    GteCost("NCCT: an MFC2 after it waits 39 cycles", Ps1CyclesGteNcct, 39u);
 }

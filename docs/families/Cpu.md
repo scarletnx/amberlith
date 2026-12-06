@@ -185,4 +185,10 @@
   said as `unreferenced`. Four stores in a row to RAM, with 56 NOPs after them in each pass, cost a cycle each, as
   psx-spx's write queue holds 4 words (between 0.990 and 1.050 an instruction). Sixteen in a row, more than it
   holds, wait for it to empty, at a rate no document gives: that case says a store's cost over the run,
-  `unreferenced`, so a console's run gives the number.
+  `unreferenced`, so a console's run gives the number. A load from RAM with 6 instructions that do not need its
+  value before an add that does says whether those instructions wait for the load (14 cycles a group) or run while
+  it waits (down to 8), which no document gives either, `unreferenced`. Last, the multiplier and the GTE: an
+  operation followed at once by a read of its result (MFLO, MFC2), 30 a pass, gives how long the read waits beside
+  the two instructions' own cycles, which psx-spx's "Multiply/divide" gives as 6, 9 or 13 for a multiply by rs's
+  size (MULTU and MULT, three each) and 36 for DIVU and DIV, and its GTE command list as each command's cycles:
+  RTPS 15, RTPT 23, NCLIP 8, AVSZ3 5, MVMVA 8, SQR 5, NCDS 19, NCCT 39 (each within a cycle).
