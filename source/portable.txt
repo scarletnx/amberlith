@@ -84,6 +84,7 @@ source/clocksref.c
 source/clocks.c
 source/gbavideoref.c
 source/autotestsref.c
+source/spuref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -135,5 +136,6 @@ source/tests/t_libcref.c
 source/tests/t_clocksref.c
 source/tests/t_gbavideoref.c
 source/tests/t_autotestsref.c
+source/tests/t_spuref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c
