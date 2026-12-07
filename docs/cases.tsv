@@ -7,7 +7,7 @@
 # ounce: edenprobe 0.18.1 (v0.18.1-5-gafd862f)
 # ps2: Amberlith 1.4.1 (v1.4.1-9-gc6b2d81)
 # ps2: Amberlith 1.4.1 (v1.4.1-9-gc6b2d81-dirty)
-# ps3: Amberlith 1.7.0 (v1.5.0-15-gb53b63c)
+# ps3: Amberlith 1.29.0 (v1.22.0-33-g22322a5), machine console
 suite	case	family	judge	from	builds
 selfcheck	integer arithmetic	judge	none	-	nro,ounce,host,ps2,ps3
 selfcheck	ulp neighbours are one apart	judge	none	-	nro,ounce,host,ps2,ps3
@@ -883,11 +883,11 @@ reference	autotests: a float's decimal after its 8 hex digits is left out, any o
 reference	autotests: lines alike but for CRLF and floats' decimals are the same; other decimals count	judge	none	-	host,ps2,ps3
 reference	autotests: a different bit, an early end and a longer output are named at their line	judge	none	-	host,ps2,ps3
 reference	wimsy: a frame drawn and judged on every core is the frame one thread draws and judges	judge	none	-	host,ps3
-reference	spu: every instruction's rows and every branch's conditions give what tools/spu-expect.py works out apart	judge	none	-	host
-reference	spu: the reference gives each instruction's answer worked out by hand from its page	judge	none	-	host
-reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host
-reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host
-reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host
+reference	spu: every instruction's rows and every branch's conditions give what tools/spu-expect.py works out apart	judge	none	-	host,ps3
+reference	spu: the reference gives each instruction's answer worked out by hand from its page	judge	none	-	host,ps3
+reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host,ps3
+reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host,ps3
+reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host,ps3
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
@@ -1875,19 +1875,26 @@ svc	svcQueryMemory says the program's read-only data is to read only	kernel	exac
 svc	svcSetHeapSize of a size off the 2 MiB step answers InvalidSize	kernel	exact	reference	nro
 svc	svcMapMemory locks its source with no permission and maps a stack view to read and write	kernel	exact	reference	nro
 svc	what is written through svcMapMemory's view is in its source once unmapped	kernel	exact	reference	nro
-ppu	lwarx and stwcx. add both hardware threads' increments to one word, none lost	cpu	exact	spec	ps3
-ppu	ldarx and stdcx. add both hardware threads' increments to one doubleword, none lost	cpu	exact	spec	ps3
-ppu	a store of the other hardware thread to the reserved granule makes stwcx. fail	cpu	exact	spec	ps3
-ppu	a reader that sees the writer's flag reads the data the writer stored before it	cpu	exact	spec	ps3
-spu	six SPU threads each move their share of main memory by DMA and change every word	cpu	exact	spec	ps3
-spu	each SPU thread reads the PPU's words from its inbound mailbox, in order	cpu	exact	spec	ps3
-spu	each SPU thread reads the PPU's words from its first signal notification register	cpu	exact	spec	ps3
-spu	getllar and putllc on six SPUs and lwarx and stwcx. on the PPU add every increment to one word	cpu	exact	spec	ps3
-spu	Wimsy's floor texels six SPU threads work out with the PPU's code are the PPU's own	cpu	exact	spec	ps3
-lv2	a mutex keeps both threads' increments whole, and a try while the other holds it is busy	kernel	exact	spec	ps3
-lv2	a condition variable hands each of a producer's items to its consumer, in order	kernel	exact	spec	ps3
-lv2	a semaphore counts the other thread's posts, a wait takes one, and a try at nought is busy	kernel	exact	spec	ps3
-lv2	an event queue brings each of the other thread's events, its data whole, in order	kernel	exact	spec	ps3
+ppu	lwarx and stwcx. add both hardware threads' increments to one word, none lost	cpu	exact	console	ps3
+ppu	ldarx and stdcx. add both hardware threads' increments to one doubleword, none lost	cpu	exact	console	ps3
+ppu	a store of the other hardware thread to the reserved granule makes stwcx. fail	cpu	exact	console	ps3
+ppu	a reader that sees the writer's flag reads the data the writer stored before it	cpu	exact	console	ps3
+spu	six SPU threads each move their share of main memory by DMA and change every word	cpu	exact	console	ps3
+spu	each SPU thread reads the PPU's words from its inbound mailbox, in order	cpu	exact	console	ps3
+spu	each SPU thread reads the PPU's words from its first signal notification register	cpu	exact	console	ps3
+spu	getllar and putllc on six SPUs and lwarx and stwcx. on the PPU add every increment to one word	cpu	exact	console	ps3
+spu	Wimsy's floor texels six SPU threads work out with the PPU's code are the PPU's own	cpu	exact	console	ps3
+spu	a fifth word for an SPU thread's inbound mailbox, four waiting unread, takes the fourth's place	cpu	exact	console	ps3
+spu	fsmb, fsmh, fsm and fsmbi make an SPU's masks, gbb, gbh and gb gather its lanes' rightmost bits and sumb sums its bytes	cpu	exact	console	ps3
+spu	an SPU's quadword shifts and rotates by a register read their count from the bits the instruction set names	cpu	exact	console	ps3
+spu	an SPU's quadword shifts and rotates by an immediate read their count from the bits of I7 the instruction set names	cpu	exact	console	ps3
+spu	an SPU's indirect branches land at their target less the bits it does not read, and bisl leaves its link	cpu	exact	console	ps3
+spu	an SPU goes past heq, hgt, hlgt and their immediate forms when the condition does not hold	cpu	exact	console	ps3
+spu	a group's join says how it ended: its threads' exits, a thread's exit of the group, or the PPU's end of it	cpu	exact	console	ps3
+lv2	a mutex keeps both threads' increments whole, and a try while the other holds it is busy	kernel	exact	console	ps3
+lv2	a condition variable hands each of a producer's items to its consumer, in order	kernel	exact	console	ps3
+lv2	a semaphore counts the other thread's posts, a wait takes one, and a try at nought is busy	kernel	exact	console	ps3
+lv2	an event queue brings each of the other thread's events, its data whole, in order	kernel	exact	console	ps3
 pace-cpu	a thread starts on each of the three cores	pace	none	-	nro
 pace-cpu	core 0 runs the integer loop	pace	none	-	nro
 pace-cpu	core 0 runs the floating point loop	pace	none	-	nro
