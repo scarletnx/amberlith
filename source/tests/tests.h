@@ -617,6 +617,12 @@ void RunReferenceAutotests(void);
 /// out by hand from GBATEK, and against what a machine that breaks one of its rules would show.
 void RunReferenceGbaVideo(void);
 
+/// The PS3's spu suite's reference and judges (source/spuref.c): every instruction row against
+/// tools/spu-expect.py and against answers worked out by hand from the SPU's instruction set, and
+/// the judges on what an SPU hands back and on what a machine with one rule wrong would: part of
+/// the reference suite.
+void RunReferenceSpu(void);
+
 /// The pace family's arithmetic: its samples' summary, its line's number and sentence, and what
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);

@@ -2562,4 +2562,5 @@ void RunReference(void) {
     RunReferenceClocks();
     RunReferenceGbaVideo();
     RunReferenceAutotests();
+    RunReferenceSpu();
 }

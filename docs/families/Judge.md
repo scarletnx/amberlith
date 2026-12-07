@@ -155,6 +155,18 @@ family reports can be believed without them.
     and one in each drawn line, and one a line late, one more and one lost; and the byte store rule
     in each mode, the 128 KiB repeat, a byte stored alone, a byte stored into OAM and a lost store,
     each refused with its sentence;
+  - five on the PS3's spu suite, `source/spuref.c`, the SPU's instructions read from the Synergistic
+    Processor Unit Instruction Set Architecture, version 1.2: every instruction's rows hashed and every
+    branch's conditions, against the table `tools/spu-expect.py` works out apart, on a register as one
+    128-bit number where the C loops over bytes; thirty one answers worked out by hand from the
+    instructions' pages, every instruction among them; the rows judge on the instruction set's answers
+    and on gbb gathering each byte's leftmost bit, as x86's PMOVMSKB does, sumb with its halves
+    swapped, shlqby with its count modulo 16, rotqmbybi with its count read where rotqmby's is and
+    shlqbii shifting by its whole immediate, each refused at its first row with its operands; the
+    branches judge on an SPU's landings, links and conditions, and on a target not masked, a link
+    register's other words left, a link four early, bihz by the whole word, biz by the whole
+    register and stray bits; and the halts judge on an SPU that went past every halt and on one
+    stopped by a signed compare or by an immediate not extended;
   - thirty six on the astc suite's answers: the ASTC reference decoder, `source/astcref.c`, held
     block by block to hashes of what ARM's decoder (astcenc) makes of the same twenty six blocks,
     three of them to texels worked out by hand as well, its
