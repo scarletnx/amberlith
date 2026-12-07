@@ -167,7 +167,8 @@ and each wait with a time limit, after which the case says what came back instea
   may lose a reservation. From the Power ISA's Book II: `spec`.
 - **spu** (cpu family): six SPU threads of one group (`ps3/spu/amberlith_spu.c`, built by ps3dev's spu-gcc and
   embedded in the SELF) each move their share of main memory by DMA and change every word; read the PPU's words
-  from their inbound mailbox, and from their first signal notification register, in order; have the fourth of
+  from their inbound mailbox (the PPU keeps no more than four unread), and from their first signal notification
+  register, in order; have the fourth of
   four words that wait unread in an inbound mailbox replaced by a fifth, which lv2's sys_spu_thread_write_spu_mb
   takes at once with no error, as the raw SPU_In_Mbox write does (a console's answer, HEN 4.92 on 2026-12-06, and
   RPCS3's; the case first expected busy, 0x8001000a, which the console never said, and still tells that and a write

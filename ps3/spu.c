@@ -284,6 +284,12 @@ static uint32_t ExpectedFold(uint32_t index, uint32_t count) {
     return fold;
 }
 
+/// How many of its mailbox's words thread @p index says it has read.
+static uint32_t MailsRead(uint32_t index) {
+    const uint32_t state = Result(index, 0u);
+    return state == SPU_RESULT_MAGIC ? SPU_MAILS : state == SPU_RESULT_PROGRESS ? Result(index, 1u) : 0u;
+}
+
 static void Mailbox(void) {
     static const char *const NAME =
         "each SPU thread reads the PPU's words from its inbound mailbox, in order";
@@ -292,19 +298,18 @@ static void Mailbox(void) {
     }
     uint32_t right = 0;
     if (Start(SPU_COMMAND_MAILBOX, 0u)) {
-        // Round by round over the threads, each word tried again while the mailbox is full, up to
-        // the wait's limit
+        // Round by round over the threads. A mailbox holds four words and a fifth takes the
+        // fourth's place, as a console answered, so a word waits until the thread says it has
+        // read all but three of those before it, up to the wait's limit
         const uint64_t start = Ps3TimeBase();
         bool sent = true;
         for (uint32_t k = 0; k < SPU_MAILS && sent; ++k) {
             for (uint32_t i = 0; i < SPU_THREADS && sent; ++i) {
-                s32 code;
-                while ((uint32_t)(code = sysSpuThreadWriteMb(g_spu.thread[i], PpuWord(i, k))) ==
-                           SPU_EBUSY &&
-                       Ps3TimeBase() - start <= g_spu.wait_ticks) {
-                    (void)sysThreadYield();
+                while (sent && MailsRead(i) + 3u < k) {
+                    sent = Ps3TimeBase() - start <= g_spu.wait_ticks;
                 }
-                sent = Took(SPU_CALL_WRITE_MB, code);
+                sent = sent &&
+                       Took(SPU_CALL_WRITE_MB, sysSpuThreadWriteMb(g_spu.thread[i], PpuWord(i, k)));
             }
         }
         Finish(sent && WaitResults());

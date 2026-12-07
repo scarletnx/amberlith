@@ -113,11 +113,13 @@ static void Dma(uint64_t block, uint32_t index) {
     PutResult(block, index, SPU_DMA_WORDS, 0u, 0u);
 }
 
-/// SPU_MAILS words from the inbound mailbox, each waited for, folded as SpuMailFold says.
+/// SPU_MAILS words from the inbound mailbox, each waited for, folded as SpuMailFold says; how
+/// many it has read is said after each, for the PPU to keep no more than four unread.
 static void Mailbox(uint64_t block, uint32_t index) {
     uint32_t fold = SPU_FOLD_START;
     for (uint32_t i = 0; i < SPU_MAILS; ++i) {
         fold = SpuMailFold(fold, spu_read_in_mbox());
+        PutProgress(block, index, i + 1u);
     }
     PutResult(block, index, fold, SPU_MAILS, 0u);
 }
