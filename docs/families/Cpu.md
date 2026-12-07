@@ -88,7 +88,12 @@
   - `heq`, `hgt`, `hlgt`, `heqi`, `hgti` and `hlgti` with 25 pairs whose condition does not hold, each one a
     machine with a wrong rule stops on (a signed compare for a logical one or the reverse, an immediate not
     extended by its leftmost bit, a register compared whole): every thread goes past them all. What lv2 does
-    with a thread whose halt's condition holds only a console can say, and no case asks it yet.
+    with a thread whose halt's condition holds only a console can say, and no case asks it yet;
+  - and how a group's join says it ended, as lv2's calls are documented (PSL1GHT's `sys/spu.h`): cause 2 when
+    every thread left by its own exit, cause 1 and the status a thread gave when one left by the group's exit
+    (the `stop` with 0x101 under it) while the others waited, cause 4 and the PPU's value when the PPU ended
+    it. The join is on a PPU thread of its own, and the PPU ends a group whose join did not come back in 10
+    s, so a machine that never ends one fails, never hangs.
 
   A thread that never comes back from a branch or a halt is named in the case's line with the instruction it
   was at, and the group is ended after 10 s. No console has run these yet: each answer is this program's

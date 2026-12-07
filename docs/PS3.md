@@ -177,8 +177,8 @@ and each wait with a time limit, after which the case says what came back instea
   Engine Architecture: `spec`. Then the SPU's own instructions, each alone in a stub (`ps3/spu/spu_ops.S`), on
   rows of operands the PPU hands every thread: the masks, gathers and sums, the quadword shifts and rotates by a
   register and by an immediate, the indirect branches' targets, links and conditions, and the halt instructions
-  whose condition does not hold ([the processor](families/Cpu.md)). From the Synergistic Processor Unit
-  Instruction Set Architecture, version 1.2: `spec`.
+  whose condition does not hold; and how a group's join says it ended ([the processor](families/Cpu.md)). From
+  the Synergistic Processor Unit Instruction Set Architecture, version 1.2, and lv2's documented calls: `spec`.
 - **lv2** (kernel family): lv2's own calls between the two PPU threads, not PSL1GHT's pthreads over them: a mutex
   keeps both threads' increments whole and says busy (0x8001000a) to a try while the other holds it; a condition
   variable hands each of a producer's items to its consumer in order; a semaphore counts the other thread's posts, a
