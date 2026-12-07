@@ -12,6 +12,7 @@
 * [gchw](#gchw)
 * [ps1bios](#ps1bios)
 * [lv2](#lv2)
+* [prx](#prx)
 
 <!-- counts: family kernel -->
 | Suite | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
@@ -19,9 +20,10 @@
 | sched | 8 | 7 | 0 | 0 | 0 | 0 | 7 | 1 | 0 |
 | svc | 22 | 21 | 0 | 0 | 21 | 0 | 0 | 1 | 0 |
 | lv2 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| prx | 4 | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
 | ps2autotests-kernel | 15 | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 1 |
 | iop | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 3 |
-| **All** | **58** | **46** | **18** | **0** | **21** | **0** | **7** | **8** | **4** |
+| **All** | **62** | **50** | **18** | **0** | **21** | **0** | **11** | **8** | **4** |
 <!-- /counts -->
 
 Two suites. The first, sched, is the kernel's scheduler as a program sees it: threads of chosen
@@ -305,3 +307,18 @@ condition variable hands each of a producer's items to its consumer, in order, t
 counts the other thread's posts, a wait takes one, and a try at nought is busy; an event queue brings each of the
 other thread's events, its three words whole, in the order they were sent (a send to a full queue is tried again).
 Every case is exact; a refused call is named with its code. The word deterministic skips them as asked.
+
+## prx
+
+<!-- counts: suite prx -->
+**4 cases**: 4 with a judge (exact 4; expected from the specification 4), 0 without one.
+<!-- /counts -->
+
+The PS3's own ([On the PS3](../PS3.md#what-it-runs)): a library of the firmware's, loaded as a game loads it. Its
+code is the console's `/dev_flash/sys/external/libresc.sprx`, the resolution converter (cellResc); an emulator that
+runs the firmware's libraries answers with that same code, one that has its own library with its own. cellSysmodule
+loads it and says it is loaded (`sysModuleIsLoaded` 0); it gives the buffer mode of each output resolution, 8, 4, 1
+and 2 for 1080, 720, 480 and 576; it refuses resolutions 0 and 6, which name no output
+(`CELL_RESC_ERROR_BAD_ARGUMENT`, 0x80210304); cellSysmodule unloads it and says it is gone
+(`CELL_SYSMODULE_ERROR_UNLOADED`, 0x80012003). The answers are the SDK's; no console has run the suite yet, so it
+says spec. A case after the first is skipped (depends) when the library did not load. Every case is exact.

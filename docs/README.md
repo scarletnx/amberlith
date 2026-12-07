@@ -66,7 +66,7 @@ one without compares nothing: a device that opens, a shader that loads, a time i
 ### CPU and kernel
 
 <!-- counts: category cpu -->
-_2 families, 9 suites, 143 cases: 129 with a judge (exact 121, position 8; expected from the console 65, another reference 46, the specification 18), 8 without one, 6 not yet seen judged._
+_2 families, 10 suites, 147 cases: 133 with a judge (exact 125, position 8; expected from the console 65, another reference 46, the specification 22), 8 without one, 6 not yet seen judged._
 <!-- /counts -->
 
 - **[The processor](./families/Cpu.md)** - cpu, the processor's instructions held to the architecture's answers

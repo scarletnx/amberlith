@@ -1895,6 +1895,10 @@ lv2	a mutex keeps both threads' increments whole, and a try while the other hold
 lv2	a condition variable hands each of a producer's items to its consumer, in order	kernel	exact	console	ps3
 lv2	a semaphore counts the other thread's posts, a wait takes one, and a try at nought is busy	kernel	exact	console	ps3
 lv2	an event queue brings each of the other thread's events, its data whole, in order	kernel	exact	console	ps3
+prx	cellSysmodule loads the resolution converter, and says it is loaded	kernel	exact	spec	ps3
+prx	the resolution converter's buffer mode of each output resolution: 1080, 720, 480 and 576	kernel	exact	spec	ps3
+prx	the resolution converter refuses resolutions 0 and 6, which name no output	kernel	exact	spec	ps3
+prx	cellSysmodule unloads the resolution converter, and says it is gone	kernel	exact	spec	ps3
 pace-cpu	a thread starts on each of the three cores	pace	none	-	nro
 pace-cpu	core 0 runs the integer loop	pace	none	-	nro
 pace-cpu	core 0 runs the floating point loop	pace	none	-	nro

@@ -60,6 +60,9 @@ static const struct {
     { "ppu", REPORT_FROM_CONSOLE },
     { "spu", REPORT_FROM_CONSOLE },
     { "lv2", REPORT_FROM_CONSOLE },
+    // A library of the PS3's firmware, as the SDK documents its answers (cellSysmodule's and cellResc's
+    // codes and buffer modes); no console has run it yet (docs/families/Kernel.md, "prx")
+    { "prx", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },

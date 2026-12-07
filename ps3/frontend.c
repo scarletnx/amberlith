@@ -23,6 +23,7 @@
 #include "picture.h"
 #include "platform.h"
 #include "ppu.h"
+#include "prx.h"
 #include "report.h"
 #include "runner.h"
 #include "screen.h"
@@ -38,8 +39,8 @@ static void RunSupportSteps(void) {
 
 // The judge first and always, as on every frontend; then the C library's cases, then the clocks
 // family over the PS3's time sources (platform_ps3.c), which brings the display up for its blanks;
-// then the PPU's two hardware threads on one word and the six SPUs beside them (cpu), and the two
-// under lv2's objects (kernel).
+// then the PPU's two hardware threads on one word and the six SPUs beside them (cpu), the two
+// under lv2's objects, and a library of the firmware's own that cellSysmodule loads (kernel).
 static const RunnerStep STEPS[] = {
     { "selfcheck", RunSelfcheck, 0, false, false },
     { "support", RunSupportSteps, 0, false, false },
@@ -51,6 +52,7 @@ static const RunnerStep STEPS[] = {
     { "ppu", RunPs3Ppu, MODE_FAMILY_CPU, false, true },
     { "spu", RunPs3Spu, MODE_FAMILY_CPU, false, true },
     { "lv2", RunPs3Lv2, MODE_FAMILY_KERNEL, false, true },
+    { "prx", RunPs3Prx, MODE_FAMILY_KERNEL, false, true },
 };
 
 /// The title's folder on the internal drive, where its package installs it: the root and, under
