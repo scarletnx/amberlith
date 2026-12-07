@@ -129,19 +129,21 @@ void RunMdVdp(void) {
     VdpReg(23, 0x80u);
     VdpCmd(0x21u, 0x0300u);
     VDP_DATA = 0xAA55u;
+    while (VDP_CTRL & 2u) {}
     VdpReg(15, 2u);
     VdpCmd(0u, 0x0302u);
     uint16_t df = VDP_DATA;
     MdCheck("md_vdp", "dma_fill", df == 0xAAAAu, df, 0xAAAAu);
 
-    /* VRAM Copy DMA (copy 2 bytes from 0x0200 -> 0x0400) */
+    /* VRAM Copy DMA (copy 2 bytes from 0x0200 -> 0x0400; CD5=1, CD4=1 -> code 0x30) */
     VdpReg(15, 1u);
     VdpReg(19, 2u);
     VdpReg(20, 0u);
     VdpReg(21, 0x00u);
     VdpReg(22, 0x02u);
     VdpReg(23, 0xC0u);
-    VdpCmd(0x21u, 0x0400u);
+    VdpCmd(0x30u, 0x0400u);
+    while (VDP_CTRL & 2u) {}
     VdpReg(15, 2u);
     VdpCmd(0u, 0x0400u);
     uint16_t dc = VDP_DATA;
