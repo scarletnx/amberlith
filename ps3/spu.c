@@ -5,9 +5,9 @@
 // gives a program them, one group of six SPU threads running ps3/spu/amberlith_spu.c beside the
 // PPU, as the Cell Broadband Engine Architecture defines their channels. Each thread moves its
 // share of main memory by DMA and changes every word; reads the PPU's words from its inbound
-// mailbox, and from its first signal notification register, in order; is refused as busy a fifth
-// word for its inbound mailbox while four wait unread (the case tells that apart from a write that
-// blocks and from one that takes the fourth word's place); adds to one word of main
+// mailbox, and from its first signal notification register, in order; has the fourth of four
+// words that wait unread in its inbound mailbox replaced by a fifth, as a console answered (the
+// case tells that apart from a write that blocks and from one refused as busy); adds to one word of main
 // memory with getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and
 // works out its rows of Wimsy's floor texels with the PPU's own code, which must give the PPU's.
 // The mode word deterministic, one thread of one core, skips them all: their question is another
@@ -383,7 +383,8 @@ static void FullWork(uint32_t part, [[maybe_unused]] void *context) {
 
 static void MailboxFull(void) {
     static const char *const NAME =
-        "a fifth word for an SPU thread's inbound mailbox, four waiting unread, is refused as busy";
+        "a fifth word for an SPU thread's inbound mailbox, four waiting unread, takes the fourth's "
+        "place";
     if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
         return;
     }
@@ -403,18 +404,20 @@ static void MailboxFull(void) {
     }
     replaced = SpuMailFold(replaced, PpuWord(0, SPU_FULL_WORDS - 1u));
     const bool at_once = g_full.returned == 1u && g_full.before_go == 1u;
-    const bool busy = at_once && g_full.code == SPU_EBUSY && count == 4u && fold == ExpectedFold(0, 4u);
+    // what a console answered (HEN 4.92, 2026-12-06): sys_spu_thread_write_spu_mb returns nought at
+    // once and the fifth word is where the fourth was, as a write to SPU_In_Mbox itself does
+    const bool took = at_once && g_full.code == 0u && count == 4u && fold == replaced;
     const char *what = "did none of those";
-    if (busy) {
-        what = "was refused as busy at once, and thread 0 read the four before it";
-    } else if (at_once && g_full.code == 0u && count == 4u && fold == replaced) {
+    if (took) {
         what = "was taken at once in the fourth word's place: thread 0 read the first three and the fifth";
+    } else if (at_once && g_full.code == SPU_EBUSY && count == 4u && fold == ExpectedFold(0, 4u)) {
+        what = "was refused as busy at once, and thread 0 read the four before it";
     } else if (g_full.returned == 1u && g_full.before_go == 0u && g_full.code == 0u && count == 5u &&
                fold == ExpectedFold(0, 5u)) {
         what = "blocked until thread 0 read, which read all five";
     }
     char said[200];
-    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && busy,
+    CHECK_TRUE_FROM(SUITE, NAME, CHECK_EXACT, REPORT_FROM_CONSOLE, AllEnded() && took,
                "the fifth write %s (it returned 0x%08x %s; thread 0 read %u words, fold 0x%08x; the writer "
                "had %s); %s",
                what, (unsigned)g_full.code,
