@@ -66,17 +66,18 @@ $(BUILD)/%.o: %.c ps3.mk
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# The spu suite's SPU program (ps3/spu/amberlith_spu.c) with Wimsy's texels, the PPU's code
+# The spu suite's SPU program (ps3/spu/amberlith_spu.c) with its instructions' stubs
+# (ps3/spu/spu_ops.S, made of source/spuref.h's lists) and Wimsy's texels, the PPU's code
 # (source/wimsytexel.c), by GCC 9.5 for the SPU in ps3dev's release, whose C2x lacks nullptr and
 # the keyword alignas; then as bytes in a PPU object, amberlith_spu_elf, which lv2 imports
 SPUCC     := $(PS3DEV)/spu/bin/spu-gcc
 SPU_FLAGS := -std=gnu2x -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Isource -Ips3/spu \
              -isystem $(PS3DEV)/spu/include
-$(BUILD)/spu/amberlith_spu.elf: ps3/spu/amberlith_spu.c ps3/spu/spu_protocol.h source/wimsytexel.c \
-                                source/wimsyref.h ps3.mk
+$(BUILD)/spu/amberlith_spu.elf: ps3/spu/amberlith_spu.c ps3/spu/spu_ops.S ps3/spu/spu_protocol.h \
+                                source/spuref.h source/wimsytexel.c source/wimsyref.h ps3.mk
 	@mkdir -p $(dir $@)
-	$(SPUCC) $(SPU_FLAGS) ps3/spu/amberlith_spu.c source/wimsytexel.c -Wl,--gc-sections \
-		-L$(PS3DEV)/spu/lib -lsputhread -o $@
+	$(SPUCC) $(SPU_FLAGS) ps3/spu/amberlith_spu.c ps3/spu/spu_ops.S source/wimsytexel.c \
+		-Wl,--gc-sections -L$(PS3DEV)/spu/lib -lsputhread -o $@
 $(BUILD)/spu/amberlith_spu.o: $(BUILD)/spu/amberlith_spu.elf
 	$(BIN)/bin2s -a 64 $< | $(PS3DEV)/ppu/bin/ppu-as -o $@
 

@@ -6,6 +6,8 @@
 // with the MFC's DMA, reads the PPU's words from its inbound mailbox and its first signal
 // notification register, adds to a word of main memory with getllar and putllc beside the PPU's
 // lwarx and stwcx., and works out Wimsy's texels with the PPU's own code (source/wimsytexel.c).
+// For the instruction cases it runs the rows the PPU hands it through spu_ops.S, each instruction
+// alone in a stub, and that file's branches and halts (source/spuref.h lists them all).
 // Built by spu-gcc 9.5 (ps3.mk), whose C2x has no nullptr nor keyword alignas: C that both take.
 
 #include <spu_intrinsics.h>
@@ -15,16 +17,44 @@
 #include <sys/spu_thread.h>
 
 #include "spu_protocol.h"
+#include "spuref.h"
 #include "wimsyref.h"
 
 /// The DMA tag every transfer here uses, and the MFC's largest transfer
 #define TAG 1u
 #define DMA_MAX 16384u
 
+/// A row as the PPU hands it over (spu_protocol.h), SPU_OP_ROW_BYTES of it, which Ops holds it
+/// to (GCC 9 has no static_assert), and its instruction's stub in spu_ops.S: RA and RB in, RT
+/// out. spu_op_stubs has the address of each instruction's first stub.
+typedef struct {
+    uint32_t op;
+    uint32_t immediate;
+    uint32_t nought[2];
+    vec_uchar16 a;
+    vec_uchar16 b;
+} OpRow;
+typedef vec_uchar16 (*OpStub)(vec_uchar16 a, vec_uchar16 b);
+extern const uint32_t spu_op_stubs[SPUREF_OP_COUNT];
+
+/// spu_ops.S's branches and halts
+uint32_t SpuBi(uint32_t bits);
+void SpuBisl(uint32_t bits, vec_uint4 out[3]);
+#define X(NAME, mnemonic, FORM) uint32_t SpuTaken_##mnemonic(vec_uint4 condition);
+SPUREF_BRANCHES(X)
+#undef X
+#define X(FORM) void SpuHalt_##FORM(vec_uint4 a, vec_uint4 b);
+SPUREF_HALT_FORMS(X)
+#undef X
+
 static struct {
     alignas(128) uint32_t words[SPU_DMA_WORDS];
     alignas(128) uint8_t texels[SPU_TEXEL_BYTES];
     alignas(128) uint32_t line[32];
+    alignas(128) OpRow rows[SPU_OP_CHUNK];
+    alignas(128) vec_uchar16 answers[SPU_OP_CHUNK];
+    alignas(128) uint32_t branches[SPU_BRANCH_BYTES / 4u];
+    alignas(16) vec_uint4 link[3];
     alignas(16) uint32_t result[4];
 } g_spu;
 
@@ -57,6 +87,16 @@ static void PutResult(uint64_t block, uint32_t index, uint32_t a, uint32_t b, ui
     g_spu.result[1] = a;
     g_spu.result[2] = b;
     g_spu.result[3] = c;
+    Put(g_spu.result, block + SPU_RESULTS_AT + index * 16u, 16u);
+}
+
+/// Where this thread is in its branches or its halts, in its place in the block's results: the
+/// PPU reads it of a thread that never came back from one.
+static void PutProgress(uint64_t block, uint32_t index, uint32_t step) {
+    g_spu.result[0] = SPU_RESULT_PROGRESS;
+    g_spu.result[1] = step;
+    g_spu.result[2] = 0u;
+    g_spu.result[3] = 0u;
     Put(g_spu.result, block + SPU_RESULTS_AT + index * 16u, 16u);
 }
 
@@ -144,7 +184,115 @@ static void Texels(uint64_t block, uint32_t index) {
     PutResult(block, index, SPU_TEXEL_ROWS, 0u, 0u);
 }
 
-int main(uint64_t command, uint64_t block, uint64_t index) {
+/// @p rows rows of the block's, SPU_OP_CHUNK at a time: each through its instruction's stub, an
+/// immediate form's the immediate's, and RT put back in this thread's share of the answers.
+static void Ops(uint64_t block, uint32_t index, uint32_t rows) {
+    if (sizeof(OpRow) != SPU_OP_ROW_BYTES) {
+        spu_thread_exit(SPU_EXIT_UNKNOWN);
+    }
+    for (uint32_t first = 0; first < rows; first += SPU_OP_CHUNK) {
+        const uint32_t n = rows - first < SPU_OP_CHUNK ? rows - first : SPU_OP_CHUNK;
+        Get(g_spu.rows, block + SPU_OPS_IN_AT + (uint64_t)first * SPU_OP_ROW_BYTES,
+            n * SPU_OP_ROW_BYTES);
+        for (uint32_t i = 0; i < n; ++i) {
+            const OpStub stub =
+                (OpStub)(uintptr_t)(spu_op_stubs[g_spu.rows[i].op] + g_spu.rows[i].immediate * 8u);
+            g_spu.answers[i] = stub(g_spu.rows[i].a, g_spu.rows[i].b);
+        }
+        Put(g_spu.answers,
+            block + SPU_OPS_OUT_AT + ((uint64_t)index * SPU_OP_ROWS_MAX + first) * 16u, n * 16u);
+    }
+    PutResult(block, index, rows, 0u, 0u);
+}
+
+/// Every bi and bisl of SPUREF_TARGET_BITS and every branch of SPUREF_BRANCHES with every
+/// condition, the step said before each, and what came back, in the order source/spuref.h gives
+/// the words, put in this thread's line of the block's branches.
+static void Branches(uint64_t block, uint32_t index) {
+    static const uint32_t BITS[SPUREF_BI_TARGETS] = {
+#define X(bits) bits,
+        SPUREF_TARGET_BITS(X)
+#undef X
+    };
+    static const vec_uint4 CONDITIONS[SPUREF_CONDITION_COUNT] = {
+#define X(word0, word1, word2, word3) { word0, word1, word2, word3 },
+        SPUREF_CONDITIONS(X)
+#undef X
+    };
+    typedef uint32_t (*Taken)(vec_uint4 condition);
+    static const Taken TAKEN[SPUREF_BRANCH_COUNT] = {
+#define X(NAME, mnemonic, FORM) SpuTaken_##mnemonic,
+        SPUREF_BRANCHES(X)
+#undef X
+    };
+    uint32_t step = 0;
+    uint32_t at = 0;
+    for (uint32_t i = 0; i < SPUREF_BI_TARGETS; ++i) {
+        PutProgress(block, index, step++);
+        g_spu.branches[at++] = SpuBi(BITS[i]);
+    }
+    for (uint32_t i = 0; i < SPUREF_BISL_TARGETS; ++i) {
+        PutProgress(block, index, step++);
+        SpuBisl(BITS[i], g_spu.link);
+        for (uint32_t word = 0; word < 4u; ++word) {
+            g_spu.branches[at++] = spu_extract(g_spu.link[0], word);
+        }
+        g_spu.branches[at++] = spu_extract(g_spu.link[1], 0);
+        g_spu.branches[at++] = spu_extract(g_spu.link[2], 0);
+    }
+    for (uint32_t branch = 0; branch < SPUREF_BRANCH_COUNT; ++branch) {
+        uint32_t taken = 0;
+        for (uint32_t k = 0; k < SPUREF_CONDITION_COUNT; ++k) {
+            PutProgress(block, index, step++);
+            taken |= (TAKEN[branch](CONDITIONS[k]) & 1u) << k;
+        }
+        g_spu.branches[at++] = taken;
+    }
+    Put(g_spu.branches, block + SPU_BRANCHES_AT + (uint64_t)index * SPU_BRANCH_BYTES,
+        SPU_BRANCH_BYTES);
+    PutResult(block, index, step, 0u, 0u);
+}
+
+/// Each halt instruction of SPUREF_HALTS, none of whose conditions holds, how many it went past
+/// said before each. The registers' other three words are the ones that would halt it, were they
+/// read (source/spuref.h).
+static void Halts(uint64_t block, uint32_t index) {
+    typedef void (*Halt)(vec_uint4 a, vec_uint4 b);
+    static const struct {
+        Halt halt;
+        uint32_t a_rest;
+        uint32_t b_rest;
+    } FORMS[SPUREF_HALT_FORM_COUNT] = {
+        { SpuHalt_HEQ, 0x5A5A5A5Au, 0x5A5A5A5Au }, { SpuHalt_HGT, 0x7FFFFFFFu, 0u },
+        { SpuHalt_HLGT, 0xFFFFFFFFu, 0u },         { SpuHalt_HEQI_M1, 0xFFFFFFFFu, 0u },
+        { SpuHalt_HEQI_511, 511u, 0u },            { SpuHalt_HGTI_M1, 0x7FFFFFFFu, 0u },
+        { SpuHalt_HGTI_0, 0x7FFFFFFFu, 0u },       { SpuHalt_HLGTI_M1, 0xFFFFFFFFu, 0u },
+        { SpuHalt_HLGTI_1, 0xFFFFFFFFu, 0u },
+    };
+    static const struct {
+        uint32_t form;
+        uint32_t a;
+        uint32_t b;
+    } HALTS[SPUREF_HALT_COUNT] = {
+#define X(FORM, ra, rb) { SPUREF_HALT_##FORM, ra, rb },
+        SPUREF_HALTS(X)
+#undef X
+    };
+    for (uint32_t i = 0; i < SPUREF_HALT_COUNT; ++i) {
+        PutProgress(block, index, i);
+        const uint32_t a_rest = FORMS[HALTS[i].form].a_rest;
+        const uint32_t b_rest = FORMS[HALTS[i].form].b_rest;
+        const vec_uint4 a = { HALTS[i].a, a_rest, a_rest, a_rest };
+        const vec_uint4 b = { HALTS[i].b, b_rest, b_rest, b_rest };
+        FORMS[HALTS[i].form].halt(a, b);
+    }
+    PutResult(block, index, SPUREF_HALT_COUNT, 0u, 0u);
+}
+
+int main(uint64_t command, uint64_t block, uint64_t told) {
+    // the thread's index, and the command's own number beside it (spu_protocol.h)
+    const uint64_t index = told & 0xFFFFFFFFu;
+    const uint64_t extra = told >> 32;
     switch ((uint32_t)command) {
     case SPU_COMMAND_DMA:
         Dma(block, (uint32_t)index);
@@ -163,6 +311,15 @@ int main(uint64_t command, uint64_t block, uint64_t index) {
         break;
     case SPU_COMMAND_MAILBOX_FULL:
         MailboxFull(block, (uint32_t)index);
+        break;
+    case SPU_COMMAND_OPS:
+        Ops(block, (uint32_t)index, (uint32_t)extra);
+        break;
+    case SPU_COMMAND_BRANCHES:
+        Branches(block, (uint32_t)index);
+        break;
+    case SPU_COMMAND_HALTS:
+        Halts(block, (uint32_t)index);
         break;
     default:
         spu_thread_exit(SPU_EXIT_UNKNOWN);

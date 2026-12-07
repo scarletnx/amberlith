@@ -60,6 +60,43 @@
   getllar/putllc against the PPU's lwarx/stwcx., and Wimsy's texels with the PPU's code). The word deterministic
   skips them as asked.
 
+  The spu suite then asks the SPU its own instructions, each alone in a stub of the SPU program
+  (`ps3/spu/spu_ops.S`) between its operands' registers and the return, so no compiler stands between a row and
+  its instruction. The PPU hands every thread rows of operands (`source/spuref.c`: a fixed pseudo-random
+  sequence, with the bits an instruction reads its count or its mask from walked through every value), each
+  thread puts back register RT for each, and all six threads' answers are compared with the reference's, which
+  is the pseudocode of each instruction's page in the Synergistic Processor Unit Instruction Set Architecture,
+  version 1.2, and which `tools/spu-expect.py` works out apart:
+
+  - `fsmb`, `fsmh`, `fsm` and `fsmbi`, a mask of bytes, halfwords or words from the rightmost 16, 8 or 4 bits
+    of the preferred word, or from the immediate; `gbb`, `gbh` and `gb`, the rightmost bit of each byte,
+    halfword or word gathered in the right of the preferred word, the rest nought, on rows where every other
+    bit says the opposite (x86's PMOVMSKB gathers the leftmost); and `sumb`, RB's four bytes summed in each
+    word's left half and RA's in its right: 848 rows;
+  - the quadword shifts and rotates by a register, `shlqbi`, `shlqby`, `shlqbybi`, `rotqbi`, `rotqby`,
+    `rotqbybi`, `rotqmbi`, `rotqmby` and `rotqmbybi`, each with all 256 values of the byte its count is read
+    from: bits 29 to 31 of RB's preferred word for a count of bits, 27 to 31 or 28 to 31 for one of bytes, 24
+    to 28 or 25 to 28 for the forms that take a bit count's bytes, a left shift of sixteen bytes or more
+    leaving nothing, and the three right shifts by nought less the count, modulo 8 or 32: 2,304 rows;
+  - the same by an immediate, `shlqbii`, `shlqbyi`, `rotqbii`, `rotqbyi`, `rotqmbii` and `rotqmbyi`, with each
+    of I7's 128 values, of which the count reads the rightmost 3, 5 or 4 bits: 768 rows;
+  - the indirect branches: `bi` lands at its target whatever is in the bits the SPU does not read, the
+    rightmost two and those past the local store's 256 KiB (seven targets); `bisl` leaves the address of the
+    next instruction in its link register's preferred word and nought in the other three, which the case sets
+    beforehand (three); `biz`, `binz`, `bihz`, `bihnz`, `brhz` and `brhnz` are taken or not by RT's preferred
+    word or its right half, on eight registers whose other words say the opposite;
+  - `heq`, `hgt`, `hlgt`, `heqi`, `hgti` and `hlgti` with 25 pairs whose condition does not hold, each one a
+    machine with a wrong rule stops on (a signed compare for a logical one or the reverse, an immediate not
+    extended by its leftmost bit, a register compared whole): every thread goes past them all. What lv2 does
+    with a thread whose halt's condition holds only a console can say, and no case asks it yet.
+
+  A thread that never comes back from a branch or a halt is named in the case's line with the instruction it
+  was at, and the group is ended after 10 s. No console has run these yet: each answer is this program's
+  reading of the instruction set, `spec`. Left out on purpose: `dfceq`, `dfcgt`, `dfcmeq`, `dfcmgt` and
+  `dftsv`, which the instruction set's version 1.2 adds as optional and the console's Cell is not known to
+  have (GCC builds them only for `-march=celledp`, the PowerXCell 8i), so what the console answers them is a
+  console run's to say.
+
 - **cpu**, on the processor and in every mode, since it needs no device. Three count
   leading zeros over the sixteen 8-bit, eight 16-bit and four 32-bit lanes of one vector register,
   loaded from memory so a translator cannot fold the answer away, and compared exactly with the

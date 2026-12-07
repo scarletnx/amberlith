@@ -10,7 +10,10 @@
 
 #include <stdint.h>
 
-/// The SPUs a group runs, and what each thread is told to do (its first argument)
+/// The SPUs a group runs, and what each thread is told to do (its first argument). Its second is
+/// the shared block's address; its third its index in the right word and, in the left, a number
+/// of the command's own (how many rows, how to end). The fourth argument is not used: the SPU
+/// program's start code keeps its register, $6, for itself and hands main only three.
 #define SPU_THREADS 6u
 #define SPU_COMMAND_DMA 1u
 #define SPU_COMMAND_MAILBOX 2u
@@ -18,6 +21,9 @@
 #define SPU_COMMAND_ATOMIC 4u
 #define SPU_COMMAND_TEXELS 5u
 #define SPU_COMMAND_MAILBOX_FULL 6u
+#define SPU_COMMAND_OPS 7u
+#define SPU_COMMAND_BRANCHES 8u
+#define SPU_COMMAND_HALTS 9u
 
 /// A thread's exit status: SPU_EXIT_DONE plus its index when it did its command
 #define SPU_EXIT_DONE 0x100
@@ -40,16 +46,32 @@
 #define SPU_TEXEL_ROWS 32u
 #define SPU_TEXEL_BYTES (SPU_TEXEL_ROWS * SPU_TEXEL_SIDE * 4u)
 
+/// The instruction cases' rows (source/spuref.h) as the PPU hands a thread them, 48 bytes each:
+/// the instruction and its immediate, two words of nought, then RA and RB. The command's number
+/// is how many, SPU_OP_ROWS_MAX at most; a thread reads SPU_OP_CHUNK at a time and puts RT
+/// back for each, sixteen bytes.
+#define SPU_OP_ROW_BYTES 48u
+#define SPU_OP_ROWS_MAX 2304u
+#define SPU_OP_CHUNK 64u
+/// What a thread hands back of its branches: SPUREF_BRANCH_WORDS words in a line of its own
+#define SPU_BRANCH_BYTES 128u
+
 /// The shared block, each part on a 128-byte line of its own: the threads' results (four words
-/// each, the first SPU_RESULT_MAGIC once written), the counter the atomic adds go to, the words
-/// read by DMA and those put back, and the texels.
+/// each, the first SPU_RESULT_MAGIC once written, or SPU_RESULT_PROGRESS with the step a thread
+/// is at in its second word while it is at its branches or its halts), the counter the atomic
+/// adds go to, the words read by DMA and those put back, the texels, the instruction rows, their
+/// answers a thread after the other, and the threads' branches.
 #define SPU_RESULT_MAGIC 0x53505531u
+#define SPU_RESULT_PROGRESS 0x53505530u
 #define SPU_RESULTS_AT 0u
 #define SPU_COUNTER_AT 128u
 #define SPU_DMA_IN_AT 256u
 #define SPU_DMA_OUT_AT (SPU_DMA_IN_AT + SPU_THREADS * SPU_DMA_WORDS * 4u)
 #define SPU_TEXELS_AT (SPU_DMA_OUT_AT + SPU_THREADS * SPU_DMA_WORDS * 4u)
-#define SPU_BLOCK_BYTES (SPU_TEXELS_AT + SPU_THREADS * SPU_TEXEL_BYTES)
+#define SPU_OPS_IN_AT (SPU_TEXELS_AT + SPU_THREADS * SPU_TEXEL_BYTES)
+#define SPU_OPS_OUT_AT (SPU_OPS_IN_AT + SPU_OP_ROWS_MAX * SPU_OP_ROW_BYTES)
+#define SPU_BRANCHES_AT (SPU_OPS_OUT_AT + SPU_THREADS * SPU_OP_ROWS_MAX * 16u)
+#define SPU_BLOCK_BYTES (SPU_BRANCHES_AT + SPU_THREADS * SPU_BRANCH_BYTES)
 
 /// What a thread puts back for a word it read by DMA: a multiply that spreads every bit, and its
 /// index, so a word put in another thread's place shows.
