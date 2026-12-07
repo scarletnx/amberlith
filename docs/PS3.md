@@ -164,7 +164,7 @@ and each wait with a time limit, after which the case says what came back instea
   and stdcx. to one doubleword; a store of the other thread to the reserved 128-byte granule makes the store
   conditional fail, and with no store it takes; a reader that sees the writer's flag (lwsync before it, isync after
   the read) reads the data stored before it. The waits read the time base with mftb, never a system call, which
-  may lose a reservation. From the Power ISA's Book II: `spec`.
+  may lose a reservation. From the Power ISA's Book II, and a console's run: `console`.
 - **spu** (cpu family): six SPU threads of one group (`ps3/spu/amberlith_spu.c`, built by ps3dev's spu-gcc and
   embedded in the SELF) each move their share of main memory by DMA and change every word; read the PPU's words
   from their inbound mailbox (the PPU keeps no more than four unread), and from their first signal notification
@@ -175,16 +175,20 @@ and each wait with a time limit, after which the case says what came back instea
   that blocks apart; its line says `console`); add to one word with
   getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and work out their rows of Wimsy's
   floor texels with the PPU's own code (`source/wimsytexel.c`), which must give the PPU's. From the Cell Broadband
-  Engine Architecture: `spec`. Then the SPU's own instructions, each alone in a stub (`ps3/spu/spu_ops.S`), on
+  Engine Architecture. Then the SPU's own instructions, each alone in a stub (`ps3/spu/spu_ops.S`), on
   rows of operands the PPU hands every thread: the masks, gathers and sums, the quadword shifts and rotates by a
   register and by an immediate, the indirect branches' targets, links and conditions, and the halt instructions
   whose condition does not hold; and how a group's join says it ended ([the processor](families/Cpu.md)). From
-  the Synergistic Processor Unit Instruction Set Architecture, version 1.2, and lv2's documented calls: `spec`.
+  the Synergistic Processor Unit Instruction Set Architecture, version 1.2, and lv2's documented calls, each
+  answer a console's too: `console`.
 - **lv2** (kernel family): lv2's own calls between the two PPU threads, not PSL1GHT's pthreads over them: a mutex
   keeps both threads' increments whole and says busy (0x8001000a) to a try while the other holds it; a condition
   variable hands each of a producer's items to its consumer in order; a semaphore counts the other thread's posts, a
   wait takes one and a try at nought is busy; an event queue brings each of the other thread's events, its data
-  whole, in order. From lv2's documented calls: `spec`.
+  whole, in order. From lv2's documented calls, and a console's run: `console`.
+
+A console (HEN 4.92) ran the three suites on 2026-12-06 and gave every answer but one, the fifth word's, which
+was put right; their lines say `console` since.
 
 The mode word `deterministic` asks for one thread of one core, so every case of the three skips itself, reason
 `asked`: their question is the second thread or another processor.

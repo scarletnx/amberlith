@@ -53,12 +53,13 @@ static const struct {
     // The PS1 BIOS's memory card files: the direntry psx-spx's "BIOS File Functions" gives, for a
     // name of the most a directory frame holds (docs/families/Fs.md, "ps1card")
     { "ps1card", REPORT_FROM_SPEC },
-    // The PS3's own: the PPU's two hardware threads and the SPUs as the Power ISA's Book II and the
-    // Cell Broadband Engine Architecture define their reservations and channels, and lv2's
-    // objects as its calls are documented (docs/PS3.md, "Its cores")
-    { "ppu", REPORT_FROM_SPEC },
-    { "spu", REPORT_FROM_SPEC },
-    { "lv2", REPORT_FROM_SPEC },
+    // The PS3's own: the PPU's two hardware threads and the SPUs as the Power ISA's Book II, the
+    // Cell Broadband Engine Architecture and the SPU's instruction set define them, and lv2's
+    // objects as its calls are documented; a console ran them all on 2026-12-06 (HEN 4.92) and
+    // gave each of these answers, the one it did not give put right (docs/PS3.md, "Its cores")
+    { "ppu", REPORT_FROM_CONSOLE },
+    { "spu", REPORT_FROM_CONSOLE },
+    { "lv2", REPORT_FROM_CONSOLE },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },

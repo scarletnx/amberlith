@@ -96,11 +96,11 @@
     s, so a machine that never ends one fails, never hangs.
 
   A thread that never comes back from a branch or a halt is named in the case's line with the instruction it
-  was at, and the group is ended after 10 s. No console has run these yet: each answer is this program's
-  reading of the instruction set, `spec`. Left out on purpose: `dfceq`, `dfcgt`, `dfcmeq`, `dfcmgt` and
-  `dftsv`, which the instruction set's version 1.2 adds as optional and the console's Cell is not known to
-  have (GCC builds them only for `-march=celledp`, the PowerXCell 8i), so what the console answers them is a
-  console run's to say.
+  was at, and the group is ended after 10 s. Each answer is this program's reading of the instruction set,
+  and a console (HEN 4.92, 2026-12-06) gave every one: the lines say `console`. Left out on purpose: `dfceq`,
+  `dfcgt`, `dfcmeq`, `dfcmgt` and `dftsv`, which the instruction set's version 1.2 adds as optional (GCC
+  builds them only for `-march=celledp`, the PowerXCell 8i): the console's SPU has none of them, each stops
+  the thread as a word that is no instruction does, and the cases that ask that are not written yet.
 
 - **cpu**, on the processor and in every mode, since it needs no device. Three count
   leading zeros over the sixteen 8-bit, eight 16-bit and four 32-bit lanes of one vector register,
