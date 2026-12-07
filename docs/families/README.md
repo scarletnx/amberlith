@@ -19,7 +19,7 @@ judge no machine, so the last line leaves them out.
 | Category | Family | Suites | Cases | With a judge | Console | Driver | Reference | Emulator | Spec | Without one | Not yet known |
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | CPU and kernel | [The processor](Cpu.md) | 4 | 85 | 83 | 47 | 0 | 25 | 0 | 11 | 0 | 2 |
-| CPU and kernel | [Kernel](Kernel.md) | 5 | 58 | 46 | 18 | 0 | 21 | 0 | 7 | 8 | 4 |
+| CPU and kernel | [Kernel](Kernel.md) | 6 | 62 | 50 | 18 | 0 | 21 | 0 | 11 | 8 | 4 |
 | GPU and NVN | [Graphics](Graphics.md) | 44 | 869 | 751 | 0 | 0 | 158 | 0 | 593 | 118 | 0 |
 | GPU and NVN | [nvn](Nvn.md) | 1 | 225 | 210 | 0 | 13 | 0 | 0 | 197 | 9 | 6 |
 | GPU and NVN | [nvn2](Nvn2.md) | 1 | 34 | 31 | 0 | 5 | 0 | 0 | 26 | 3 | 0 |
@@ -37,7 +37,7 @@ judge no machine, so the last line leaves them out.
 | Input | [Pad](Pad.md) | 2 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Speed | [Pace](Pace.md) | 7 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 52 | 0 |
 | The judge and the tools | [The judge](Judge.md) | 3 | 879 | - | - | - | - | - | - | - | - |
-| **On a machine** | | **126** | **1861** | **1457** | **65** | **18** | **210** | **117** | **1047** | **317** | **87** |
+| **On a machine** | | **127** | **1865** | **1461** | **65** | **18** | **210** | **117** | **1051** | **317** | **87** |
 <!-- /counts -->
 
 - **[The judge](./Judge.md)** - selfcheck, support and reference, no hardware involved

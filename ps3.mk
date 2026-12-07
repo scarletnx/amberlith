@@ -32,7 +32,7 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The Cell's PPU with its FPU, as PSL1GHT's rules build every program
 ARCH    := -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections
 SOURCES := $(shell grep -v '^\#' source/portable.txt) ps3/platform_ps3.c ps3/frontend.c ps3/libc.c \
-           ps3/screen.c ps3/ppu.c ps3/lv2.c ps3/spu.c \
+           ps3/screen.c ps3/ppu.c ps3/lv2.c ps3/prx.c ps3/spu.c \
            newlib/printf.c
 # The spu suite's SPU program, embedded in the PPU's (bin2s), after the PPU's objects
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/spu/amberlith_spu.o
@@ -46,7 +46,7 @@ CFLAGS  := -std=gnu2x -O2 -g -Wall -Wextra -Werror -Wno-unused-parameter -MMD -M
 LDFLAGS := $(ARCH) -Wl,-Map,$(BUILD)/amberlith.map -L$(PS3DEV)/ppu/lib
 # The screens: the RSX and its display (rsx, gcm_sys), the video output and the XMB's calls
 # (sysutil), the pad (io)
-LIBS    := -lrsx -lgcm_sys -lio -lsysutil -lnet -lnetctl -lsysmodule -lpthread -lrt -llv2 -lm
+LIBS    := -lrsx -lgcm_sys -lresc -lio -lsysutil -lnet -lnetctl -lsysmodule -lpthread -lrt -llv2 -lm
 # The printf family through newlib/printf.c, which gives PSL1GHT's newlib the C99 size formats it
 # lacks
 WRAPS   := -Wl,--wrap=snprintf,--wrap=vsnprintf,--wrap=fprintf,--wrap=vfprintf,--wrap=printf

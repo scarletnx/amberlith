@@ -138,7 +138,8 @@ on loopback, brought up by `netInitialize` ([libc](families/Libc.md)). Then the 
 ([clocks](families/Clocks.md)): the time base, lv2's system and current time and the C library's clocks, counted
 against the RSX's vertical blanks (`gcmGetVBlankCount`), for which the family brings the display up as the screens do,
 at the rate of the mode the video output is in. Then the PS3's own suites over its cores ([Its cores](#its-cores)):
-ppu and spu in the cpu family, lv2 in the kernel family. Its RSX through PSL1GHT's `rsx` library, as the Vita's gxm
+ppu and spu in the cpu family, lv2 in the kernel family, and prx there too: a library of the firmware's own,
+the resolution converter, loaded through cellSysmodule as a game loads it ([kernel](families/Kernel.md#prx)). Its RSX through PSL1GHT's `rsx` library, as the Vita's gxm
 suite asks its GPU, is the next.
 
 The PPU is in order: it waits on what a desktop core hides. In PSL1GHT's newlib `floor` is a call of about 100 ns,

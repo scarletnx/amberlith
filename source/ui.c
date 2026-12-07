@@ -581,7 +581,7 @@ static const struct {
     { "fs", UI_FAMILY_FS },           { "sched", UI_FAMILY_KERNEL },
     { "svc", UI_FAMILY_KERNEL },      { "ctr-svc", UI_FAMILY_KERNEL },
     { "ppu", UI_FAMILY_CPU },        { "spu", UI_FAMILY_CPU },
-    { "lv2", UI_FAMILY_KERNEL },
+    { "lv2", UI_FAMILY_KERNEL },       { "prx", UI_FAMILY_KERNEL },
     { "pace-cpu", UI_FAMILY_PACE },   { "pace-code", UI_FAMILY_PACE },
     { "pace-mem", UI_FAMILY_PACE },
     { "pace-thread", UI_FAMILY_PACE }, { "pace-timer", UI_FAMILY_PACE },
