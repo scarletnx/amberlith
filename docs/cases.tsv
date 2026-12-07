@@ -883,6 +883,11 @@ reference	autotests: a float's decimal after its 8 hex digits is left out, any o
 reference	autotests: lines alike but for CRLF and floats' decimals are the same; other decimals count	judge	none	-	host,ps2,ps3
 reference	autotests: a different bit, an early end and a longer output are named at their line	judge	none	-	host,ps2,ps3
 reference	wimsy: a frame drawn and judged on every core is the frame one thread draws and judges	judge	none	-	host,ps3
+reference	spu: every instruction's rows and every branch's conditions give what tools/spu-expect.py works out apart	judge	none	-	host
+reference	spu: the reference gives each instruction's answer worked out by hand from its page	judge	none	-	host
+reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host
+reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host
+reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
