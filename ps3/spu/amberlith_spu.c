@@ -7,7 +7,8 @@
 // notification register, adds to a word of main memory with getllar and putllc beside the PPU's
 // lwarx and stwcx., and works out Wimsy's texels with the PPU's own code (source/wimsytexel.c).
 // For the instruction cases it runs the rows the PPU hands it through spu_ops.S, each instruction
-// alone in a stub, and that file's branches and halts (source/spuref.h lists them all).
+// alone in a stub, and that file's branches and halts (source/spuref.h lists them all); and it
+// ends as the group case asks.
 // Built by spu-gcc 9.5 (ps3.mk), whose C2x has no nullptr nor keyword alignas: C that both take.
 
 #include <spu_intrinsics.h>
@@ -289,6 +290,22 @@ static void Halts(uint64_t block, uint32_t index) {
     PutResult(block, index, SPUREF_HALT_COUNT, 0u, 0u);
 }
 
+/// Says it runs, then ends as @p how asks (spu_protocol.h): by its own exit, in main; by the
+/// group's exit once the PPU's word comes; or never by itself, waiting for a word nobody sends.
+static void Group(uint64_t block, uint32_t index, uint32_t how) {
+    PutResult(block, index, how, 0u, 0u);
+    if (how == SPU_GROUP_EACH_EXITS) {
+        return;
+    }
+    if (how == SPU_GROUP_ONE_ENDS_IT && index == SPU_GROUP_EXITER) {
+        (void)spu_read_signal1();
+        spu_thread_group_exit(SPU_GROUP_STATUS);
+    }
+    for (;;) {
+        (void)spu_read_signal2();
+    }
+}
+
 int main(uint64_t command, uint64_t block, uint64_t told) {
     // the thread's index, and the command's own number beside it (spu_protocol.h)
     const uint64_t index = told & 0xFFFFFFFFu;
@@ -320,6 +337,9 @@ int main(uint64_t command, uint64_t block, uint64_t told) {
         break;
     case SPU_COMMAND_HALTS:
         Halts(block, (uint32_t)index);
+        break;
+    case SPU_COMMAND_GROUP:
+        Group(block, (uint32_t)index, (uint32_t)extra);
         break;
     default:
         spu_thread_exit(SPU_EXIT_UNKNOWN);

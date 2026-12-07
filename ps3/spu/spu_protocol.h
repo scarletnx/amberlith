@@ -24,6 +24,7 @@
 #define SPU_COMMAND_OPS 7u
 #define SPU_COMMAND_BRANCHES 8u
 #define SPU_COMMAND_HALTS 9u
+#define SPU_COMMAND_GROUP 10u
 
 /// A thread's exit status: SPU_EXIT_DONE plus its index when it did its command
 #define SPU_EXIT_DONE 0x100
@@ -55,6 +56,16 @@
 #define SPU_OP_CHUNK 64u
 /// What a thread hands back of its branches: SPUREF_BRANCH_WORDS words in a line of its own
 #define SPU_BRANCH_BYTES 128u
+/// How SPU_COMMAND_GROUP's threads end, the command's number: each by its own exit; thread
+/// SPU_GROUP_EXITER by the group's exit with SPU_GROUP_STATUS, once the PPU's word reaches its
+/// first signal notification register, while the others wait for a word nobody sends; or none,
+/// all waiting so, until the PPU ends the group with SPU_GROUP_VALUE
+#define SPU_GROUP_EACH_EXITS 0u
+#define SPU_GROUP_ONE_ENDS_IT 1u
+#define SPU_GROUP_PPU_ENDS_IT 2u
+#define SPU_GROUP_EXITER 3u
+#define SPU_GROUP_STATUS 0x1234
+#define SPU_GROUP_VALUE 0x77
 
 /// The shared block, each part on a 128-byte line of its own: the threads' results (four words
 /// each, the first SPU_RESULT_MAGIC once written, or SPU_RESULT_PROGRESS with the step a thread

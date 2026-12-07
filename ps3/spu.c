@@ -15,7 +15,7 @@
 // gathers and sums, and the quadword shifts and rotates by a register and by an immediate, on rows
 // of operands the PPU hands each thread, every answer compared; the indirect branches' targets
 // and links and the conditional ones' rules; and the halt instructions whose condition does not
-// hold.
+// hold. Last, how a group's join says it ended, as lv2's calls are documented.
 // The mode word deterministic, one thread of one core, skips them all: their question is another
 // processor. Every wait has a time limit, after which the group is terminated and the case says
 // what came back, so a machine that never runs an SPU fails, never hangs; an lv2 call that refuses
@@ -61,6 +61,7 @@ typedef enum {
     SPU_CALL_GROUP_START,
     SPU_CALL_WRITE_MB,
     SPU_CALL_WRITE_SIGNAL,
+    SPU_CALL_GROUP_TERMINATE,
     SPU_CALL_GROUP_JOIN,
     SPU_CALL_EXIT_STATUS,
     SPU_CALL_GROUP_DESTROY,
@@ -76,6 +77,7 @@ static const char *const CALL_NAMES[SPU_CALLS] = {
     "sys_spu_thread_group_start",
     "sys_spu_thread_write_spu_mb",
     "sys_spu_thread_write_snr",
+    "sys_spu_thread_group_terminate",
     "sys_spu_thread_group_join",
     "sys_spu_thread_get_exit_status",
     "sys_spu_thread_group_destroy",
@@ -635,6 +637,113 @@ static void Halts(void) {
                SPU_THREADS, wrong, Said(said, sizeof(said)));
 }
 
+/// The group case's join, from a thread of its own (CoresRun's part 1) so that a group that
+/// never ends shows: part 0 ends the group as the case asks, and past the wait's limit by
+/// sys_spu_thread_group_terminate, whose cause the join then gives.
+static struct {
+    uint32_t how;
+    volatile uint32_t joined;
+    volatile uint32_t code;
+    volatile uint32_t cause;
+    volatile uint32_t status;
+} g_join;
+
+static void JoinWork(uint32_t part, [[maybe_unused]] void *context) {
+    if (part == 1u) {
+        u32 cause = 0;
+        u32 status = 0;
+        g_join.code = (uint32_t)sysSpuThreadGroupJoin(g_spu.group, &cause, &status);
+        g_join.cause = cause;
+        g_join.status = status;
+        __asm__ volatile("sync" ::: "memory");
+        g_join.joined = 1u;
+        return;
+    }
+    if (WaitResults()) {
+        if (g_join.how == SPU_GROUP_ONE_ENDS_IT) {
+            (void)Took(SPU_CALL_WRITE_SIGNAL,
+                       sysSpuThreadWriteSignal(g_spu.thread[SPU_GROUP_EXITER], 0u, 1u));
+        } else if (g_join.how == SPU_GROUP_PPU_ENDS_IT) {
+            (void)Took(SPU_CALL_GROUP_TERMINATE,
+                       sysSpuThreadGroupTerminate(g_spu.group, SPU_GROUP_VALUE));
+        }
+    }
+    const uint64_t start = Ps3TimeBase();
+    while (g_join.joined == 0u) {
+        if (Ps3TimeBase() - start > g_spu.wait_ticks) {
+            g_spu.timed_out = true;
+            (void)sysSpuThreadGroupTerminate(g_spu.group, 0);
+            break;
+        }
+    }
+}
+
+static void GroupEnds(void) {
+    static const char *const NAME =
+        "a group's join says how it ended: its threads' exits, a thread's exit of the group, or "
+        "the PPU's end of it";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    uint32_t cause[3] = { 0 };
+    uint32_t status[3] = { 0 };
+    uint32_t exited = 0;
+    uint32_t joined = 0;
+    uint32_t own = 0;
+    SpuCall refused = SPU_CALL_NONE;
+    uint32_t code = 0;
+    bool timed_out = false;
+    for (uint32_t how = SPU_GROUP_EACH_EXITS; how <= SPU_GROUP_PPU_ENDS_IT; ++how) {
+        g_join.how = how;
+        g_join.joined = 0u;
+        g_join.code = 0u;
+        g_join.cause = 0u;
+        g_join.status = 0u;
+        if (Start(SPU_COMMAND_GROUP, how)) {
+            own += CoresRun(2u, JoinWork, nullptr);
+            (void)Took(SPU_CALL_GROUP_JOIN, (s32)g_join.code);
+            joined += g_join.joined;
+            cause[how] = g_join.cause;
+            status[how] = g_join.status;
+            if (how == SPU_GROUP_EACH_EXITS) {
+                for (uint32_t i = 0; i < SPU_THREADS; ++i) {
+                    s32 exit = -1;
+                    if (Took(SPU_CALL_EXIT_STATUS, sysSpuThreadGetExitStatus(g_spu.thread[i], &exit))) {
+                        exited += exit == SPU_EXIT_DONE + (int32_t)i ? 1u : 0u;
+                    }
+                }
+            }
+            (void)Took(SPU_CALL_GROUP_DESTROY, sysSpuThreadGroupDestroy(g_spu.group));
+        }
+        // the first refusal and a wait that ran out, of the three groups
+        if (refused == SPU_CALL_NONE && g_spu.refused != SPU_CALL_NONE) {
+            refused = g_spu.refused;
+            code = g_spu.code;
+        }
+        timed_out = timed_out || g_spu.timed_out;
+    }
+    const bool right = cause[SPU_GROUP_EACH_EXITS] == SPU_THREAD_GROUP_JOIN_ALL_THREADS_EXIT &&
+                       exited == SPU_THREADS &&
+                       cause[SPU_GROUP_ONE_ENDS_IT] == SPU_THREAD_GROUP_JOIN_GROUP_EXIT &&
+                       status[SPU_GROUP_ONE_ENDS_IT] == SPU_GROUP_STATUS &&
+                       cause[SPU_GROUP_PPU_ENDS_IT] == SPU_THREAD_GROUP_JOIN_TERMINATED &&
+                       status[SPU_GROUP_PPU_ENDS_IT] == SPU_GROUP_VALUE;
+    char calls[80] = "";
+    if (refused != SPU_CALL_NONE) {
+        snprintf(calls, sizeof(calls), "; %s returned 0x%08x", CALL_NAMES[refused], (unsigned)code);
+    }
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT,
+               right && joined == 3u && refused == SPU_CALL_NONE && !timed_out,
+               "the threads' own exits: cause 0x%x, for 0x2, and %u of %u exit statuses; a thread's "
+               "exit of the group with 0x%x: cause 0x%x, for 0x1, and status 0x%x; the PPU's end of it "
+               "with 0x%x: cause 0x%x, for 0x4, and status 0x%x; %u of 3 joins came back, %u from a "
+               "thread of their own%s%s",
+               (unsigned)cause[0], (unsigned)exited, SPU_THREADS, (unsigned)SPU_GROUP_STATUS,
+               (unsigned)cause[1], (unsigned)status[1], (unsigned)SPU_GROUP_VALUE, (unsigned)cause[2],
+               (unsigned)status[2], (unsigned)joined, (unsigned)own,
+               timed_out ? ", and the PPU ended a group after waiting 10 s for its join" : "", calls);
+}
+
 void RunPs3Spu(void) {
     Dma();
     Mailbox();
@@ -653,4 +762,5 @@ void RunPs3Spu(void) {
          SPUREF_SHLQBII, SPUREF_ROTQMBYI);
     Branches();
     Halts();
+    GroupEnds();
 }
