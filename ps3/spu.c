@@ -10,6 +10,12 @@
 // case tells that apart from a write that blocks and from one refused as busy); adds to one word of main
 // memory with getllar and putllc while the PPU adds to it with lwarx and stwcx., none lost; and
 // works out its rows of Wimsy's floor texels with the PPU's own code, which must give the PPU's.
+// Then the SPU's own instructions, as the Synergistic Processor Unit Instruction Set Architecture
+// defines them (source/spuref.c is its reading, pinned by the reference suite): the masks,
+// gathers and sums, and the quadword shifts and rotates by a register and by an immediate, on rows
+// of operands the PPU hands each thread, every answer compared; the indirect branches' targets
+// and links and the conditional ones' rules; and the halt instructions whose condition does not
+// hold.
 // The mode word deterministic, one thread of one core, skips them all: their question is another
 // processor. Every wait has a time limit, after which the group is terminated and the case says
 // what came back, so a machine that never runs an SPU fails, never hangs; an lv2 call that refuses
@@ -31,6 +37,7 @@
 #include "reservation.h"
 #include "spu.h"
 #include "spu/spu_protocol.h"
+#include "spuref.h"
 #include "wimsyref.h"
 
 static const char *const SUITE = "spu";
@@ -89,6 +96,8 @@ static struct {
     uint32_t exited;
     bool timed_out;
     uint64_t wait_ticks;
+    /// One thread's answers to the instruction rows, read out of the block for the judge
+    uint8_t answers[SPU_OP_ROWS_MAX * 16u];
 } g_spu;
 
 static bool Took(SpuCall call, s32 code) {
@@ -149,8 +158,10 @@ static bool Setup(void) {
     return g_spu.setup == 1u;
 }
 
-/// A group of six threads of the SPU program, each told @p command, started -> whether it runs.
-static bool Start(uint32_t command) {
+/// A group of six threads of the SPU program, each told @p command and @p extra, the command's
+/// own number, which rides beside the thread's index in its third argument (spu_protocol.h),
+/// started -> whether it runs.
+static bool Start(uint32_t command, uint32_t extra) {
     g_spu.refused = SPU_CALL_NONE;
     g_spu.code = 0;
     g_spu.exited = 0;
@@ -173,7 +184,7 @@ static bool Start(uint32_t command) {
         sysSpuThreadAttribute attribute = { 0 };
         sysSpuThreadAttributeInitialize(attribute);
         sysSpuThreadAttributeName(attribute, THREAD);
-        sysSpuThreadArgument argument = { command, BlockAddress(), i, 0 };
+        sysSpuThreadArgument argument = { command, BlockAddress(), (uint64_t)extra << 32 | i, 0 };
         if (!Took(SPU_CALL_THREAD_INITIALIZE,
                   sysSpuThreadInitialize(&g_spu.thread[i], g_spu.group, i, &g_spu.image,
                                          &attribute, &argument))) {
@@ -243,7 +254,7 @@ static void Dma(void) {
     __asm__ volatile("sync" ::: "memory");
     uint32_t wrong = 0;
     uint32_t first = words;
-    if (Start(SPU_COMMAND_DMA)) {
+    if (Start(SPU_COMMAND_DMA, 0u)) {
         Finish(WaitResults());
         for (uint32_t i = 0; i < words; ++i) {
             const uint32_t in = *BlockWord(SPU_DMA_IN_AT + i * 4u);
@@ -278,7 +289,7 @@ static void Mailbox(void) {
         return;
     }
     uint32_t right = 0;
-    if (Start(SPU_COMMAND_MAILBOX)) {
+    if (Start(SPU_COMMAND_MAILBOX, 0u)) {
         // Round by round over the threads, each word tried again while the mailbox is full, up to
         // the wait's limit
         const uint64_t start = Ps3TimeBase();
@@ -312,7 +323,7 @@ static void Signal(void) {
         return;
     }
     uint32_t right = 0;
-    if (Start(SPU_COMMAND_SIGNAL)) {
+    if (Start(SPU_COMMAND_SIGNAL, 0u)) {
         // A word to every thread, then the wait until each said it read it, before the next: the
         // register holds one word in its overwrite mode
         const uint64_t start = Ps3TimeBase();
@@ -390,7 +401,7 @@ static void MailboxFull(void) {
     }
     memset((void *)&g_full, 0, sizeof g_full);
     uint32_t own = 0;
-    if (Start(SPU_COMMAND_MAILBOX_FULL)) {
+    if (Start(SPU_COMMAND_MAILBOX_FULL, 0u)) {
         // Four words thread 0 does not read yet, the fifth from the other thread, then go
         own = CoresRun(2u, FullWork, nullptr);
         Finish(WaitResults());
@@ -437,7 +448,7 @@ static void Atomic(void) {
     __asm__ volatile("sync" ::: "memory");
     uint32_t lost = 0;
     uint32_t ppu_failed = 0;
-    if (Start(SPU_COMMAND_ATOMIC)) {
+    if (Start(SPU_COMMAND_ATOMIC, 0u)) {
         for (uint32_t i = 0; i < SPU_PPU_ADDS; ++i) {
             ppu_failed += Ps3AddWord(counter, 1u);
         }
@@ -468,7 +479,7 @@ static void Texels(void) {
     uint32_t wrong = 0;
     uint32_t first_x = 0;
     uint32_t first_y = rows;
-    if (Start(SPU_COMMAND_TEXELS)) {
+    if (Start(SPU_COMMAND_TEXELS, 0u)) {
         Finish(WaitResults());
         for (uint32_t y = 0; y < rows; ++y) {
             for (uint32_t x = 0; x < SPU_TEXEL_SIDE; ++x) {
@@ -493,6 +504,137 @@ static void Texels(void) {
                (unsigned)first_x, (unsigned)first_y, Said(said, sizeof(said)));
 }
 
+/// The rows of the instructions @p first to @p last (source/spuref.h) handed to six threads, each
+/// of which runs every row through its instruction and puts RT back: every thread's answers held
+/// to the instruction set's.
+static void Rows(const char *name, uint32_t first, uint32_t last) {
+    if (!ReportStart(SUITE, name) || !SpusAsked(name)) {
+        return;
+    }
+    const uint32_t rows = SpuRefRows(first, last);
+    uint32_t right = 0;
+    char wrong[360] = "no thread's answers were judged";
+    if (rows <= SPU_OP_ROWS_MAX) {
+        for (uint32_t i = 0; i < rows; ++i) {
+            SpuRefRow row;
+            SpuRefRowAt(first, last, i, &row);
+            const uint32_t at = SPU_OPS_IN_AT + i * SPU_OP_ROW_BYTES;
+            *BlockWord(at) = row.op;
+            *BlockWord(at + 4u) = row.immediate;
+            *BlockWord(at + 8u) = 0u;
+            *BlockWord(at + 12u) = 0u;
+            for (uint32_t k = 0; k < 16u; ++k) {
+                g_spu.block[at + 16u + k] = row.a[k];
+                g_spu.block[at + 32u + k] = row.b[k];
+            }
+        }
+        memset((void *)(g_spu.block + SPU_OPS_OUT_AT), 0, SPU_THREADS * SPU_OP_ROWS_MAX * 16u);
+        __asm__ volatile("sync" ::: "memory");
+        if (Start(SPU_COMMAND_OPS, rows)) {
+            Finish(WaitResults());
+            for (uint32_t t = 0; t < SPU_THREADS; ++t) {
+                const volatile uint8_t *const answers =
+                    g_spu.block + SPU_OPS_OUT_AT + t * SPU_OP_ROWS_MAX * 16u;
+                for (uint32_t k = 0; k < rows * 16u; ++k) {
+                    g_spu.answers[k] = answers[k];
+                }
+                char said[320];
+                if (SpuRefJudgeRows(first, last, g_spu.answers, said, sizeof(said))) {
+                    ++right;
+                } else if (right == t) {
+                    // the rows a thread says it ran are the command's number as it reached it
+                    snprintf(wrong, sizeof(wrong), "thread %u, which says it ran %u rows: %s",
+                             (unsigned)t, (unsigned)Result(t, 1u), said);
+                }
+            }
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, name, CHECK_EXACT, AllEnded() && right == SPU_THREADS,
+               "%u of %u threads gave every one of the %u rows its answer (the block has room for "
+               "%u); %s; %s",
+               (unsigned)right, SPU_THREADS, (unsigned)rows, SPU_OP_ROWS_MAX, wrong,
+               Said(said, sizeof(said)));
+}
+
+/// What a thread at its branches or its halts last said: whether it came to their end, and
+/// either way the step in its result's second word, nought for one that said nothing.
+static bool Came(uint32_t index, uint32_t *step) {
+    const uint32_t state = Result(index, 0u);
+    *step = state == SPU_RESULT_MAGIC || state == SPU_RESULT_PROGRESS ? Result(index, 1u) : 0u;
+    return state == SPU_RESULT_MAGIC;
+}
+
+static void Branches(void) {
+    static const char *const NAME =
+        "an SPU's indirect branches land at their target less the bits it does not read, and bisl "
+        "leaves its link";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    memset((void *)(g_spu.block + SPU_BRANCHES_AT), 0, SPU_THREADS * SPU_BRANCH_BYTES);
+    __asm__ volatile("sync" ::: "memory");
+    uint32_t right = 0;
+    char wrong[440] = "no thread's branches were judged";
+    if (Start(SPU_COMMAND_BRANCHES, 0u)) {
+        Finish(WaitResults());
+        for (uint32_t t = 0; t < SPU_THREADS; ++t) {
+            char said[400];
+            uint32_t step;
+            bool passed = false;
+            if (Came(t, &step)) {
+                uint32_t words[SPUREF_BRANCH_WORDS];
+                for (uint32_t k = 0; k < SPUREF_BRANCH_WORDS; ++k) {
+                    words[k] = *BlockWord(SPU_BRANCHES_AT + t * SPU_BRANCH_BYTES + k * 4u);
+                }
+                passed = SpuRefJudgeBranches(words, said, sizeof(said));
+            } else {
+                char at[120];
+                snprintf(said, sizeof(said), "never came back from %s",
+                         SpuRefBranchStep(step, at, sizeof(at)));
+            }
+            if (passed) {
+                ++right;
+            } else if (right == t) {
+                snprintf(wrong, sizeof(wrong), "thread %u: %s", (unsigned)t, said);
+            }
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && right == SPU_THREADS,
+               "%u of %u threads branched as the instruction set says; %s; %s", (unsigned)right,
+               SPU_THREADS, wrong, Said(said, sizeof(said)));
+}
+
+static void Halts(void) {
+    static const char *const NAME =
+        "an SPU goes past heq, hgt, hlgt and their immediate forms when the condition does not hold";
+    if (!ReportStart(SUITE, NAME) || !SpusAsked(NAME)) {
+        return;
+    }
+    uint32_t right = 0;
+    char wrong[280] = "no thread's halts were judged";
+    if (Start(SPU_COMMAND_HALTS, 0u)) {
+        Finish(WaitResults());
+        for (uint32_t t = 0; t < SPU_THREADS; ++t) {
+            char said[240];
+            uint32_t passed;
+            // a thread that came to the end went past them all; one that did not, past as many as
+            // it said before the one it stopped at
+            (void)Came(t, &passed);
+            if (SpuRefJudgeHalts(passed, said, sizeof(said))) {
+                ++right;
+            } else if (right == t) {
+                snprintf(wrong, sizeof(wrong), "thread %u %s", (unsigned)t, said);
+            }
+        }
+    }
+    char said[200];
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, AllEnded() && right == SPU_THREADS,
+               "%u of %u threads went past every halt instruction; %s; %s", (unsigned)right,
+               SPU_THREADS, wrong, Said(said, sizeof(said)));
+}
+
 void RunPs3Spu(void) {
     Dma();
     Mailbox();
@@ -500,4 +642,15 @@ void RunPs3Spu(void) {
     MailboxFull();
     Atomic();
     Texels();
+    Rows("fsmb, fsmh, fsm and fsmbi make an SPU's masks, gbb, gbh and gb gather its lanes' "
+         "rightmost bits and sumb sums its bytes",
+         SPUREF_FSMB, SPUREF_FSMBI);
+    Rows("an SPU's quadword shifts and rotates by a register read their count from the bits the "
+         "instruction set names",
+         SPUREF_SHLQBI, SPUREF_ROTQMBYBI);
+    Rows("an SPU's quadword shifts and rotates by an immediate read their count from the bits of "
+         "I7 the instruction set names",
+         SPUREF_SHLQBII, SPUREF_ROTQMBYI);
+    Branches();
+    Halts();
 }
