@@ -5,17 +5,14 @@
 </p>
 
 A test suite for consoles and their emulators, one engine built for each machine: the Switch (an NRO, an ExeFS for
-the Switch 2, a mod a game loads), Android, the Vita, the 3DS, the DS, the GBA, the PS3, the PS2 and the PS1. Every case
-works out the answer it expects, checks the one it got, and writes it to a report that can be compared between two
-machines: a console and an emulator, or two builds of one emulator. No case needs a person to look at the screen.
+the Switch 2, a mod a game loads), Android, the Vita, the 3DS, the DS, the GBA, the PS3, the PS2, the PS1 and the
+GameCube. Every case works out the answer it expects, checks the one it got, and writes it to a report that can be
+compared between two machines: a console and an emulator, or two builds of one emulator. No case needs a person to
+look at the screen.
 Beside its own cases it runs consoles' own test suites, ported, judged by what the console printed
 ([Autotests](docs/Autotests.md)).
 
 ## Quick start
-
-The newest version is on [its release](https://github.com/scarletnx/amberlith/releases/latest), as
-`amberlith-<version>.nro`, and the newest nightly on
-[nightly](https://github.com/scarletnx/amberlith/releases/tag/nightly) ([Releases](docs/Releases.md)).
 
 Every machine's build is on [the release](https://github.com/scarletnx/amberlith/releases/latest), and the newest
 nightly on [nightly](https://github.com/scarletnx/amberlith/releases/tag/nightly) ([Releases](docs/Releases.md)), each
@@ -34,6 +31,7 @@ file with its `.sha256`:
 | PS3 | `amberlith-<version>.self`, `.pkg`, `amberlith-ps3-<version>.iso` | custom firmware, or an emulator such as xspe; the ISO boots as a disc | [PS3](docs/PS3.md) |
 | PS2 | `amberlith-ps2-<version>.elf`, `amberlith-ps2-<version>.iso` | ps2link or a loader, or an emulator; the ISO boots as a disc | [PS2](docs/PS2.md) |
 | PS1 | `amberlith-ps1-<version>.exe`, `amberlith-ps1-disc-<version>.zip` (CUE/BIN) | a loader, or an emulator; the CUE boots as a disc | [PS1](docs/PS1.md) |
+| GameCube | `amberlith-gc-<version>.dol` | a loader such as Swiss, or an emulator such as xspe | [GameCube](docs/GameCube.md) |
 
 Without a mode file the start screen asks what to run, and its L and R open the browser, where a person runs a suite,
 a single case or a demo at a time ([The browser](docs/UI.md)); `sdmc:/amberlith/mode` chooses instead
@@ -58,6 +56,7 @@ make -f gba.mk                        # the GBA ROM, the same way (docs/GBA.md)
 make -f ps3.mk                        # the SELF and its package, with PS3DEV set (docs/PS3.md)
 make -f ps2.mk                        # the ELF, with PS2DEV and PS2SDK set (docs/PS2.md)
 make -f ps1.mk PS1_TOOLCHAIN=...      # the EXE, with a mipsel toolchain (docs/PS1.md)
+make -f gc.mk                         # the DOL, with DEVKITPRO set and devkitPPC in it (docs/GameCube.md)
 make -f ounce.mk                      # the Switch 2 ExeFS, with DEVKITPRO set (docs/Ounce.md)
 make -f mod.mk                        # the mod a game loads, the same way (docs/Mod.md)
 make run EMULATOR=/path/to/emulator   # a quick run, started again after a crash
