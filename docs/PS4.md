@@ -71,7 +71,8 @@ vertical blanks: the video out's are the next.
 ### Its cores
 
 A program on the PS4 runs on the cores of the APU's eight the system lets it have, so the frontend asks the system
-which (`sched_getaffinity`, libkernel's `cpuset_getaffinity` under the C library) and names that many
+which (libkernel's `cpuset_getaffinity`, FreeBSD's, for the process; OpenOrbis's musl answers ENOSYS to
+`sched_getaffinity`) and names that many
 (`cores` in its `RunnerFrontend`, [The cores](Frontends.md#the-cores)): every case the engine can share out is shared
 over them. The report says how many it was given, or the errno of a refusal, with which the cases spread nothing.
 
