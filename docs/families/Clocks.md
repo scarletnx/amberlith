@@ -126,6 +126,11 @@ pass. A console's run of the case gives the reference.
 | 3DS | `osGetTime` | counter | 1000 | 1 | milliseconds since 1900 (`3ds/os.h`) |
 | 3DS | `clock_gettime`, `time()` | | 1000000000; 1 | no reference; 1 | POSIX |
 | 3DS | GSP's VBlank0 event, the beat | | no reference | | counted by `gspSetEventCallback`; no document read here gives the top screen's refresh |
+| PS4 | `clock_gettime(CLOCK_MONOTONIC)`, first | counter | 1000000000 | no reference | POSIX's nanoseconds, over libkernel's (OpenOrbis's musl) |
+| PS4 | `clock_gettime(CLOCK_REALTIME)`, `time()` | | 1000000000; 1 | no reference; 1 | POSIX |
+| PS4 | `sceKernelReadTsc` | counter | no reference | no reference | the Jaguar's time-stamp counter; `sceKernelGetTscFrequency` reports its rate |
+| PS4 | `sceKernelGetProcessTimeCounter` | counter | no reference | no reference | `sceKernelGetProcessTimeCounterFrequency` reports its rate |
+| PS4 | `sceKernelGetProcessTime` | counter | no reference | no reference | no public document read here gives its unit |
 | PS3 | `mftb`, first | counter | 79800000 | 1 | `sys_time_get_timebase_frequency` on a console, 0x4c1a6c0 (ps3autotests, `tests/lv2/sys_time/sys_time.expected`); the Power ISA's time base, incremented periodically; `sys_time_get_timebase_frequency` reports it |
 | PS3 | `sys_time_get_system_time` | counter | no reference | no reference | no public document read here gives its unit |
 | PS3 | `sys_time_get_current_time` | counter | 1000000000 | no reference | its seconds and nanoseconds (PSL1GHT's `sysGetCurrentTime`) |
@@ -153,6 +158,7 @@ pass. A console's run of the case gives the reference.
 | GameCube | the video interface's retrace interrupt, the beat | | 60000 / 1001, or 50 on PAL | | libogc's post-retrace callback, one a field; ITU-R BT.601's NTSC and PAL field rates |
 
 The host has no display: its counters are judged against each other and the date, not against a vertical blank. The
+PS4 lists no vertical blank yet, so its counters are judged the same way until its video out's is listed. The
 Vita lists none yet: VitaSDK's headers give no unit for `sceKernelGetProcessTimeWide` or `sceRtcGetCurrentTick` (the
 second's rate only reported, by `sceRtcGetTickResolution`), so it has no first source with a documented rate.
 Android, the Switch 2 build and the mod list none either.
