@@ -5,8 +5,8 @@
 </p>
 
 A test suite for consoles and their emulators, one engine built for each machine: the Switch (an NRO, an ExeFS for
-the Switch 2, a mod a game loads), Android, the Vita, the 3DS, the DS, the GBA, the PS3, the PS2, the PS1 and the
-GameCube. Every case works out the answer it expects, checks the one it got, and writes it to a report that can be
+the Switch 2, a mod a game loads), Android, the Vita, the 3DS, the DS, the GBA, the PS4, the PS3, the PS2, the PS1
+and the GameCube. Every case works out the answer it expects, checks the one it got, and writes it to a report that can be
 compared between two machines: a console and an emulator, or two builds of one emulator. No case needs a person to
 look at the screen.
 Beside its own cases it runs consoles' own test suites, ported, judged by what the console printed
@@ -53,6 +53,7 @@ make -f vita.mk                       # the VPK, with VITASDK set (docs/Vita.md)
 make -f 3ds.mk                        # the 3DSX, with DEVKITPRO set and devkitARM in it (docs/3DS.md)
 make -f nds.mk                        # the NDS, the same way (docs/DS.md)
 make -f gba.mk                        # the GBA ROM, the same way (docs/GBA.md)
+make -f ps4.mk                        # the eboot.bin, with OO_PS4_TOOLCHAIN set (docs/PS4.md)
 make -f ps3.mk                        # the SELF and its package, with PS3DEV set (docs/PS3.md)
 make -f ps2.mk                        # the ELF, with PS2DEV and PS2SDK set (docs/PS2.md)
 make -f ps1.mk PS1_TOOLCHAIN=...      # the EXE, with a mipsel toolchain (docs/PS1.md)

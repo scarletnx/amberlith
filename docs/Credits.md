@@ -21,6 +21,10 @@
 - **libogc**, https://github.com/devkitPro/libogc: the GameCube's library (`gc.mk`), as devkitPro's devkitPPC
   container holds it. zlib licence, in its `LICENSE`. Its sources are what the GameCube's gchw suite reads the
   hardware's registers from.
+- **OpenOrbis PS4 Toolchain**, https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain: the headers, the libraries'
+  stubs, the link script, `crt1.o` and `create-fself` the PS4 frontend builds with (`ps4.mk`), its release v0.5.4.
+  GPL-3.0, in its `LICENSE`. The C library it links in is its fork of musl, https://github.com/OpenOrbis/musl, under
+  musl's MIT licence.
 - **PSL1GHT**, https://github.com/ps3dev/PSL1GHT, and **ps3toolchain**, https://github.com/ps3dev/ps3toolchain:
   the PS3's library and the PPU's toolchain the PS3 frontend builds with (`ps3.mk`), as ps3dev's release of
   2026-11-16 (https://github.com/ps3dev/ps3dev) holds them. PSL1GHT under the MIT licence, in its `LICENSE`
