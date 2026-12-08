@@ -412,7 +412,8 @@ class Publish(unittest.TestCase):
             f"`sha256sum -c {name['nro']}.sha256 {name['apk']}.sha256 {name['vpk']}.sha256 {name['3dsx']}.sha256 "
             f"{name['nds']}.sha256 {name['gba']}.sha256 {name['self']}.sha256 {name['pkg']}.sha256 "
             f"{name['ps3iso']}.sha256 {name['ps2']}.sha256 {name['ps2iso']}.sha256 {name['ps1']}.sha256 "
-            f"{name['ps1disc']}.sha256 {name['gc']}.sha256 {name['ounce']}.sha256 {name['mod']}.sha256`",
+            f"{name['ps1disc']}.sha256 {name['gc']}.sha256 {name['ps4']}.sha256 {name['ounce']}.sha256 "
+            f"{name['mod']}.sha256`",
             body,
         )
         self.assertIn(f"- \\[ci\\] its title ([#5](https://github.com/{REPO}/pull/5))", body)
@@ -712,9 +713,10 @@ class Publish(unittest.TestCase):
         self.assertIn("/releases/download/v0.2.0/amberlith-ps1-0.2.0.exe", message["fields"][11]["value"])
         self.assertIn("/releases/download/v0.2.0/amberlith-ps1-disc-0.2.0.zip", message["fields"][12]["value"])
         self.assertIn("/releases/download/v0.2.0/amberlith-gc-0.2.0.dol", message["fields"][13]["value"])
-        self.assertIn("/releases/download/v0.2.0/amberlith-ounce-0.2.0.zip", message["fields"][14]["value"])
-        self.assertIn("/releases/download/v0.2.0/amberlith-mod-0.2.0.zip", message["fields"][15]["value"])
-        self.assertIn("/compare/v0.1.0...v0.2.0", message["fields"][17]["value"])
+        self.assertIn("/releases/download/v0.2.0/amberlith-ps4-0.2.0.bin", message["fields"][14]["value"])
+        self.assertIn("/releases/download/v0.2.0/amberlith-ounce-0.2.0.zip", message["fields"][15]["value"])
+        self.assertIn("/releases/download/v0.2.0/amberlith-mod-0.2.0.zip", message["fields"][16]["value"])
+        self.assertIn("/compare/v0.1.0...v0.2.0", message["fields"][18]["value"])
         self.assertIn(hashlib.sha256(NRO).hexdigest(), message["description"])
         self.assertEqual(posts[0]["body"]["allowed_mentions"], {"parse": []})
         # its build again: the files replaced, nothing said twice
