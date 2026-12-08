@@ -637,6 +637,62 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # The PS4's eboot.bin (docs/PS4.md) with the OpenOrbis PS4 Toolchain's release v0.5.4, held to its hash: its headers,
+  # its musl, libkernel's stub and create-fself; the runner's clang and lld, LLVM 18 or newer, compile and link it. A
+  # newer release is a change of its own, as the NRO's image is
+  ps4:
+    name: PS4 eboot (OpenOrbis)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      OPENORBIS_URL: https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+      OPENORBIS_SHA256: 3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526
+    steps:
+      # The commit itself and its whole history, for the version tags the build describes itself from, as the NRO's
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - name: Name the builds
+        id: name
+        run: |
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || { echo "::error::VERSION holds \"$version\", not a version"; exit 1; }
+          echo "stem=$version-${SHA::7}" >> "$GITHUB_OUTPUT"
+      # The release unpacks as OpenOrbis/PS4Toolchain; clang and lld from the runner's packages, their versions said
+      - name: Install OpenOrbis, clang and lld
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/openorbis.tar.gz" "$OPENORBIS_URL"
+          echo "$OPENORBIS_SHA256  $RUNNER_TEMP/openorbis.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP"
+          echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+          sudo apt-get install -y -q clang lld > /dev/null
+          clang --version | head -n 1
+          ld.lld --version
+          major=$(clang -dumpversion | cut -d. -f1)
+          [ "$major" -ge 18 ] || { echo "::error::clang $major is older than LLVM 18, which ps4.mk asks for"; exit 1; }
+      - name: Build the eboot
+        run: make -f ps4.mk -j"$(nproc)"
+      # The program names this commit, clean, as the NRO's version.h does: what a report from it opens with; and the
+      # eboot is a fake SELF with the PS4's magic, as create-fself writes it
+      - name: Check the eboot names its commit
+        run: |
+          set -euo pipefail
+          hash=$(git describe --always --dirty --abbrev=7 --exclude='*')
+          case $hash in ''|*-dirty) echo "::error::the build names its commit \"$hash\""; exit 1 ;; esac
+          magic=$(head -c 4 build-ps4/eboot.bin | od -An -tx1 | tr -d ' \n')
+          [ "$magic" = 4f153d1d ] || { echo "::error::eboot.bin is no PS4 SELF: it starts $magic"; exit 1; }
+          grep -aq "$hash" build-ps4/amberlith.elf || { echo "::error::amberlith.elf does not name $hash"; exit 1; }
+          cp build-ps4/eboot.bin "amberlith-ps4-${{ steps.name.outputs.stem }}.bin"
+      # Not zipped: the artifact is the eboot itself, named after it
+      - uses: actions/upload-artifact@v7
+        with:
+          path: amberlith-ps4-${{ steps.name.outputs.stem }}.bin
+          archive: false
+          if-no-files-found: error
+
   # The judge, the screens and the tools' tests on the machine itself (docs/Build.md), and the tests of
   # .github/scripts: a nightly is published only when they pass
   # The GameCube's DOL (docs/GameCube.md) in devkitPro's devkitPPC container, held to its digest: devkitPPC's GCC
@@ -698,14 +754,14 @@ jobs:
       - name: Run them
         run: make -f host.mk -j"$(nproc)" host-run
 
-  # A pull request's NRO, APK, VPK, 3DSX, NDS, GBA ROM, SELF and package, linked from a comment on it that each run
+  # A pull request's NRO, APK, VPK, 3DSX, NDS, GBA ROM, SELF and package, PS4 eboot, linked from a comment on it that each run
   # rewrites, as soon as they are built (.github/scripts/pr-builds.sh). A pull request from a fork gets a token that may not write, so it gets none
   links:
     name: Links to the builds
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    needs: [nro, apk, vpk, three-ds, nds, gba, ps3, ps2, ps1, gc]
+    needs: [nro, apk, vpk, three-ds, nds, gba, ps3, ps2, ps1, gc, ps4]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

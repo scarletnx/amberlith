@@ -102,6 +102,7 @@ class NightlyNotes(unittest.TestCase):
                 "ps1": "amberlith-ps1-0.18.0.exe",
                 "ps1disc": "amberlith-ps1-disc-0.18.0.zip",
                 "gc": "amberlith-gc-0.18.0.dol",
+                "ps4": "amberlith-ps4-0.18.0.bin",
                 "ounce": "amberlith-ounce-0.18.0.zip",
                 "mod": "amberlith-mod-0.18.0.zip",
             },
@@ -123,6 +124,7 @@ class NightlyNotes(unittest.TestCase):
                 "ps1": "amberlith-ps1-0.18.0-0123abc.exe",
                 "ps1disc": "amberlith-ps1-disc-0.18.0-0123abc.zip",
                 "gc": "amberlith-gc-0.18.0-0123abc.dol",
+                "ps4": "amberlith-ps4-0.18.0-0123abc.bin",
                 "ounce": "amberlith-ounce-0.18.0-0123abc.zip",
                 "mod": "amberlith-mod-0.18.0-0123abc.zip",
             },
@@ -150,6 +152,7 @@ class NightlyNotes(unittest.TestCase):
             nightly.Built("ps1", NAMES["ps1"], 600_000, "de" * 32),
             nightly.Built("ps1disc", NAMES["ps1disc"], 700_000, "c3" * 32),
             nightly.Built("gc", NAMES["gc"], 450_000, "e4" * 32),
+            nightly.Built("ps4", NAMES["ps4"], 2_300_000, "f5" * 32),
             nightly.Built("ounce", NAMES["ounce"], 650_000, "cd" * 32),
             nightly.Built("mod", NAMES["mod"], 210_000, "ef" * 32),
         ]
@@ -176,6 +179,7 @@ class NightlyNotes(unittest.TestCase):
                 NAMES["ps1"],
                 NAMES["ps1disc"],
                 NAMES["gc"],
+                NAMES["ps4"],
                 ounce,
                 mod,
             ],
@@ -184,7 +188,7 @@ class NightlyNotes(unittest.TestCase):
             f"`sha256sum -c {NRO}.sha256 {NAMES['apk']}.sha256 {NAMES['vpk']}.sha256 {NAMES['3dsx']}.sha256 "
             f"{NAMES['nds']}.sha256 {NAMES['gba']}.sha256 {NAMES['self']}.sha256 {NAMES['pkg']}.sha256 "
             f"{NAMES['ps3iso']}.sha256 {NAMES['ps2']}.sha256 {NAMES['ps2iso']}.sha256 {NAMES['ps1']}.sha256 "
-            f"{NAMES['ps1disc']}.sha256 {NAMES['gc']}.sha256 {ounce}.sha256 {mod}.sha256` beside them checks them all.",
+            f"{NAMES['ps1disc']}.sha256 {NAMES['gc']}.sha256 {NAMES['ps4']}.sha256 {ounce}.sha256 {mod}.sha256` beside them checks them all.",
             text,
         )
         self.assertIn(f"| [{NAMES['vpk']}]({WHERE}/{NAMES['vpk']}) | 2.4 MB | `{'ab' * 32}` |", text)
@@ -221,6 +225,10 @@ class NightlyNotes(unittest.TestCase):
         self.assertIn(f"{NAMES['gc']} {nightly.RUNS['gc']}", text)
         self.assertIn(f"[GameCube.md]({URL}/blob/{self.sha}/docs/GameCube.md)", text)
         self.assertIn("- The GameCube's DOL was built in the devkitPPC container .github/workflows/build.yml names", text)
+        self.assertIn(f"| [{NAMES['ps4']}]({WHERE}/{NAMES['ps4']}) | 2.3 MB | `{'f5' * 32}` |", text)
+        self.assertIn(f"{NAMES['ps4']} {nightly.RUNS['ps4']}", text)
+        self.assertIn(f"[PS4.md]({URL}/blob/{self.sha}/docs/PS4.md)", text)
+        self.assertIn("- The PS4's eboot was built with the OpenOrbis PS4 Toolchain's release", text)
         for kind, size, digest in (("ps3iso", "1.9", "a1"), ("ps2iso", "1.1", "b2"), ("ps1disc", "0.7", "c3")):
             self.assertIn(f"| [{NAMES[kind]}]({WHERE}/{NAMES[kind]}) | {size} MB | `{digest * 32}` |", text)
             self.assertIn(f"{NAMES[kind]} {nightly.RUNS[kind]}", text)
