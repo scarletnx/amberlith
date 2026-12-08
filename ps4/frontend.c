@@ -5,15 +5,15 @@
 // from /data/amberlith, the folder a homebrew program may write, with the PS4's steps: the judge,
 // then the libc family whole, the C library (OpenOrbis's musl over libkernel), its threads and
 // clock and libkernel's sockets on loopback, then the clocks. Its cores are the ones the system lets
-// the program run on, as it answers. No screens yet: a run leaves when its report is closed,
+// the program run on, as libkernel answers. No screens yet: a run leaves when its report is closed,
 // whatever the mode file says.
 
-// sched_getaffinity and CPU_COUNT, which ISO C leaves out; setenv
-#define _GNU_SOURCE
+// setenv, which ISO C leaves out
+#define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
 #include <pthread.h>
-#include <sched.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,26 +68,38 @@ static struct {
     },
 };
 
+/// FreeBSD's cpuset_getaffinity, which libkernel exports (OpenOrbis's musl answers ENOSYS to
+/// sched_getaffinity): the process's set, CPU_LEVEL_WHICH and CPU_WHICH_PID of the current one, in
+/// FreeBSD 9's cpuset_t of 128 bits, the most its kernel takes.
+int cpuset_getaffinity(int level, int which, int64_t id, size_t size, uint64_t *mask);
+#define PS4_CPU_LEVEL_WHICH 3
+#define PS4_CPU_WHICH_PID 2
+
 /// The cores the system lets the program run on, as its affinity says: the Jaguar's eight less
 /// those the system keeps. A refusal leaves nought, so the cases spread nothing, which the report
 /// says with the errno.
 static void AskCores(void) {
-    cpu_set_t set;
-    CPU_ZERO(&set);
-    if (sched_getaffinity(0, sizeof(set), &set) != 0) {
+    uint64_t mask[2] = {0};
+    if (cpuset_getaffinity(PS4_CPU_LEVEL_WHICH, PS4_CPU_WHICH_PID, -1, sizeof(mask), mask) != 0) {
         g_frontend_ps4.cores_errno = errno;
         return;
     }
-    g_frontend_ps4.frontend.cores = (uint32_t)CPU_COUNT(&set);
+    uint32_t cores = 0;
+    for (size_t i = 0; i < 2u; ++i) {
+        for (uint64_t bits = mask[i]; bits != 0u; bits &= bits - 1u) {
+            ++cores;
+        }
+    }
+    g_frontend_ps4.frontend.cores = cores;
 }
 
 static void NoteCores(void) {
     if (g_frontend_ps4.frontend.cores == 0u) {
-        ReportNote("ps4: sched_getaffinity failed with errno %d (%s), so the cases spread their work "
+        ReportNote("ps4: cpuset_getaffinity failed with errno %d (%s), so the cases spread their work "
                    "over no cores of their own",
                    g_frontend_ps4.cores_errno, strerror(g_frontend_ps4.cores_errno));
     } else {
-        ReportNote("ps4: the system lets the program run on %lu cores (sched_getaffinity)",
+        ReportNote("ps4: the system lets the program run on %lu cores (cpuset_getaffinity)",
                    (unsigned long)g_frontend_ps4.frontend.cores);
     }
 }
