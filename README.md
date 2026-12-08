@@ -28,6 +28,7 @@ file with its `.sha256`:
 | 3DS | `amberlith-<version>.3dsx` | the Homebrew Launcher, or a 3DS emulator | [3DS](docs/3DS.md) |
 | DS | `amberlith-<version>.nds` | a card's menu, or a DS emulator | [DS](docs/DS.md) |
 | GBA | `amberlith-<version>.gba` | a flash cartridge, or mGBA; the report read from the log or the save | [GBA](docs/GBA.md) |
+| PS4 | `amberlith-ps4-<version>.bin` (its `eboot.bin`) | a loader that starts an `eboot.bin`, or an emulator such as xspe | [PS4](docs/PS4.md) |
 | PS3 | `amberlith-<version>.self`, `.pkg`, `amberlith-ps3-<version>.iso` | custom firmware, or an emulator such as xspe; the ISO boots as a disc | [PS3](docs/PS3.md) |
 | PS2 | `amberlith-ps2-<version>.elf`, `amberlith-ps2-<version>.iso` | ps2link or a loader, or an emulator; the ISO boots as a disc | [PS2](docs/PS2.md) |
 | PS1 | `amberlith-ps1-<version>.exe`, `amberlith-ps1-disc-<version>.zip` (CUE/BIN) | a loader, or an emulator; the CUE boots as a disc | [PS1](docs/PS1.md) |
