@@ -4,9 +4,9 @@
 // The PS4's frontend (docs/Frontends.md, docs/PS4.md): the engine as the other frontends run it,
 // from /data/amberlith, the folder a homebrew program may write, with the PS4's steps: the judge,
 // then the libc family whole, the C library (OpenOrbis's musl over libkernel), its threads and
-// clock and libkernel's sockets on loopback, then the clocks. Its cores are the ones the system lets
-// the program run on, as libkernel answers. No screens yet: a run leaves when its report is closed,
-// whatever the mode file says.
+// clock and libkernel's sockets on loopback, then the clocks. Its cores are the ones the system
+// lets the program run on, as libkernel answers. No screens yet: a run leaves when its report is
+// closed, whatever the mode file says.
 
 // setenv, which ISO C leaves out
 #define _POSIX_C_SOURCE 200809L
@@ -51,8 +51,11 @@ static const RunnerStep STEPS[] = {
 static struct {
     RunnerFrontend frontend;
     Runner runner;
-    // The errno of the system's refusal when asked for the program's cores, for the report
+    // Whether the system refused when asked for the program's cores, with the errno, or the set it
+    // answered, for the report
+    bool cores_refused;
     int cores_errno;
+    uint64_t cores_mask[2];
     // What the run's thread hands main to exit with: the failed cases, or 1 when it could not start
     int failed;
 } g_frontend_ps4 = {
@@ -79,8 +82,10 @@ int cpuset_getaffinity(int level, int which, int64_t id, size_t size, uint64_t *
 /// those the system keeps. A refusal leaves nought, so the cases spread nothing, which the report
 /// says with the errno.
 static void AskCores(void) {
-    uint64_t mask[2] = {0};
-    if (cpuset_getaffinity(PS4_CPU_LEVEL_WHICH, PS4_CPU_WHICH_PID, -1, sizeof(mask), mask) != 0) {
+    uint64_t *const mask = g_frontend_ps4.cores_mask;
+    const size_t size = sizeof(g_frontend_ps4.cores_mask);
+    if (cpuset_getaffinity(PS4_CPU_LEVEL_WHICH, PS4_CPU_WHICH_PID, -1, size, mask) != 0) {
+        g_frontend_ps4.cores_refused = true;
         g_frontend_ps4.cores_errno = errno;
         return;
     }
@@ -94,13 +99,19 @@ static void AskCores(void) {
 }
 
 static void NoteCores(void) {
-    if (g_frontend_ps4.frontend.cores == 0u) {
-        ReportNote("ps4: cpuset_getaffinity failed with errno %d (%s), so the cases spread their work "
-                   "over no cores of their own",
+    const unsigned long long low = (unsigned long long)g_frontend_ps4.cores_mask[0];
+    const unsigned long long high = (unsigned long long)g_frontend_ps4.cores_mask[1];
+    if (g_frontend_ps4.cores_refused) {
+        ReportNote("ps4: cpuset_getaffinity failed with errno %d (%s), so the cases spread their "
+                   "work over no cores of their own",
                    g_frontend_ps4.cores_errno, strerror(g_frontend_ps4.cores_errno));
+    } else if (g_frontend_ps4.frontend.cores == 0u) {
+        ReportNote("ps4: cpuset_getaffinity answered an empty set, so the cases spread their work "
+                   "over no cores of their own");
     } else {
-        ReportNote("ps4: the system lets the program run on %lu cores (cpuset_getaffinity)",
-                   (unsigned long)g_frontend_ps4.frontend.cores);
+        ReportNote("ps4: the system lets the program run on %lu cores, the set 0x%llx%016llx "
+                   "(cpuset_getaffinity)",
+                   (unsigned long)g_frontend_ps4.frontend.cores, high, low);
     }
 }
 
