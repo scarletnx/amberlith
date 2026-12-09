@@ -12,6 +12,7 @@
   * [Its cores](#its-cores)
   * [Its disc](#its-disc)
 * [Where it leaves its report](#where-it-leaves-its-report)
+* [Other PS3 test programs](#other-ps3-test-programs)
 
 ## The program and its package
 
@@ -215,3 +216,15 @@ byte. Each release carries it as `amberlith-ps3-<version>.iso` ([Releases](Relea
 ([The report](Report.md)): the mode file, the crash list and `runs/<commit>/report.jsonl`; the frontend makes the
 folders when a SELF started on its own finds them missing. Every line also goes to lv2's TTY (`sys_tty_write`, channel
 0), which a debugging console's tools and an emulator print.
+
+## Other PS3 test programs
+
+Homebrew that checks a console's hardware, read for what the PS3's suites may take: their checks and the answers a
+console gave them. None is part of the build; each keeps its own licence.
+
+| program | licence | what it checks | for Amberlith |
+|---|---|---|---|
+| [PS3 System Diagnostics](https://github.com/Calyps0man/RSX_Diagnostics) (was RSX Diagnostics) | GPL-2.0-or-later, the PSPSDK's parts BSD | the RSX self-test: each RSX command alone, then pixels read back from clears, coordinates, vertex colours, texturing, blending, depth, alpha test, stencil, the shader combiners and image scaling; VRAM patterns and bandwidth; Cell to RSX DMA (IOIF); SPU local store and DMA; video output and EDID | the RSX suite that comes next ([What it runs](#what-it-runs)): its checks, and its findings on two consoles |
+| [TEE PS3 Benchmark](https://github.com/TheErsysEnding/TEE-PS3-Benchmark) | MIT | the PPU, the six SPUs, RAM and the RSX under full load, every result checked; `docs/PSL1GHT-NOTES.md`, PSL1GHT and RSX facts found on a console | timed cases; its notes on the RSX (a flip resets its 3D state; an F_X32 surface with Z16 hangs it) |
+| [PS3 Health](https://github.com/lucasdaddiego/ps3-health) | MIT | the drive's SMART and self-tests through lv2's ATA commands, Cell and RSX temperatures under load, XDR, GDDR3 and SPU local store patterns, pads and sixaxis, video and audio outputs, the network and the clock | lv2's storage and system calls, the memory and SPU checks |
+
