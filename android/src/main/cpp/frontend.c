@@ -67,6 +67,9 @@ static void RunBionic(void) {
 static void RunGles(void) {
     RunJava("gles");
 }
+static void RunAdreno(void) {
+    RunJava("adreno");
+}
 
 static void RunSupportSteps(void) {
     RunSupport();
@@ -85,6 +88,7 @@ static const RunnerStep STEPS[] = {
     { "socket", RunSocket, MODE_FAMILY_LIBC, false, true },
     { "bionic", RunBionic, MODE_FAMILY_LIBC, false, true },
     { "gles", RunGles, MODE_FAMILY_GRAPHICS, false, true },
+    { "adreno", RunAdreno, MODE_FAMILY_GRAPHICS, false, true },
     { "net", RunNetJava, MODE_FAMILY_NET, false, true },
     { "jni", RunJni, MODE_FAMILY_JNI, false, true },
     { "framework", RunFramework, MODE_FAMILY_FRAMEWORK, false, true },

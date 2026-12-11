@@ -1,30 +1,62 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-# android/tools/run-adb.sh --serial SERIAL --apk APK --out DIR [--mode WORDS] [--timeout SECONDS] [--stall SECONDS]
-#                          [--launches N]
+# android/tools/run-adb.sh --serial SERIAL --apk APK --out DIR [--mode WORDS | --suite SUITE] [--timeout SECONDS]
+#                          [--stall SECONDS] [--launches N]
+# android/tools/run-adb.sh --suites
 # Runs Amberlith's APK on a device or emulator over adb and leaves it as it was: the package must not be installed (it
-# is refused, never replaced), the APK is installed, the app launched with WORDS ("quick" when not given) and
-# machine=android@<the device's Android release> (unless WORDS name a machine) for its mode file and watched, its
-# report pulled, and the package uninstalled on every way out. No tap is sent. DIR gets: device.txt, logcat.txt (from
-# the install on), meminfo.txt, for each launch that died its exit-info-N.txt, and the run's report.jsonl and journal.
-# A launch that ends before AMBERLITH DONE, says the run did not start (as one right after a boot can, before the app
-# has its storage), logs no Amberlith line for --stall seconds (60), or runs past --timeout seconds (600), is stopped
-# and launched again: the engine reports the case it ended inside as crashed and goes on, up to --launches (5); one
-# this script stopped is said in the journal, `timeout <limit> <quiet>`, so that case is a timeout instead. ADB
-# names adb (adb on PATH when not set). Exit 0 with a whole report, 1 a run that did not end whole, 2 refused (usage),
-# 3 the package is already on the device.
+# is refused, never replaced), the APK is installed, the app launched with WORDS ("quick" when not given; --suite
+# picks one Android suite, e.g. --suite adreno) and machine=android@<the device's Android release> (unless WORDS name
+# a machine) for its mode file and watched, its report pulled, and the package uninstalled on every way out. No tap is
+# sent. DIR gets: device.txt, logcat.txt (from the install on), meminfo.txt, for each launch that died its
+# exit-info-N.txt, and the run's report.jsonl and journal. A launch that ends before AMBERLITH DONE, says the run did
+# not start (as one right after a boot can, before the app has its storage), logs no Amberlith line for --stall
+# seconds (60), or runs past --timeout seconds (600), is stopped and launched again: the engine reports the case it
+# ended inside as crashed and goes on, up to --launches (5); one this script stopped is said in the journal, `timeout
+# <limit> <quiet>`, so that case is a timeout instead. ADB names adb (adb on PATH when not set). Exit 0 with a whole
+# report (or --suites), 1 a run that did not end whole, 2 refused (usage), 3 the package is already on the device.
 set -u
 pkg=org.scarletnx.amberlith
 root=/storage/emulated/0/Android/data/$pkg/files/amberlith
-serial= apk= out= mode=quick timeout=600 stall=60 launches=5
-usage() { sed -n '4,15s/^# \{0,1\}//p' "$0"; }
+serial= apk= out= mode= suite= timeout=600 stall=60 launches=5
+usage() { sed -n '4,17s/^# \{0,1\}//p' "$0"; }
+list_suites() {
+    cat << 'EOF'
+libc      (libc)
+system    (libc)
+socket    (libc)
+bionic    (libc)
+gles      (graphics)
+adreno    (graphics)
+net       (net)
+jni       (jni)
+framework (framework)
+resources (framework)
+EOF
+}
+suite_mode() {
+    case $1 in
+    libc) echo "quick libc skip=system skip=socket skip=bionic" ;;
+    system) echo "quick libc skip=libc skip=socket skip=bionic" ;;
+    socket) echo "quick libc skip=libc skip=system skip=bionic" ;;
+    bionic) echo "quick libc skip=libc skip=system skip=socket" ;;
+    gles) echo "quick graphics skip=adreno" ;;
+    adreno) echo "quick graphics skip=gles" ;;
+    net) echo "quick net" ;;
+    jni) echo "quick jni" ;;
+    framework) echo "quick framework skip=resources" ;;
+    resources) echo "quick framework skip=framework" ;;
+    *) return 1 ;;
+    esac
+}
 while [ $# -gt 0 ]; do
     case $1 in
     --serial) serial=${2-} ;;
     --apk) apk=${2-} ;;
     --out) out=${2-} ;;
     --mode) mode=${2-} ;;
+    --suite) suite=${2-} ;;
+    --suites) list_suites; exit 0 ;;
     --timeout) timeout=${2-} ;;
     --stall) stall=${2-} ;;
     --launches) launches=${2-} ;;
@@ -34,6 +66,14 @@ while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || { echo "run-adb: $1 needs a value" >&2; exit 2; }
     shift 2
 done
+if [ -n "$suite" ] && [ -n "$mode" ]; then
+    echo "run-adb: --suite and --mode cannot both be set (--help)" >&2
+    exit 2
+fi
+if [ -n "$suite" ]; then
+    mode=$(suite_mode "$suite") || { echo "run-adb: unknown suite $suite (--suites)" >&2; exit 2; }
+fi
+[ -n "$mode" ] || mode=quick
 for v in serial apk out; do [ -n "${!v}" ] || { echo "run-adb: --$v is required (--help)" >&2; exit 2; }; done
 for v in timeout stall launches; do
     case ${!v} in '' | *[!0-9]*) echo "run-adb: --$v ${!v} is not a whole number" >&2; exit 2 ;; esac
