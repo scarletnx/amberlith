@@ -56,6 +56,13 @@ final class NativeLib {
     static native String glLeaveCurrent();
     static native String glDestroyLeft();
 
+    // Adreno GPU bring-up
+    static native String adrenoDeviceIdentity();
+    static native String adrenoVulkanInfo();
+    static native String adrenoAhbGralloc();
+    static native String adrenoVulkanUbwc();
+    static native String adrenoKgslCalls();
+
     // bionic's resolver
     static native String resolve(String host);
 

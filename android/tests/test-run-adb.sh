@@ -108,5 +108,23 @@ scenario named ok --mode "quick machine=console"
 scenario quoted ok --mode "it's"
 [ $rc = 2 ] && [ ! -e "$tmp/quoted/dev/calls" ] && ok "quoted: a mode with a quote refused before adb" || bad "quoted: exit $rc"
 
+suites_out=$("$here/../tools/run-adb.sh" --suites 2>&1)
+rc=$?
+[ $rc = 0 ] && echo "$suites_out" | grep -q '^adreno ' && echo "$suites_out" | grep -q '^gles ' &&
+    ok "suites: --suites lists adreno and gles" || bad "suites: exit $rc: $suites_out"
+
+scenario suite_adreno ok --suite adreno
+[ $rc = 0 ] && [ "$(cat "$tmp/suite_adreno/dev/device$root/mode" 2> /dev/null)" = "quick graphics skip=gles machine=android@fake" ] &&
+    ok "suite_adreno: --suite adreno maps to graphics without gles" ||
+    bad "suite_adreno: exit $rc, mode \"$(cat "$tmp/suite_adreno/dev/device$root/mode" 2> /dev/null)\""
+
+scenario suite_bad ok --suite bogus
+[ $rc = 2 ] && [ ! -e "$tmp/suite_bad/dev/calls" ] &&
+    ok "suite_bad: unknown --suite refused before adb" || bad "suite_bad: exit $rc"
+
+scenario suite_conflict ok --suite adreno --mode "quick libc"
+[ $rc = 2 ] && [ ! -e "$tmp/suite_conflict/dev/calls" ] &&
+    ok "suite_conflict: --suite with --mode refused before adb" || bad "suite_conflict: exit $rc"
+
 [ $fails = 0 ] && echo "test-run-adb: all passed" || echo "test-run-adb: $fails failed"
 [ $fails = 0 ]

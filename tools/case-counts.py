@@ -92,6 +92,7 @@ EXTRA_FAMILIES = {
     "jni": "jni",
     "framework": "framework",
     "bionic": "libc",
+    "adreno": "graphics",
     "mod": "nvn",
     "gxm": "graphics",
     "gbavideo": "graphics",

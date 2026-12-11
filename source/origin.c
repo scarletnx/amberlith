@@ -221,6 +221,7 @@ static const struct {
     { "jni", REPORT_FROM_SPEC },
     { "framework", REPORT_FROM_SPEC },
     { "bionic", REPORT_FROM_SPEC },
+    { "adreno", REPORT_FROM_SPEC },
 };
 
 ReportFrom ReportSuiteFrom(const char *suite) {

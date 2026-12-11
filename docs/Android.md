@@ -7,6 +7,7 @@
   * [Run it on a device or the emulator](#run-it-on-a-device-or-the-emulator)
   * [Run it on ScarletNX's Android layer](#run-it-on-scarletnxs-android-layer)
   * [What it runs](#what-it-runs)
+  * [Adreno GPU bring-up](#adreno-gpu-bring-up)
 * [The NRO in an emulator's Android build](#the-nro-in-an-emulators-android-build)
 
 Two ways: Amberlith's own APK asks Android itself, and the NRO asks an emulator that runs on Android.
@@ -39,11 +40,13 @@ run runs, holds each one to a class and a native method of `android/src/main/jav
 ### Run it on a device or the emulator
 
 ```sh
-android/tools/run-adb.sh --serial SERIAL --apk amberlith-debug.apk --out DIR [--mode "quick libc"]
+android/tools/run-adb.sh --serial SERIAL --apk amberlith-debug.apk --out DIR [--mode "quick libc" | --suite adreno]
+android/tools/run-adb.sh --suites
 ```
 
 The package must not be on the device yet: the script installs it, launches it with the words for its mode file
-(`quick` when `--mode` is not given) and `machine=android@<its Android release>` for the [ban
+(`quick` when neither `--mode` nor `--suite` is given; `--suite` runs one Android suite alone and `--suites` lists
+them) and `machine=android@<its Android release>` for the [ban
 list](Crashes.md#the-ban-list), unless the words name a machine, watches logcat, pulls the report and the journal and
 uninstalls it, also when it fails. It sends no input. A launch that ends before `AMBERLITH DONE`, goes silent, or says
 the run did not start (a launch right after a boot can, before the app has its storage) is launched again, and the
@@ -77,7 +80,7 @@ none needs a person, a server or sound:
 | family | suites | what they ask |
 |---|---|---|
 | `libc` | libc, system, socket ([libc](families/Libc.md)); bionic | the C library as every frontend has it; then bionic's own words for what the standard leaves open, the loader, `mmap`, `/proc/self`, signals, properties |
-| `graphics` | gles | EGL, and GLES 1.1, 2 and 3 drawing read back by pixels; a surface and a context destroyed while another thread has them |
+| `graphics` | gles, adreno | EGL, and GLES 1.1, 2 and 3 drawing read back by pixels; a surface and a context destroyed while another thread has them; Adreno GPU bring-up probes (KGSL identity, Vulkan capabilities, AHB gralloc/UBWC layout, Vulkan UBWC planes, KGSL ioctl latencies) |
 | `net` | net | Java sockets on loopback, and names that never resolve, in Java and through bionic's resolver |
 | `jni` | jni | `JNI_OnLoad`, both bindings, `FindClass` from two kinds of thread, strings, exceptions, arrays, calls; what threads that ran native code leave when they end |
 | `framework` | framework, resources | the framework's Java API an app calls, and its resources: strings, plurals, typed values, binary XML, a layout, assets |
@@ -85,6 +88,24 @@ none needs a person, a server or sound:
 The Java cases report through the engine: each says it starts before its work and how it ended after, so a case
 that ends the process is the one the next launch skips. Android has no screens: a run whose mode file is not quick
 says so in a note and leaves once its report is closed.
+
+### Adreno GPU bring-up
+
+The `adreno` suite under `graphics` collects the on-device facts needed to bring up a Qualcomm Adreno GPU without root
+or manual C compilation: Android/sysfs identity and `/dev/kgsl-3d0` properties (`chip_id`, `gpu_id`, `gmem_size`,
+`ubwc_mode`, `highest_bank_bit`, `uche_gmem_vaddr`), dynamic `libvulkan.so` physical device capabilities (AHB import
+extensions, compute shared memory, subgroup size, float16 denormal controls, integer dot product), `AHardwareBuffer`
+gralloc scanout and UBWC layout checks against `ubwc.lisp`, Vulkan AHB import with raw dma-buf UBWC plane counts, and
+KGSL submit/fence/wait latency measurements. On non-Adreno devices, emulators, or kernels that restrict `/dev/kgsl-3d0`,
+the Adreno-specific cases skip as `unavailable` rather than failing or crashing.
+
+```sh
+android/tools/run-adb.sh --serial SERIAL --apk amberlith-debug.apk --out DIR --suite adreno
+python3 tools/adreno-model-report.py DIR/report.jsonl
+```
+
+`tools/adreno-model-report.py` reads the resulting `report.jsonl` (or a logcat capture) and prints a summary plus a
+starter `(defmodel ...)` skeleton (`--format lisp` for the Lisp skeleton alone, `--format json` for structured JSON).
 
 ## The NRO in an emulator's Android build
 

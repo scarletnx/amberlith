@@ -92,6 +92,14 @@ final class Suites {
         def("a surface and a context destroyed while another thread has them draw until it lets go", "exact", "GlesCases$DestroyedElsewhere"),
     };
 
+    private static final Def[] ADRENO = {
+        def("device properties and KGSL identity report chip_id and GMEM", "none", "AdrenoCases$DeviceIdentity"),
+        def("Vulkan physical device properties and AHB extensions", "none", "AdrenoCases$VulkanInfo"),
+        def("AHardwareBuffer gralloc scanout and UBWC layout match ubwc.lisp", "none", "AdrenoCases$AhbGralloc"),
+        def("Vulkan AHB import round-trips pixels and maps UBWC flag and colour planes", "exact", "AdrenoCases$VulkanUbwc"),
+        def("KGSL context, noop submit, fence and wait latencies", "none", "AdrenoCases$KgslCalls"),
+    };
+
     private static Def[] of(String suite) {
         switch (suite) {
             case "framework": return FRAMEWORK;
@@ -100,6 +108,7 @@ final class Suites {
             case "jni": return JNI;
             case "bionic": return BIONIC;
             case "gles": return GLES;
+            case "adreno": return ADRENO;
             default: throw new IllegalArgumentException("no Java suite " + suite);
         }
     }
