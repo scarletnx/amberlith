@@ -63,6 +63,13 @@ final class NativeLib {
     static native String adrenoVulkanUbwc();
     static native String adrenoKgslCalls();
 
+    // Mali GPU bring-up and quick interactive GPU header
+    static native String gpuQuickInfo();
+    static native String maliDeviceIdentity();
+    static native String maliKbaseInfo();
+    static native String maliVulkanInfo();
+    static native String maliAhbGralloc();
+
     // bionic's resolver
     static native String resolve(String host);
 

@@ -20,8 +20,8 @@ def note(text):
     return json.dumps({"type": "note", "text": text})
 
 
-def case_line(name, result="pass", tier="none", reason=None, detail=""):
-    obj = {"type": "case", "suite": "adreno", "name": name, "tier": tier, "result": result, "detail": detail}
+def case_line(name, result="pass", tier="none", reason=None, detail="", suite="adreno"):
+    obj = {"type": "case", "suite": suite, "name": name, "tier": tier, "result": result, "detail": detail}
     if reason is not None:
         obj["reason"] = reason
     return json.dumps(obj)
@@ -151,6 +151,60 @@ NON_ADRENO_REPORT = "\n".join(
     ]
 )
 
+MALI_G615_REPORT = "\n".join(
+    [
+        note("Amberlith 1.32.0 (fixture) starting"),
+        note(
+            "mali.device: manufacturer=Xiaomi; model=2311DRK48G; platform=mt6897; soc=MT6897; "
+            "hardware=mt6897; android=15; sdk=35; dev_mali0=rw; gpuinfo=Mali-G615 6 cores 0xb803; "
+            "core_mask=0x3f; max_clock=1400000000; freqs=1400000000 1000000000 500000000"
+        ),
+        case_line("device properties and Mali sysfs identity", suite="mali"),
+        note(
+            "mali.kbase: open=rw; frontend=csf; uk=1.20; props=42; product_id=0xb803; kbase_product=0xb003; "
+            "raw_gpu_id=0xb8030000; arch=11.8.0; product_major=3; rev=r0p0; shader_present=0x3f; "
+            "shader_cores=6; l2_present=0x3; l2_slices=2; l2_cache_kb=512; tiler_present=0x1; "
+            "max_threads=1024; max_workgroup=1024; max_registers=65536; freq_khz_max=1400000; "
+            "core_features=0x0; mem_features=0x1; mmu_features=0x2830; gpu_features=0x0; "
+            "csf_glb_ver=0x10000; csf_groups=2; csf_streams=8"
+        ),
+        case_line("/dev/mali0 kbase version check and GPU properties", suite="mali"),
+        note(
+            "mali.vulkan: vendor_id=0x13b5; device_id=0xb8030000; device_type=1; api=1.3.264; "
+            "driver=0x2c000000; name=Mali-G615 MC6; ahb_ext=1; foreign_ext=1; ext_mem=1; "
+            "ycbcr=1; ded_alloc=1; mem_req2=1; drm_mod_ext=1; drm_mods=6; afbc_mods=4; f16_int8=1; "
+            "cs_shared_mem=32768; max_img_2d=16384; max_wg_inv=1024; subgroup_size=16; "
+            "f16_denorm_preserve=1; f16_denorm_ftz=0; dp4a_signed=1; dp4a_unsigned=1; dp4a_mixed=1"
+        ),
+        case_line("Vulkan physical device properties, AHB and DRM format modifiers", suite="mali"),
+        note(
+            "mali.ahb.summary: scanout_afbc=true; sc_720_layout=afbc_16x16_match; sc_720_stride=1280; "
+            "sc_720_bytes=3747840; sc_afbc=4/4; cpu_linear=linear_verified"
+        ),
+        case_line("AHardwareBuffer gralloc scanout and AFBC layout", suite="mali"),
+    ]
+)
+
+MALI_G57_JM_REPORT = "\n".join(
+    [
+        note(
+            "mali.device: manufacturer=Generic; model=G57Phone; platform=mt6833; soc=MT6833; "
+            "hardware=mt6833; android=14; sdk=34; dev_mali0=rw; gpuinfo=Mali-G57 2 cores 0x9091; "
+            "core_mask=0x3; max_clock=950000000; freqs=950000000"
+        ),
+        note(
+            "mali.kbase: open=rw; frontend=jm; uk=11.36; props=30; product_id=0x9091; kbase_product=0x9001; "
+            "raw_gpu_id=0x90910000; arch=9.0.9; product_major=1; rev=r0p0; shader_present=0x3; "
+            "shader_cores=2; l2_present=0x1; l2_slices=1; l2_cache_kb=256"
+        ),
+        note(
+            "mali.vulkan: vendor_id=0x13b5; device_id=0x90910000; device_type=1; api=1.1.198; "
+            "driver=0x26000000; name=Mali-G57 MC2; ahb_ext=1; drm_mod_ext=0; afbc_mods=0; "
+            "cs_shared_mem=32768; subgroup_size=16"
+        ),
+    ]
+)
+
 
 class AdrenoModelReportTest(unittest.TestCase):
     def test_a610_defmodel_matches_xspe_conventions(self):
@@ -232,6 +286,57 @@ class AdrenoModelReportTest(unittest.TestCase):
                 self.assertEqual(tool.main([os.path.join(td, "missing.jsonl")]), 2)
             with open(p_out, encoding="utf-8") as f:
                 self.assertIn("(defmodel a610", f.read())
+
+    def test_mali_g615_csf_defmodel_matches_xspe_conventions(self):
+        data = tool.parse_report(MALI_G615_REPORT)
+        self.assertTrue(tool.has_mali_data(data))
+        self.assertEqual(tool.detect_vendor(data), "mali")
+        model = tool.infer_mali_model(data)
+        self.assertEqual(model["symbol"], "g615")
+        self.assertEqual(model["arch"], 11)
+        self.assertEqual(model["arch_minor"], 8)
+        self.assertEqual(model["product_major"], 3)
+        self.assertEqual(model["kbase_product"], 0xB003)
+        self.assertEqual(model["frontend"], ":csf")
+        self.assertEqual(model["shader_cores"], 6)
+        self.assertTrue(model["scanout_afbc"])
+
+        lisp = tool.render_mali_lisp(data)
+        self.assertIn("(in-package :isa.mali)", lisp)
+        self.assertIn("(defmodel g615 :family mali :isa mali :role :gpu", lisp)
+        self.assertIn(":arch 11 :frontend :csf :arch-minor 8 :product-major 3 :product-majors (3) :kbase-product #xB003", lisp)
+
+        summary = tool.render_mali_summary(data)
+        self.assertIn("== Mali Bring-Up Summary ==", summary)
+        self.assertIn("Mali-G615 MC6", summary)
+        self.assertIn("frontend=csf", summary)
+
+    def test_mali_g57_jm_and_combined_report_auto_vendor(self):
+        data = tool.parse_report(MALI_G57_JM_REPORT)
+        model = tool.infer_mali_model(data)
+        self.assertEqual(model["symbol"], "g57")
+        self.assertEqual(model["arch"], 9)
+        self.assertEqual(model["frontend"], ":jm")
+        self.assertEqual(model["kbase_product"], 0x9001)
+
+        # Combined report from an Adreno phone where Mali cases skipped: auto selects Adreno
+        combined = A830_REPORT + "\n" + "\n".join(
+            [
+                note("mali.device: manufacturer=Xiaomi; model=POCO F8 Pro; dev_mali0=absent; gpuinfo=unreadable(errno=2)"),
+                case_line("device properties and Mali sysfs identity", result="skip", reason="unavailable", detail="not a Mali device", suite="mali"),
+                case_line("/dev/mali0 kbase version check and GPU properties", result="skip", reason="unavailable", detail="ENOENT", suite="mali"),
+            ]
+        )
+        parsed = tool.parse_report(combined)
+        self.assertEqual(tool.detect_vendor(parsed), "adreno")
+        with tempfile.TemporaryDirectory() as td:
+            p_mali = os.path.join(td, "mali.jsonl")
+            with open(p_mali, "w", encoding="utf-8") as f:
+                f.write(MALI_G615_REPORT)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(tool.main([p_mali, "--format", "lisp"]), 0)
+            self.assertIn("(defmodel g615", out.getvalue())
 
 
 if __name__ == "__main__":

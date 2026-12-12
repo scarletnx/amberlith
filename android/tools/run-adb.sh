@@ -28,6 +28,7 @@ socket    (libc)
 bionic    (libc)
 gles      (graphics)
 adreno    (graphics)
+mali      (graphics)
 net       (net)
 jni       (jni)
 framework (framework)
@@ -40,8 +41,9 @@ suite_mode() {
     system) echo "quick libc skip=libc skip=socket skip=bionic" ;;
     socket) echo "quick libc skip=libc skip=system skip=bionic" ;;
     bionic) echo "quick libc skip=libc skip=system skip=socket" ;;
-    gles) echo "quick graphics skip=adreno" ;;
-    adreno) echo "quick graphics skip=gles" ;;
+    gles) echo "quick graphics skip=adreno skip=mali" ;;
+    adreno) echo "quick graphics skip=gles skip=mali" ;;
+    mali) echo "quick graphics skip=gles skip=adreno" ;;
     net) echo "quick net" ;;
     jni) echo "quick jni" ;;
     framework) echo "quick framework skip=resources" ;;

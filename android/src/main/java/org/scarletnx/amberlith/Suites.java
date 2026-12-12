@@ -100,6 +100,13 @@ final class Suites {
         def("KGSL context, noop submit, fence and wait latencies", "none", "AdrenoCases$KgslCalls"),
     };
 
+    private static final Def[] MALI = {
+        def("device properties and Mali sysfs identity", "none", "MaliCases$DeviceIdentity"),
+        def("/dev/mali0 kbase version check and GPU properties", "none", "MaliCases$KbaseInfo"),
+        def("Vulkan physical device properties, AHB and DRM format modifiers", "none", "MaliCases$VulkanInfo"),
+        def("AHardwareBuffer gralloc scanout and AFBC layout", "none", "MaliCases$AhbGralloc"),
+    };
+
     private static Def[] of(String suite) {
         switch (suite) {
             case "framework": return FRAMEWORK;
@@ -109,6 +116,7 @@ final class Suites {
             case "bionic": return BIONIC;
             case "gles": return GLES;
             case "adreno": return ADRENO;
+            case "mali": return MALI;
             default: throw new IllegalArgumentException("no Java suite " + suite);
         }
     }

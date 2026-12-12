@@ -19,7 +19,7 @@ file(STRINGS "${root}/source/portable.txt" portable REGEX "^[^#]")
 list(TRANSFORM portable PREPEND "${root}/")
 
 add_library(amberlith SHARED ${portable} frontend.c platform_android.c probe.c bionic.c jni_cases.c
-                             thread_end.c gles.c adreno.c net.c)
+                             thread_end.c gles.c adreno.c mali.c net.c)
 target_include_directories(amberlith PRIVATE "${root}/source")
 target_compile_definitions(amberlith PRIVATE AMBERLITH_VERSION="${AMBERLITH_VERSION}"
                            AMBERLITH_BUILD="${AMBERLITH_BUILD}" AMBERLITH_HASH="${AMBERLITH_HASH}")
