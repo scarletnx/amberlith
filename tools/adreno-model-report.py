@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright 2026 Amberlith contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Summarise Amberlith's Android Adreno bring-up probe report and emit a starter xspe defmodel.
+"""Summarise Amberlith's Android GPU bring-up report (Adreno & Mali) and emit a starter xspe defmodel.
 
-    python3 tools/adreno-model-report.py REPORT [--format summary|lisp|json] [-o OUT]
+    python3 tools/adreno-model-report.py REPORT [--vendor auto|adreno|mali] [--format summary|lisp|json] [-o OUT]
+    python3 tools/gpu-model-report.py REPORT [--vendor auto|adreno|mali] [--format summary|lisp|json] [-o OUT]
 
-Reads an Amberlith report.jsonl (or a logcat capture carrying amberlith JSON lines), collects the
-adreno.* notes and adreno suite verdicts, and writes either a human-readable summary followed by a
-starter (defmodel ...) skeleton for xspe's src/isa/adreno/model/<gpu>.lisp (default), the Lisp
-skeleton alone (--format lisp), or the parsed facts as JSON (--format json).
+Reads an Amberlith report.jsonl (or a logcat capture carrying amberlith JSON lines), collects
+adreno.* and mali.* notes and suite verdicts, and writes either a human-readable summary followed
+by a starter (defmodel ...) skeleton for xspe's src/isa/adreno/model/<gpu>.lisp or
+src/isa/mali/model/<gpu>.lisp (default), the Lisp skeleton alone (--format lisp), or the parsed
+facts as JSON (--format json).
 
-Exit 0 when Adreno probe data is present, 1 when the input holds no Adreno probe data, 2 on I/O
-or usage error. Standard library only."""
+Exit 0 when GPU probe data is present, 1 when the input holds no Adreno or Mali probe data, 2 on
+I/O or usage error. Standard library only."""
 
 import argparse
 import json
@@ -28,12 +30,21 @@ ADRENO_PREFIXES = (
     "adreno.ubwcvk",
 )
 
+MALI_PREFIXES = (
+    "mali.device",
+    "mali.kbase",
+    "mali.vulkan",
+    "mali.ahb.summary",
+    "mali.ahb.probe",
+)
+
 MODEL_NUM_RE = re.compile(r"Adreno[^0-9]*([0-9]{3,4})", re.IGNORECASE)
+MALI_MODEL_RE = re.compile(r"(?:Mali|Immortalis)[^A-Za-z0-9]*([GT][0-9]{2,4})", re.IGNORECASE)
 JSON_START_RE = re.compile(r'\{.*"type"\s*:')
 
 
 def parse_kv(payload):
-    """Parses '; '-separated key=value pairs from an adreno.* note payload."""
+    """Parses '; '-separated key=value pairs from an adreno.* or mali.* note payload."""
     fields = {}
     for part in payload.split(";"):
         part = part.strip()
@@ -77,7 +88,7 @@ def iter_json_objects(text):
 
 
 def parse_report(text):
-    """Collects all adreno.* notes and adreno suite cases from a report or logcat text."""
+    """Collects all adreno.* and mali.* notes and suite cases from a report or logcat text."""
     data = {
         "device": {},
         "kgsl": {},
@@ -87,11 +98,20 @@ def parse_report(text):
         "ubwcvk": [],
         "kgsl_calls": {},
         "cases": [],
+        "mali": {
+            "device": {},
+            "kbase": {},
+            "vulkan": {},
+            "ahb_summary": {},
+            "ahb_probes": [],
+            "cases": [],
+        },
     }
     for obj in iter_json_objects(text):
         kind = obj.get("type")
         if kind == "note":
             note = obj.get("text", "")
+            matched = False
             for prefix in ADRENO_PREFIXES:
                 tag = prefix + ":"
                 if note.startswith(tag):
@@ -110,17 +130,37 @@ def parse_report(text):
                         data["ubwcvk"].append(kv)
                     elif prefix == "adreno.kgsl_calls":
                         data["kgsl_calls"] = kv
+                    matched = True
                     break
-        elif kind == "case" and obj.get("suite") == "adreno":
-            data["cases"].append(
-                {
-                    "name": obj.get("name", ""),
-                    "tier": obj.get("tier", "none"),
-                    "result": obj.get("result", ""),
-                    "reason": obj.get("reason", ""),
-                    "detail": obj.get("detail", ""),
-                }
-            )
+            if not matched:
+                for prefix in MALI_PREFIXES:
+                    tag = prefix + ":"
+                    if note.startswith(tag):
+                        kv = parse_kv(note[len(tag) :])
+                        mali = data["mali"]
+                        if prefix == "mali.device":
+                            mali["device"] = kv
+                        elif prefix == "mali.kbase":
+                            mali["kbase"] = kv
+                        elif prefix == "mali.vulkan":
+                            mali["vulkan"] = kv
+                        elif prefix == "mali.ahb.summary":
+                            mali["ahb_summary"] = kv
+                        elif prefix == "mali.ahb.probe":
+                            mali["ahb_probes"].append(kv)
+                        break
+        elif kind == "case" and obj.get("suite") in ("adreno", "mali"):
+            entry = {
+                "name": obj.get("name", ""),
+                "tier": obj.get("tier", "none"),
+                "result": obj.get("result", ""),
+                "reason": obj.get("reason", ""),
+                "detail": obj.get("detail", ""),
+            }
+            if obj.get("suite") == "adreno":
+                data["cases"].append(entry)
+            else:
+                data["mali"]["cases"].append(entry)
     return data
 
 
@@ -137,8 +177,42 @@ def has_adreno_data(data):
     )
 
 
+def has_mali_data(data):
+    mali = data.get("mali") or {}
+    return bool(
+        mali.get("device")
+        or mali.get("kbase")
+        or mali.get("vulkan")
+        or mali.get("ahb_summary")
+        or mali.get("ahb_probes")
+        or mali.get("cases")
+    )
+
+
+def has_gpu_data(data):
+    return has_adreno_data(data) or has_mali_data(data)
+
+
+def detect_vendor(data):
+    """Picks 'adreno' or 'mali' based on which GPU hardware responded in the report."""
+    mali = data.get("mali") or {}
+    adreno_active = bool(data["kgsl"]) or parse_int(data["vulkan"].get("vendor_id")) == 0x5143
+    mali_active = (
+        bool(mali.get("kbase"))
+        or parse_int((mali.get("vulkan") or {}).get("vendor_id")) == 0x13B5
+        or any(c.get("result") == "pass" for c in mali.get("cases") or [])
+    )
+    if mali_active and not adreno_active:
+        return "mali"
+    if adreno_active:
+        return "adreno"
+    if has_mali_data(data) and not has_adreno_data(data):
+        return "mali"
+    return "adreno"
+
+
 def infer_model(data):
-    """Derives xspe defmodel fields from collected probe facts."""
+    """Derives xspe Adreno defmodel fields from collected probe facts."""
     dev = data["device"]
     kgsl = data["kgsl"]
     vk = data["vulkan"]
@@ -218,6 +292,7 @@ def infer_model(data):
         kgsl_calls.append(("IOCTL_KGSL_DEVICE_WAITTIMESTAMP_CTXTID", w_med, w_p99))
 
     return {
+        "vendor": "adreno",
         "symbol": symbol,
         "model_num": model_num,
         "chip": chip,
@@ -232,6 +307,86 @@ def infer_model(data):
         "dp4acc_compliant": dp4acc,
         "scanout_ubwc": scanout_ubwc,
         "kgsl_calls": kgsl_calls,
+    }
+
+
+def infer_mali_model(data):
+    """Derives xspe Mali defmodel fields matching src/isa/mali/model/*.lisp."""
+    mali = data.get("mali") or {}
+    dev = mali.get("device") or {}
+    kb = mali.get("kbase") or {}
+    vk = mali.get("vulkan") or {}
+    ahb = mali.get("ahb_summary") or {}
+
+    product_id = parse_int(kb.get("product_id"))
+    kbase_product = parse_int(kb.get("kbase_product"))
+    raw_gpu_id = parse_int(kb.get("raw_gpu_id"))
+    shader_cores = parse_int(kb.get("shader_cores"))
+    l2_slices = parse_int(kb.get("l2_slices"))
+    l2_cache_kb = parse_int(kb.get("l2_cache_kb"))
+    cs_shared = parse_int(vk.get("cs_shared_mem"))
+    subgroup_size = parse_int(vk.get("subgroup_size"))
+
+    arch = None
+    arch_minor = None
+    product_major = None
+    if product_id is not None and product_id > 0:
+        arch = (product_id >> 12) & 0xF
+        arch_minor = (product_id >> 8) & 0xF
+        product_major = product_id & 0xF
+        if kbase_product is None:
+            kbase_product = product_id & 0xF00F
+    else:
+        arch_text = kb.get("arch", "")
+        parts = arch_text.split(".")
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            arch = int(parts[0])
+            arch_minor = int(parts[1])
+        product_major = parse_int(kb.get("product_major"))
+
+    frontend_raw = kb.get("frontend", "").lower()
+    if frontend_raw in ("csf", "jm"):
+        frontend = ":" + frontend_raw
+    elif arch is not None:
+        frontend = ":csf" if arch >= 10 else ":jm"
+    else:
+        frontend = None
+
+    model_tag = None
+    for candidate in (vk.get("name", ""), dev.get("gpuinfo", "")):
+        match = MALI_MODEL_RE.search(candidate)
+        if match:
+            model_tag = match.group(1).lower()
+            break
+
+    if model_tag:
+        symbol = model_tag
+    elif kbase_product is not None and kbase_product > 0:
+        symbol = "mali_%04x" % kbase_product
+    else:
+        symbol = "mali_unknown"
+
+    scanout_raw = ahb.get("scanout_afbc")
+    scanout_afbc = True if scanout_raw == "true" else False if scanout_raw == "false" else None
+
+    return {
+        "vendor": "mali",
+        "symbol": symbol,
+        "arch": arch,
+        "arch_minor": arch_minor,
+        "product_major": product_major,
+        "product_id": product_id,
+        "kbase_product": kbase_product,
+        "raw_gpu_id": raw_gpu_id,
+        "frontend": frontend,
+        "shader_cores": shader_cores if (shader_cores and shader_cores > 0) else None,
+        "l2_slices": l2_slices if (l2_slices and l2_slices > 0) else None,
+        "l2_cache_kb": l2_cache_kb if (l2_cache_kb and l2_cache_kb > 0) else None,
+        "cs_shared_mem_size": cs_shared if (cs_shared and cs_shared > 0) else None,
+        "subgroup_size": subgroup_size if (subgroup_size and subgroup_size > 0) else None,
+        "drm_mod_ext": parse_int(vk.get("drm_mod_ext")),
+        "afbc_mods": parse_int(vk.get("afbc_mods")),
+        "scanout_afbc": scanout_afbc,
     }
 
 
@@ -317,8 +472,73 @@ def render_lisp(data):
     return "\n".join(lines) + "\n"
 
 
+def render_mali_lisp(data):
+    """Emits a starter (defmodel ...) skeleton matching xspe's src/isa/mali/model/*.lisp."""
+    m = infer_mali_model(data)
+    mali = data.get("mali") or {}
+    dev = mali.get("device") or {}
+    kb = mali.get("kbase") or {}
+    vk = mali.get("vulkan") or {}
+
+    gpu_label = vk.get("name") or dev.get("gpuinfo") or m["symbol"]
+    soc_label = dev.get("soc") if dev.get("soc") not in (None, "", "none") else dev.get("platform", "unknown")
+    phone_label = " ".join(x for x in (dev.get("manufacturer", ""), dev.get("model", "")) if x and x != "none")
+    if not phone_label:
+        phone_label = "Android device"
+
+    lines = [
+        f";;;; {m['symbol']}.lisp - starter Mali model from Amberlith Android bring-up report.",
+        ";;;; SPDX-License-Identifier: GPL-3.0-or-later",
+        ";;;;",
+        f";;;; Collected on: {phone_label} (SoC {soc_label}, Android {dev.get('android', '?')} API {dev.get('sdk', '?')})",
+    ]
+    if kb:
+        lines.append(
+            f";;;; kbase: frontend={kb.get('frontend', '?')}, uk={kb.get('uk', '?')}, "
+            f"product_id={kb.get('product_id', '?')}, shader_cores={kb.get('shader_cores', '?')}, "
+            f"l2_slices={kb.get('l2_slices', '?')}, l2_cache_kb={kb.get('l2_cache_kb', '?')}"
+        )
+    if vk:
+        lines.append(
+            f";;;; Vulkan: {vk.get('name', '?')} (api={vk.get('api', '?')}, subgroup={vk.get('subgroup_size', '?')}, "
+            f"cs_shared_mem={vk.get('cs_shared_mem', '?')}, drm_mod_ext={vk.get('drm_mod_ext', '?')}, "
+            f"afbc_mods={vk.get('afbc_mods', '?')})"
+        )
+    lines.extend(
+        [
+            ";;;; TODO: fill static architecture fields (:variant, :tile-color-bytes, :tile-z-bytes,",
+            ";;;; :rate-pixel, :rate-texel, :rate-varying, :rate-cvt, :rate-fma, :rate-sfu) from Mesa's",
+            ";;;; src/panfrost/lib/pan_model.c.",
+            "",
+            "(in-package :isa.mali)",
+            "",
+            f"(defmodel {m['symbol']} :family mali :isa mali :role :gpu",
+            f'  :doc "{gpu_label} ({soc_label})"',
+        ]
+    )
+
+    id_parts = []
+    if m["arch"] is not None:
+        id_parts.append(f":arch {m['arch']}")
+    if m["frontend"] is not None:
+        id_parts.append(f":frontend {m['frontend']}")
+    if m["arch_minor"] is not None:
+        id_parts.append(f":arch-minor {m['arch_minor']}")
+    if m["product_major"] is not None:
+        id_parts.append(f":product-major {m['product_major']}")
+        id_parts.append(f":product-majors ({m['product_major']})")
+    if m["kbase_product"] is not None and m["kbase_product"] > 0:
+        id_parts.append(f":kbase-product #x{m['kbase_product']:04X}")
+    if id_parts:
+        lines.append("  " + " ".join(id_parts) + ")")
+    else:
+        lines[-1] = lines[-1] + ")"
+
+    return "\n".join(lines) + "\n"
+
+
 def render_summary(data):
-    """Emits a human-readable bring-up summary plus the starter defmodel skeleton."""
+    """Emits a human-readable Adreno bring-up summary plus the starter defmodel skeleton."""
     dev = data["device"]
     kgsl = data["kgsl"]
     vk = data["vulkan"]
@@ -400,9 +620,76 @@ def render_summary(data):
     return "\n".join(out) + "\n"
 
 
+def render_mali_summary(data):
+    """Emits a human-readable Mali bring-up summary plus the starter defmodel skeleton."""
+    mali = data.get("mali") or {}
+    dev = mali.get("device") or {}
+    kb = mali.get("kbase") or {}
+    vk = mali.get("vulkan") or {}
+    ahb = mali.get("ahb_summary") or {}
+    cases = mali.get("cases") or []
+    m = infer_mali_model(data)
+
+    out = ["== Mali Bring-Up Summary =="]
+    if dev:
+        out.append(
+            f"Device: {dev.get('manufacturer', '?')} {dev.get('model', '?')} "
+            f"(Android {dev.get('android', '?')} API {dev.get('sdk', '?')}, "
+            f"platform={dev.get('platform', '?')}, soc={dev.get('soc', '?')})"
+        )
+        out.append(
+            f"Sysfs:  dev_mali0={dev.get('dev_mali0', '?')}, gpuinfo={dev.get('gpuinfo', '?')}, "
+            f"core_mask={dev.get('core_mask', '?')}, max_clock={dev.get('max_clock', '?')}"
+        )
+    if kb:
+        out.append(
+            f"kbase:  frontend={kb.get('frontend', '?')} uk={kb.get('uk', '?')} "
+            f"product_id={kb.get('product_id', '?')} kbase_product={kb.get('kbase_product', '?')} "
+            f"arch={kb.get('arch', '?')} rev={kb.get('rev', '?')} "
+            f"cores={kb.get('shader_cores', '?')} (mask {kb.get('shader_present', '?')}) "
+            f"l2={kb.get('l2_slices', '?')}x{kb.get('l2_cache_kb', '?')}KB"
+        )
+    if vk:
+        out.append(
+            f"Vulkan: {vk.get('name', '?')} (vendor={vk.get('vendor_id', '?')}, "
+            f"device={vk.get('device_id', '?')}, api={vk.get('api', '?')}, driver={vk.get('driver', '?')}, "
+            f"ahb_ext={vk.get('ahb_ext', '?')}, drm_mod_ext={vk.get('drm_mod_ext', '?')}, "
+            f"afbc_mods={vk.get('afbc_mods', '?')}, cs_shared_mem={vk.get('cs_shared_mem', '?')}, "
+            f"subgroup={vk.get('subgroup_size', '?')})"
+        )
+    if ahb:
+        out.append(
+            f"AHB:    scanout_afbc={ahb.get('scanout_afbc', '?')} "
+            f"sc_720={ahb.get('sc_720_layout', '?')} (stride {ahb.get('sc_720_stride', '?')}, "
+            f"bytes {ahb.get('sc_720_bytes', '?')}) sc_afbc={ahb.get('sc_afbc', '?')} "
+            f"cpu_linear={ahb.get('cpu_linear', '?')}"
+        )
+    if cases:
+        out.append("")
+        out.append("Cases:")
+        for case in cases:
+            extra = ""
+            if case["result"] == "skip":
+                extra = f" ({case['reason']}: {case['detail']})"
+            elif case["result"] == "fail":
+                extra = f" ({case['detail']})"
+            out.append(f"  [{case['result'].upper():4s}] {case['name']}{extra}")
+
+    out.append("")
+    out.append(f"== Starter xspe defmodel ({m['symbol']}) ==")
+    out.append(render_mali_lisp(data).rstrip("\n"))
+    return "\n".join(out) + "\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", help="Amberlith report.jsonl or logcat file")
+    parser.add_argument(
+        "--vendor",
+        choices=("auto", "adreno", "mali"),
+        default="auto",
+        help="GPU vendor section to render (default: auto)",
+    )
     parser.add_argument(
         "--format",
         choices=("summary", "lisp", "json"),
@@ -416,28 +703,37 @@ def main(argv=None):
         with open(args.report, "rb") as f:
             text = f.read().decode("utf-8", "replace")
     except OSError as err:
-        print(f"adreno-model-report: {err}", file=sys.stderr)
+        print(f"gpu-model-report: {err}", file=sys.stderr)
         return 2
 
     data = parse_report(text)
-    if not has_adreno_data(data):
-        print(f"adreno-model-report: no Adreno bring-up data found in {args.report}", file=sys.stderr)
+    if not has_gpu_data(data):
+        print(f"gpu-model-report: no Adreno or Mali bring-up data found in {args.report}", file=sys.stderr)
+        return 1
+
+    vendor = detect_vendor(data) if args.vendor == "auto" else args.vendor
+    if vendor == "mali" and not has_mali_data(data):
+        print(f"gpu-model-report: no Mali bring-up data found in {args.report}", file=sys.stderr)
+        return 1
+    if vendor == "adreno" and not has_adreno_data(data):
+        print(f"gpu-model-report: no Adreno bring-up data found in {args.report}", file=sys.stderr)
         return 1
 
     if args.format == "lisp":
-        rendered = render_lisp(data)
+        rendered = render_mali_lisp(data) if vendor == "mali" else render_lisp(data)
     elif args.format == "json":
-        payload = {"facts": data, "model": infer_model(data)}
+        model = infer_mali_model(data) if vendor == "mali" else infer_model(data)
+        payload = {"vendor": vendor, "facts": data, "model": model}
         rendered = json.dumps(payload, indent=2, sort_keys=True) + "\n"
     else:
-        rendered = render_summary(data)
+        rendered = render_mali_summary(data) if vendor == "mali" else render_summary(data)
 
     if args.out:
         try:
             with open(args.out, "w", encoding="utf-8") as sink:
                 sink.write(rendered)
         except OSError as err:
-            print(f"adreno-model-report: {err}", file=sys.stderr)
+            print(f"gpu-model-report: {err}", file=sys.stderr)
             return 2
     else:
         sys.stdout.write(rendered)

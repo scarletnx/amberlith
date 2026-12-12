@@ -15,7 +15,16 @@ final class Engine {
         System.loadLibrary("amberlith");
     }
 
+    interface LogListener {
+        void onLine(String line);
+    }
+
     private static Env env;
+    private static volatile LogListener listener;
+
+    static void setLogListener(LogListener l) {
+        listener = l;
+    }
 
     /**
      * Runs the probe under root (its mode file, crash list and runs/), with tmp as the C library's TMPDIR; device is
@@ -27,7 +36,18 @@ final class Engine {
         return nativeRun(root, tmp, device);
     }
 
+    /**
+     * Fast GPU-only probe: runs only the adreno and mali bring-up suites without the CPU judge/reference suites,
+     * writing a standard report.jsonl under runs/<hash>_gpu-probe/ and updating last-run.
+     */
+    static int runGpuProbe(Env with, String root, String tmp, String device) {
+        env = with;
+        return nativeRunGpuProbe(root, tmp, device);
+    }
+
     private static native int nativeRun(String root, String tmp, String device);
+
+    private static native int nativeRunGpuProbe(String root, String tmp, String device);
 
     /** Whether the case runs: false when the crash list or a crash in this run says not, its skip line written. */
     static native boolean start(String suite, String name);
@@ -42,5 +62,12 @@ final class Engine {
     @SuppressWarnings("unused")
     private static void suite(String name) {
         Suites.run(name, env);
+    }
+
+    /** Called by the engine for every report/log line on the engine thread. */
+    @SuppressWarnings("unused")
+    private static void onLogLine(String line) {
+        LogListener l = listener;
+        if (l != null && line != null) l.onLine(line);
     }
 }

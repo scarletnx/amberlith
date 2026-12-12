@@ -110,13 +110,19 @@ scenario quoted ok --mode "it's"
 
 suites_out=$("$here/../tools/run-adb.sh" --suites 2>&1)
 rc=$?
-[ $rc = 0 ] && echo "$suites_out" | grep -q '^adreno ' && echo "$suites_out" | grep -q '^gles ' &&
-    ok "suites: --suites lists adreno and gles" || bad "suites: exit $rc: $suites_out"
+[ $rc = 0 ] && echo "$suites_out" | grep -q '^adreno ' && echo "$suites_out" | grep -q '^mali ' &&
+    echo "$suites_out" | grep -q '^gles ' &&
+    ok "suites: --suites lists adreno, mali and gles" || bad "suites: exit $rc: $suites_out"
 
 scenario suite_adreno ok --suite adreno
-[ $rc = 0 ] && [ "$(cat "$tmp/suite_adreno/dev/device$root/mode" 2> /dev/null)" = "quick graphics skip=gles machine=android@fake" ] &&
-    ok "suite_adreno: --suite adreno maps to graphics without gles" ||
+[ $rc = 0 ] && [ "$(cat "$tmp/suite_adreno/dev/device$root/mode" 2> /dev/null)" = "quick graphics skip=gles skip=mali machine=android@fake" ] &&
+    ok "suite_adreno: --suite adreno maps to graphics without gles and mali" ||
     bad "suite_adreno: exit $rc, mode \"$(cat "$tmp/suite_adreno/dev/device$root/mode" 2> /dev/null)\""
+
+scenario suite_mali ok --suite mali
+[ $rc = 0 ] && [ "$(cat "$tmp/suite_mali/dev/device$root/mode" 2> /dev/null)" = "quick graphics skip=gles skip=adreno machine=android@fake" ] &&
+    ok "suite_mali: --suite mali maps to graphics without gles and adreno" ||
+    bad "suite_mali: exit $rc, mode \"$(cat "$tmp/suite_mali/dev/device$root/mode" 2> /dev/null)\""
 
 scenario suite_bad ok --suite bogus
 [ $rc = 2 ] && [ ! -e "$tmp/suite_bad/dev/calls" ] &&

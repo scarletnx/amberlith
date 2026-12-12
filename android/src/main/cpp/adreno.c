@@ -797,6 +797,11 @@ static bool probe_cpu_linear_sentinel(const AhbApi* api, char* status, size_t st
         return false;
     }
     api->describe(b, &d);
+    if (d.stride < 64u) {
+        api->release(b);
+        snprintf(status, status_size, "bad_stride(%u)", d.stride);
+        return false;
+    }
     void* ptr = NULL;
     if (api->lock(b, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1, NULL, &ptr) != 0 || ptr == NULL) {
         api->release(b);
@@ -827,14 +832,15 @@ static bool probe_cpu_linear_sentinel(const AhbApi* api, char* status, size_t st
             struct dma_buf_sync sync = {DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ};
             (void)ioctl(h.fd, DMA_BUF_IOCTL_SYNC, &sync);
             const uint32_t* rpx = (const uint32_t*)raw;
-            bool row0 = rpx[0] == 0xDEADBEEFu && rpx[1] == 0x11223344u;
+            uint32_t first_px = rpx[0];
+            bool row0 = first_px == 0xDEADBEEFu && rpx[1] == 0x11223344u;
             bool row1 = rpx[d.stride] == (0xFF000000u | (1u << 16) | 1u);
             bool row63 = rpx[63u * d.stride + 63u] == (0xFF000000u | (63u << 16) | (63u << 8));
             sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
             (void)ioctl(h.fd, DMA_BUF_IOCTL_SYNC, &sync);
             munmap(raw, (size_t)sz);
             ok = row0 && row1 && row63;
-            snprintf(status, status_size, ok ? "linear_verified" : "non_linear_raw(0x%08x)", rpx[0]);
+            snprintf(status, status_size, ok ? "linear_verified" : "non_linear_raw(0x%08x)", first_px);
         } else {
             snprintf(status, status_size, "mmap_failed(errno=%d)", errno);
         }
@@ -1472,7 +1478,9 @@ JNIEXPORT jstring JNICALL PROBE_FN(adrenoVulkanUbwc)(JNIEnv* env, jclass cls) {
     LOAD_DEV(get_ahb_props, vkGetAndroidHardwareBufferPropertiesANDROID);
 #undef LOAD_DEV
 
-    if (d.get_ahb_props == NULL || d.create_pool == NULL || d.cmd_copy_b2i == NULL) {
+    if (d.get_ahb_props == NULL || d.create_pool == NULL || d.destroy_pool == NULL ||
+        d.destroy_device == NULL || d.get_queue == NULL || d.cmd_copy_b2i == NULL ||
+        d.cmd_copy_i2b == NULL || d.queue_submit == NULL || d.queue_wait_idle == NULL) {
         if (d.destroy_device != NULL) d.destroy_device(d.dev, NULL);
         vk_loader_close(&v);
         ahb_unload(&ahb_api);
@@ -1621,6 +1629,15 @@ JNIEXPORT jstring JNICALL PROBE_FN(adrenoKgslCalls)(JNIEnv* env, jclass cls) {
         (void)ioctl(kfd, ADRENO_IOCTL_KGSL_DRAWCTXT_DESTROY, &dd);
         close(kfd);
         return probe_string(env, "FAIL|IOCTL_KGSL_GPUMEM_ALLOC_ID failed: %s (errno %d)", strerror(e), e);
+    }
+
+    if (alloc.mmapsize < 4096u) {
+        struct adreno_kgsl_gpumem_free_id fr = {alloc.id, 0u};
+        struct adreno_kgsl_drawctxt_destroy dd = {ctx_id};
+        (void)ioctl(kfd, ADRENO_IOCTL_KGSL_GPUMEM_FREE_ID, &fr);
+        (void)ioctl(kfd, ADRENO_IOCTL_KGSL_DRAWCTXT_DESTROY, &dd);
+        close(kfd);
+        return probe_string(env, "FAIL|KGSL command buffer mmapsize too small (%zu)", alloc.mmapsize);
     }
 
     uint32_t* map = (uint32_t*)mmap(NULL, alloc.mmapsize, PROT_READ | PROT_WRITE, MAP_SHARED, kfd,

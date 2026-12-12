@@ -5,11 +5,16 @@
     <!-- the net suite's loopback sockets and name lookups -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="@string/app_name" android:allowBackup="false">
-        <activity android:name=".ProbeActivity" android:exported="true">
+        <activity android:name=".ProbeActivity" android:exported="true"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider android:name=".ReportProvider"
+                  android:authorities="org.scarletnx.amberlith.reportprovider"
+                  android:exported="false"
+                  android:grantUriPermissions="true" />
     </application>
 </manifest>

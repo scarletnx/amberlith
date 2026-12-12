@@ -9,9 +9,18 @@
 // (the manifest's INTERNET permission is what lets an app open one). No drawing surface yet: the
 // graphics family here is the gles suite, Android's own.
 
+static void (*g_log_sink)(const char *line, size_t length);
+
+void AndroidSetLogSink(void (*sink)(const char *line, size_t length)) {
+    g_log_sink = sink;
+}
+
 void PlatformLog(const char *line, size_t length) {
-    (void)length;
     __android_log_write(ANDROID_LOG_INFO, "amberlith", line);
+    void (*sink)(const char *, size_t) = g_log_sink;
+    if (sink != NULL) {
+        sink(line, length);
+    }
 }
 
 bool PlatformLogIsStandardOutput(void) {
