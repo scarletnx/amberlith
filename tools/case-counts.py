@@ -98,6 +98,7 @@ EXTRA_FAMILIES = {
     "mod": "nvn",
     "gxm": "graphics",
     "gbavideo": "graphics",
+    "ndscapture": "graphics",
     "ps2autotests": "cpu",
     "ps2autotests-kernel": "kernel",
     "iop": "kernel",

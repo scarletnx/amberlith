@@ -3,9 +3,10 @@
 
 // The DS's frontend (docs/Frontends.md, docs/DS.md): the engine as the other frontends run it, from
 // the card's /amberlith, with the DS's steps: the judge, then the libc family's suites its ARM9 can
-// run, the C library (newlib, as the consoles') and calico's threads and clock. No screens to choose
-// from: the top screen says which step runs, and a run leaves when its report is closed, whatever
-// the mode file says. Without a card the C library can write, the report is on the log alone.
+// run, the C library (newlib, as the consoles') and calico's threads and clock, and the DS's own
+// suites. No screens to choose from: the top screen says which step runs, and a run leaves when its
+// report is closed, whatever the mode file says. Without a card the C library can write, the report
+// is on the log alone.
 
 // setenv, which ISO C leaves out
 #define _POSIX_C_SOURCE 200809L
@@ -18,6 +19,7 @@
 #include <sys/iosupport.h>
 #include <sys/stat.h>
 
+#include "capture.h"
 #include "mode.h"
 #include "platform.h"
 #include "report.h"
@@ -32,22 +34,23 @@ static void RunSupportSteps(void) {
     RunSupportSettle();
 }
 
-// The references of the suites the DS runs, the libc and clocks families': the others judge suites
-// it has not,
-// and their tables alone hold more than its 4 MiB.
+// The references of the suites the DS runs, the libc and clocks families' and its capture suite's:
+// the others judge suites it has not, and their tables alone hold more than its 4 MiB.
 static void RunReferenceSteps(void) {
     RunReferenceLibc();
     RunReferenceClocks();
+    RunReferenceNdsCapture();
 }
 
-// The judge first and always, as on every frontend; then the C library's cases, then the clocks
-// family over the DS's time sources (platform_nds.c).
+// The judge first and always, as on every frontend; then the C library's cases, the DS's display
+// capture (capture.c), and the clocks family over the DS's time sources (platform_nds.c).
 static const RunnerStep STEPS[] = {
     { "selfcheck", RunSelfcheck, 0, false, false },
     { "support", RunSupportSteps, 0, false, false },
     { "reference", RunReferenceSteps, 0, false, false },
     { "libc", RunLibc, MODE_FAMILY_LIBC, false, true },
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
+    { "ndscapture", RunNdsCapture, MODE_FAMILY_GRAPHICS, false, true },
     { "clocks", RunClocks, MODE_FAMILY_CLOCKS, false, true },
 };
 
@@ -69,7 +72,7 @@ static struct {
         .hash = AMBERLITH_HASH,
         .steps = STEPS,
         .step_count = sizeof(STEPS) / sizeof(STEPS[0]),
-        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS),
+        .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_GRAPHICS | MODE_FAMILY_CLOCKS),
         .asked = 0u,
     },
 };

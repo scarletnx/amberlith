@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 271 | 244 | 237 | 270 | 39 | 252 |
-| reference | 596 | 573 | 547 | 596 | 14 | 592 |
-| **All** | **883** | **833** | **800** | **882** | **69** | **860** |
+| reference | 603 | 573 | 547 | 603 | 14 | 592 |
+| **All** | **890** | **833** | **800** | **889** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -155,6 +155,13 @@ family reports can be believed without them.
     and one in each drawn line, and one a line late, one more and one lost; and the byte store rule
     in each mode, the 128 KiB repeat, a byte stored alone, a byte stored into OAM and a lost store,
     each refused with its sentence;
+  - seven on the DS's capture suite, `source/ndscaptureref.c`, against captures worked out by hand from
+    GBATEK: the control register's bits and the four sizes; blends by sixteenths of dots with and without
+    alpha; a capture at its offset and past its bank's end, and one with a screen's width between short
+    lines, a line too many, no wrap, no offset, a dot's shift and a lost alpha; source B by its read
+    offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
+    larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
+    enable bit that clears early, in the wrong frame or never;
   - five on the PS3's spu suite, `source/spuref.c`, the SPU's instructions read from the Synergistic
     Processor Unit Instruction Set Architecture, version 1.2: every instruction's rows hashed and every
     branch's conditions, against the table `tools/spu-expect.py` works out apart, on a register as one

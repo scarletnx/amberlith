@@ -12,7 +12,7 @@
 ## The NDS
 
 `nds/` is Amberlith's DS frontend ([Frontends](Frontends.md)): one NDS, a card image whose ARM9 program holds the
-engine and the libc family's cases, the same C the NRO runs (`source/portable.txt`), with calico's own ARM7 program
+engine, the libc family's cases and the DS's own, the same C the NRO runs (`source/portable.txt`), with calico's own ARM7 program
 beside it. Every machine that runs it writes the same report, so a case that passes on the console and fails in an
 emulator names something the emulator does differently.
 
@@ -47,13 +47,15 @@ whatever the mode file says, as the Vita's and the 3DS's do.
 
 ### What it runs
 
-The judge first, always, with the references of the suites the DS runs, the libc and clocks families'; then libc, the
+The judge first, always, with the references of the suites the DS runs, the libc and clocks families' and ndscapture's;
+then libc, the
 C library alone (devkitARM's newlib), and system, calico's threads and the C library's clock ([libc](families/Libc.md)).
-No socket suite: the DS's network is a Wi-Fi access point, with no loopback to talk to. Then the clocks family
+No socket suite: the DS's network is a Wi-Fi access point, with no loopback to talk to. Then ndscapture, the DS's
+display capture ([ndscapture](families/Graphics.md#ndscapture)): engine A's picture, VRAM and the 3D screen written back
+into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then the clocks family
 ([clocks](families/Clocks.md)): calico's tick and timers 0 and 1 chained at the bus clock, counted against DISPSTAT's
 V-Blank flag, with nanosleep and `time()`; the family starts calico's tick (`tickInit`), which calico otherwise starts
-at its first tick task, so a count read before any sleep stands still. The DS's own suites come after these as they
-are written.
+at its first tick task, so a count read before any sleep stands still.
 
 ### What fits in its memory
 
@@ -61,8 +63,9 @@ The DS has 4 MiB of main memory, 3.5 MiB of it for the ARM9's program and its da
 the 16 KiB of data TCM. So the frontend differs from the others in two ways:
 
 - **The judge's other references stay out.** `RunReference` holds every family's reference, and the Wimsy scene's
-  two alone keep 13.6 MiB of tables; the DS's reference step runs `RunReferenceLibc` and `RunReferenceClocks`, and the
-  link leaves the rest out. The program comes to about 2.7 MiB: 0.6 MiB of code, 2.1 MiB of zeroed data.
+  two alone keep 13.6 MiB of tables; the DS's reference step runs `RunReferenceLibc`, `RunReferenceClocks` and
+  `RunReferenceNdsCapture`, and the link leaves the rest out. The program comes to about 2.9 MiB: 0.7 MiB of code
+  and data, 2.2 MiB of zeroed data.
 - **The run has a thread of its own.** The judge's journal checks keep up to 296 KiB in one frame
   (`t_journal.c`'s `CheckReading`), so `main` runs the engine on a thread with a 512 KiB stack.
 
