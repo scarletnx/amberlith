@@ -201,6 +201,7 @@ static const struct {
     { "gbavideo", REPORT_FROM_SPEC },
     // The DS's display capture (nds/capture.c): what GBATEK says the capture unit writes.
     { "ndscapture", REPORT_FROM_SPEC },
+    { "ndssprites", REPORT_FROM_SPEC },
     { "ndsbg", REPORT_FROM_SPEC },
     { "ndsblend", REPORT_FROM_SPEC },
     // What the C standard and POSIX define; libm's table is worked out at 100 digits.

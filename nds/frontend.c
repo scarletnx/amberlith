@@ -20,6 +20,7 @@
 #include <sys/stat.h>
 
 #include "capture.h"
+#include "sprites.h"
 #include "backgrounds.h"
 #include "blend.h"
 #include "mode.h"
@@ -42,6 +43,7 @@ static void RunReferenceSteps(void) {
     RunReferenceLibc();
     RunReferenceClocks();
     RunReferenceNdsCapture();
+    RunReferenceNdsSprites();
     RunReferenceNdsBg();
     RunReferenceNdsBlend();
 }
@@ -55,6 +57,7 @@ static const RunnerStep STEPS[] = {
     { "libc", RunLibc, MODE_FAMILY_LIBC, false, true },
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
     { "ndscapture", RunNdsCapture, MODE_FAMILY_GRAPHICS, false, true },
+    { "ndssprites", RunNdsSprites, MODE_FAMILY_GRAPHICS, false, true },
     { "ndsbg", RunNdsBackgrounds, MODE_FAMILY_GRAPHICS, false, true },
     { "ndsblend", RunNdsBlend, MODE_FAMILY_GRAPHICS, false, true },
     { "clocks", RunClocks, MODE_FAMILY_CLOCKS, false, true },

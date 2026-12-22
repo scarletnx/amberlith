@@ -99,6 +99,7 @@ EXTRA_FAMILIES = {
     "gxm": "graphics",
     "gbavideo": "graphics",
     "ndscapture": "graphics",
+    "ndssprites": "graphics",
     "ndsbg": "graphics",
     "ndsblend": "graphics",
     "ps2autotests": "cpu",
