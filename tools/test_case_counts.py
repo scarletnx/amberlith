@@ -45,6 +45,7 @@ ORIGIN = """static const struct { const char *suite; ReportFrom from; } ORIGINS[
     { "mod", REPORT_FROM_SPEC },
     { "gxm", REPORT_FROM_SPEC },
     { "gbavideo", REPORT_FROM_SPEC },
+    { "ndscapture", REPORT_FROM_SPEC },
     { "ps2autotests", REPORT_FROM_CONSOLE },
     { "ps2autotests-kernel", REPORT_FROM_CONSOLE },
     { "iop", REPORT_FROM_SPEC },

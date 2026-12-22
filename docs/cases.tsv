@@ -892,6 +892,13 @@ reference	spu: the reference gives each instruction's answer worked out by hand 
 reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host,ps3
 reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host,ps3
 reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host,ps3
+reference	ndscapture: the control register's bits and the four sizes are GBATEK's	judge	none	-	host
+reference	ndscapture: a blend is the sum by sixteenths of the dots that have alpha	judge	none	-	host
+reference	ndscapture: the bank judge takes a capture where its size and offset put it and refuses seven that are not	judge	none	-	host
+reference	ndscapture: the bank judge takes source B by its offset and a blend rounded one way, and refuses four wrong ones	judge	none	-	host
+reference	ndscapture: the picture judge takes every dot of a screen and refuses a square a dot larger, a lost alpha and a dot never writ	judge	none	-	host
+reference	ndscapture: the 3D judges take the rear plane and a polygon within a dot of its edges, and refuse a lost alpha and a polygon o	judge	none	-	host
+reference	ndscapture: the enable bit's judge takes line 192 of the next frame and refuses four other ends	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

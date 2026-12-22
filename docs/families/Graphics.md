@@ -48,6 +48,7 @@
 * [tex8k](#tex8k)
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
+* [ndscapture](#ndscapture)
 * [gcgx](#gcgx)
 * [What a console run settles](#what-a-console-run-settles)
 * [Where reden falls short](#where-reden-falls-short)
@@ -1654,6 +1655,34 @@ would come from an emulator.
   `0x6016000` read at `0x601E000`, through `0x601E002` at `0x6016002`, and through `0x600E000` at `0x602E000`.
 
 Each case puts back what it stored, and the display mode it found.
+
+## ndscapture
+
+The DS's display capture, the DS frontend's own suite ([On the DS](../DS.md)): `nds/capture.c`. The capture unit writes
+what engine A shows, a VRAM bank, a blend of the two or the 3D screen into a VRAM bank, so it is the one way a program
+reads back what the DS shows, and the DS's other video suites rest on it (`nds/shot.c`). Engine A shows a direct-colour
+picture with no two neighbours alike, bank D takes the capture, filled before with a value no capture writes, and the
+whole bank is judged by `source/ndscaptureref.c` from GBATEK's "DS Video Capture and Main Memory Display Mode" (`spec`),
+tier exact but for the polygon.
+
+- **A 128x128, a 256x64, a 256x128 and a 256x192 capture of engine A write the picture's upper-left dots and nothing
+  else**: a case a size, its lines one after another in the bank, bit 15 set on every dot.
+- **The write offset moves a capture by 32 KiB a step**, and **a capture past its bank's 128 KiB goes on at the bank's
+  start**.
+- **A capture of a VRAM bank copies each dot, bit 15 with it**; **the read offset moves source B by 32 KiB a step, on at
+  the bank's start past its end**, and **is ignored while engine A shows a VRAM bank**.
+- **A blend by EVA and EVB is each channel's sum by sixteenths**: 16 and 0, 0 and 16, 8 and 8, 5 and 11, 3 and 4, 0 and
+  0, a dot whose bit 15 is clear giving nothing. GBATEK does not say how a remainder goes, so a machine that drops it on
+  every dot and one that rounds to nearest on every dot both pass; nor what a sum past 31 gives, so no pair's factors
+  come to more than 16.
+- **The enable bit set in V-Blank clears in line 192 of the next frame, whatever the size**, and **set on line 100 it
+  stays set through that frame's V-Blank to the next's**: the bit and VCOUNT read together until it clears.
+- **The 3D screen with nothing drawn captures as the rear plane's colour, bit 15 set**, and **with a rear plane of alpha
+  0 with bit 15 clear**, its colour not judged.
+- **A polygon of one colour captures as that colour over the rear plane's** (tier position): the dots within two of its
+  edges are not judged.
+
+It takes VRAM banks A, B and D and puts engine A back as it was.
 
 ## gcgx
 

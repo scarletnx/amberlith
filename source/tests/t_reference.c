@@ -2561,6 +2561,7 @@ void RunReference(void) {
     RunReferenceLibc();
     RunReferenceClocks();
     RunReferenceGbaVideo();
+    RunReferenceNdsCapture();
     RunReferenceAutotests();
     RunReferenceSpu();
 }

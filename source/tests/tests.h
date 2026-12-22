@@ -617,6 +617,11 @@ void RunReferenceAutotests(void);
 /// out by hand from GBATEK, and against what a machine that breaks one of its rules would show.
 void RunReferenceGbaVideo(void);
 
+/// The DS capture suite's judges (source/ndscaptureref.c) against captures, blends and an enable bit
+/// worked out by hand from GBATEK, and against what a machine that breaks one of its rules would
+/// leave in the bank.
+void RunReferenceNdsCapture(void);
+
 /// The PS3's spu suite's reference and judges (source/spuref.c): every instruction row against
 /// tools/spu-expect.py and against answers worked out by hand from the SPU's instruction set, and
 /// the judges on what an SPU hands back and on what a machine with one rule wrong would: part of
