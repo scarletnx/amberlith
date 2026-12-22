@@ -49,6 +49,7 @@
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
+* [ndssprites](#ndssprites)
 * [ndsbg](#ndsbg)
 * [ndsblend](#ndsblend)
 * [gcgx](#gcgx)
@@ -1685,6 +1686,44 @@ tier exact but for the polygon.
   edges are not judged.
 
 It takes VRAM banks A, B and D and puts engine A back as it was.
+
+## ndssprites
+
+Engine A's sprites on the DS (`nds/sprites.c`). Each case shows sprites alone over the backdrop,
+captures the screen into VRAM bank D and judges every dot against `source/ndsspritesref.c`'s model
+of the same scene, written from GBATEK's "LCD OBJ" chapters and "DS Video OBJs" (`spec`). Sprite
+memory is bank B; its tiles and bitmaps have holes, and no dot is like its neighbours.
+
+- **Each of the twelve shapes and sizes shows a sprite of its own width and height.**
+- **A 16-colour sprite takes its colours from the 16 its palette number names**, numbers 0, 5 and
+  15.
+- **A 256-colour sprite takes its colours from all 256, whatever its palette number**, extended
+  palettes off.
+- **Colour 0 of a sprite is transparent**: the sprite behind or the backdrop shows, 16 and 256
+  colours.
+- **The flip bits mirror a whole sprite**, left to right, top to bottom or both.
+- **X wraps at 512 and Y at 256**: sprites partly off the left and the top edge, and off the right.
+- **A 128-line sprite area at Y 160 shows both at the screen's bottom and at its top**, the DS's
+  way.
+- **In 2D mapping each row of a sprite's tiles is 32 tile numbers after the one above**; a
+  256-colour sprite's tile number has bit 0 ignored.
+- **In 1D mapping tiles follow each other from the tile number times 32, 64, 128 or 256 bytes.**
+- **Where sprites of one priority overlap the lower OAM number is in front.**
+- **A sprite of a lower priority number is in front, whatever the OAM numbers**, the DS's 9-bit
+  priority.
+- **A sprite with its disable bit set and no rotation is not displayed.**
+- **A rotation/scaling sprite with the identity matrix shows its tiles as they are.**
+- **A matrix of one half doubles a sprite and one of 2 halves it, about its centre.**
+- **A quarter-turn matrix turns a sprite about its centre, what leaves its area unseen.**
+- **The double-size bit gives a turned sprite an area twice as wide and high, centred in it.**
+- **A bitmap sprite in 2D mapping shows colours from a bitmap 128 or 256 dots wide.**
+- **A bitmap sprite in 1D mapping starts at its tile number times 128 or 256 bytes.**
+- **A bitmap sprite's dot with bit 15 clear is transparent.**
+- **A mosaic sprite shows blocks of the sprite mosaic's size, each its upper-left dot**: a sprite
+  placed at multiples of the block.
+
+No case blends a bitmap sprite by its alpha: GBATEK names the OAM alpha and gives no formula for it.
+The bitmap cases use alpha 15 with no blend target selected.
 
 ## ndsbg
 

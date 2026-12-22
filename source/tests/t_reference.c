@@ -2562,6 +2562,7 @@ void RunReference(void) {
     RunReferenceClocks();
     RunReferenceGbaVideo();
     RunReferenceNdsCapture();
+    RunReferenceNdsSprites();
     RunReferenceNdsBg();
     RunReferenceNdsBlend();
     RunReferenceAutotests();
