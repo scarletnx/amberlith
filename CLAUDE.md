@@ -128,8 +128,7 @@ Android, the desktop (`desktop/`, `linux.mk`) and `tools/vklayer`. Do not move t
 
 - The 3DS's frontend runs the judge, the libc family and clocks, none of its own suites yet; the PS3's adds its
   cores' (ppu, spu, lv2; its RSX is the next), the GBA's its video suite alone (gbavideo) and the DS's its display
-  capture alone (ndscapture; the 2D engines and the 3D engine are next, read through it): a ScarletNX change to the
+  capture and 2D engine A (ndscapture, ndssprites, ndsbg, ndsblend; the 3D engine is next): a ScarletNX change to the
   3DS's driver gets a case there only when the engine's suites can ask it, one to the GBA's or the DS's video a case in
-  its suite. The DS and
-  the GBA run the references of their own suites alone ([On the DS](docs/DS.md#what-fits-in-its-memory), [On the
+  its suite. The DS and the GBA run the references of their own suites alone ([On the DS](docs/DS.md#what-fits-in-its-memory), [On the
   GBA](docs/GBA.md#what-fits-in-its-memory)).

@@ -899,6 +899,28 @@ reference	ndscapture: the bank judge takes source B by its offset and a blend ro
 reference	ndscapture: the picture judge takes every dot of a screen and refuses a square a dot larger, a lost alpha and a dot never writ	judge	none	-	host
 reference	ndscapture: the 3D judges take the rear plane and a polygon within a dot of its edges, and refuse a lost alpha and a polygon o	judge	none	-	host
 reference	ndscapture: the enable bit's judge takes line 192 of the next frame and refuses four other ends	judge	none	-	host
+reference	ndssprites: sizes, 16 and 256 colours and 2D tile numbers by hand	judge	none	-	host
+reference	ndssprites: flips, wrapping and the 128-line area by hand	judge	none	-	host
+reference	ndssprites: OAM order, the priority field, disable and bit 15 by hand	judge	none	-	host
+reference	ndssprites: matrices and the double-size area by hand	judge	none	-	host
+reference	ndssprites: bitmap sprites' addresses and bit 15 by hand	judge	none	-	host
+reference	ndssprites: a mosaic block takes its upper-left dot, by hand	judge	none	-	host
+reference	ndssprites: the judge refuses eight wrong machines' screens and takes a right one	judge	none	-	host
+reference	ndssprites: twenty cases, and the backdrop is no sprite colour	judge	none	-	host
+reference	ndsbg: DISPCNT and BGxCNT hold each scene's mode, bases and bits	judge	none	-	host
+reference	ndsbg: maps, tiles and bitmaps are stored at GBATEK's bases	judge	none	-	host
+reference	ndsbg: a text background's colours, colour 0 and flips are GBATEK's	judge	none	-	host
+reference	ndsbg: a text background's map blocks and wrap are GBATEK's	judge	none	-	host
+reference	ndsbg: an affine background's steps, reference point and overflow bit	judge	none	-	host
+reference	ndsbg: the extended backgrounds' map entries and bitmaps are GBATEK's	judge	none	-	host
+reference	ndsbg: the extended palettes' slots and numbers are GBATEK's	judge	none	-	host
+reference	ndsblend: priority, then number, a sprite first at its priority, colour 0 clear	judge	none	-	host
+reference	ndsblend: a blend takes the two front dots, both targets, by factors of 16 at most	judge	none	-	host
+reference	ndsblend: EVY moves a front 1st target to white or black, the master not in capture	judge	none	-	host
+reference	ndsblend: a semi-transparent sprite blends over a 2nd target and darkens elsewhere	judge	none	-	host
+reference	ndsblend: window 0 over window 1 over the outside, right and bottom edges outside	judge	none	-	host
+reference	ndsblend: the OBJ window is below window 0, and effects need their window's bit	judge	none	-	host
+reference	ndsblend: the judge takes painted screens and refuses swapped factors and edges	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

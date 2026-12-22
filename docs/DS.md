@@ -47,12 +47,15 @@ whatever the mode file says, as the Vita's and the 3DS's do.
 
 ### What it runs
 
-The judge first, always, with the references of the suites the DS runs, the libc and clocks families' and ndscapture's;
-then libc, the
-C library alone (devkitARM's newlib), and system, calico's threads and the C library's clock ([libc](families/Libc.md)).
+The judge first, always, with the references of the suites the DS runs, the libc and clocks families' and its own
+video suites'; then libc, the C library alone (devkitARM's newlib), and system, calico's threads and the C library's
+clock ([libc](families/Libc.md)).
 No socket suite: the DS's network is a Wi-Fi access point, with no loopback to talk to. Then ndscapture, the DS's
 display capture ([ndscapture](families/Graphics.md#ndscapture)): engine A's picture, VRAM and the 3D screen written back
-into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then the clocks family
+into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then what
+rests on that capture, a whole screen of engine A judged a case: its sprites ([ndssprites](families/Graphics.md#ndssprites)),
+its backgrounds ([ndsbg](families/Graphics.md#ndsbg)), and blending and windows
+([ndsblend](families/Graphics.md#ndsblend)). Then the clocks family
 ([clocks](families/Clocks.md)): calico's tick and timers 0 and 1 chained at the bus clock, counted against DISPSTAT's
 V-Blank flag, with nanosleep and `time()`; the family starts calico's tick (`tickInit`), which calico otherwise starts
 at its first tick task, so a count read before any sleep stands still.
@@ -64,7 +67,7 @@ the 16 KiB of data TCM. So the frontend differs from the others in two ways:
 
 - **The judge's other references stay out.** `RunReference` holds every family's reference, and the Wimsy scene's
   two alone keep 13.6 MiB of tables; the DS's reference step runs `RunReferenceLibc`, `RunReferenceClocks` and
-  `RunReferenceNdsCapture`, and the link leaves the rest out. The program comes to about 2.9 MiB: 0.7 MiB of code
+  its video suites' (`RunReferenceNdsCapture` and the like), and the link leaves the rest out. The program comes to about 3.0 MiB: 0.7 MiB of code
   and data, 2.2 MiB of zeroed data.
 - **The run has a thread of its own.** The judge's journal checks keep up to 296 KiB in one frame
   (`t_journal.c`'s `CheckReading`), so `main` runs the engine on a thread with a 512 KiB stack.

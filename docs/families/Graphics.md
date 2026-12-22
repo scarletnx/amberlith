@@ -1685,7 +1685,8 @@ tier exact but for the polygon.
 - **A polygon of one colour captures as that colour over the rear plane's** (tier position): the dots within two of its
   edges are not judged.
 
-It takes VRAM banks A, B and D and puts engine A back as it was.
+It takes VRAM banks A, B and D. DISPCNT, the master brightness and POWCNT1 are put back as they were; engine A's
+registers from BG0CNT to BLDY stay cleared, as most of them cannot be read.
 
 ## ndssprites
 
@@ -1705,8 +1706,8 @@ memory is bank B; its tiles and bitmaps have holes, and no dot is like its neigh
 - **X wraps at 512 and Y at 256**: sprites partly off the left and the top edge, and off the right.
 - **A 128-line sprite area at Y 160 shows both at the screen's bottom and at its top**, the DS's
   way.
-- **In 2D mapping each row of a sprite's tiles is 32 tile numbers after the one above**; a
-  256-colour sprite's tile number has bit 0 ignored.
+- **In 2D mapping each row of a sprite's tiles is 32 tile numbers after the one above**, in 16
+  and 256 colours.
 - **In 1D mapping tiles follow each other from the tile number times 32, 64, 128 or 256 bytes.**
 - **Where sprites of one priority overlap the lower OAM number is in front.**
 - **A sprite of a lower priority number is in front, whatever the OAM numbers**, the DS's 9-bit
@@ -1723,7 +1724,8 @@ memory is bank B; its tiles and bitmaps have holes, and no dot is like its neigh
   placed at multiples of the block.
 
 No case blends a bitmap sprite by its alpha: GBATEK names the OAM alpha and gives no formula for it.
-The bitmap cases use alpha 15 with no blend target selected.
+The bitmap cases use alpha 15 with no blend target selected. No case gives a 256-colour sprite an odd tile number in
+the 2D mapping: GBATEK says of the GBA that its bit 0 is ignored, and of the DS only that the mapping is the same.
 
 ## ndsbg
 
@@ -1758,7 +1760,7 @@ which gives the slot 8 KiB and the entry 4 bits.
   text on BG1 and an extended background on BG3.
 - **BG0CNT's and BG1CNT's bit 13 take the extended palette from slot 2 and slot 3.**
 
-The suite puts engine A and its background palette back and leaves banks B, D and E the processor's.
+The suite puts engine A's background palette back and leaves banks B, D and E the processor's.
 
 ## ndsblend
 
