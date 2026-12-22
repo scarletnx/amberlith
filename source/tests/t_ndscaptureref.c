@@ -17,7 +17,7 @@
 
 static const char *const SUITE = "reference";
 
-static uint16_t g_bank[NDSCAPTURE_BANK_DOTS];
+uint16_t g_nds_bank[NDSCAPTURE_BANK_DOTS];
 
 static bool StartsWith(const char *text, const char *start) {
     return strncmp(text, start, strlen(start)) == 0;
@@ -25,7 +25,7 @@ static bool StartsWith(const char *text, const char *start) {
 
 static void Fill(void) {
     for (uint32_t i = 0; i < NDSCAPTURE_BANK_DOTS; ++i) {
-        g_bank[i] = NDSCAPTURE_FILL;
+        g_nds_bank[i] = NDSCAPTURE_FILL;
     }
 }
 
@@ -34,7 +34,7 @@ static void CopyA(uint32_t width, uint32_t height, uint32_t start, uint32_t stri
     Fill();
     for (uint32_t y = 0; y < height; ++y) {
         for (uint32_t x = 0; x < width; ++x) {
-            g_bank[(start + y * stride + x) % NDSCAPTURE_BANK_DOTS] = NdsCaptureDotA(x, y);
+            g_nds_bank[(start + y * stride + x) % NDSCAPTURE_BANK_DOTS] = NdsCaptureDotA(x, y);
         }
     }
 }
@@ -86,44 +86,44 @@ static void CheckPlaces(void) {
     char said[192];
     const NdsCaptureSetup small = { .size = 0u, .source = NDSCAPTURE_A };
     CopyA(128u, 128u, 0u, 128u);
-    const bool right = NdsCaptureJudgeDots(g_bank, &small, said, sizeof(said)) &&
+    const bool right = NdsCaptureJudgeDots(g_nds_bank, &small, said, sizeof(said)) &&
                        strcmp(said, "128x128 dots, each as captured, and nothing else written") ==
                            0;
     // A machine that leaves a screen's width between the lines of a 128-dot capture
     CopyA(128u, 128u, 0u, 256u);
-    const bool stride = !NdsCaptureJudgeDots(g_bank, &small, said, sizeof(said)) &&
+    const bool stride = !NdsCaptureJudgeDots(g_nds_bank, &small, said, sizeof(said)) &&
                         strstr(said, "the first dot 0,1 at byte 0x00100: 0x2a95") != NULL &&
                         strstr(said, "(never written)") != NULL;
     // One that captures a line too many
     const NdsCaptureSetup flat = { .size = 1u, .source = NDSCAPTURE_A };
     CopyA(256u, 65u, 0u, 256u);
-    const bool longer = !NdsCaptureJudgeDots(g_bank, &flat, said, sizeof(said)) &&
+    const bool longer = !NdsCaptureJudgeDots(g_nds_bank, &flat, said, sizeof(said)) &&
                         StartsWith(said, "256 halfwords wrong, the first past the capture's 256x64 "
                                          "dots");
     // The last offset with the largest size: the last 32 KiB of the bank, then its first 64
     const NdsCaptureSetup wraps = { .size = 3u, .source = NDSCAPTURE_A, .write_offset = 3u };
     CopyA(256u, 192u, 49152u, 256u);
-    const bool wrapped = NdsCaptureJudgeDots(g_bank, &wraps, said, sizeof(said)) &&
-                         g_bank[0] == NdsCaptureDotA(0u, 64u) &&
-                         g_bank[32768u] == NDSCAPTURE_FILL;
+    const bool wrapped = NdsCaptureJudgeDots(g_nds_bank, &wraps, said, sizeof(said)) &&
+                         g_nds_bank[0] == NdsCaptureDotA(0u, 64u) &&
+                         g_nds_bank[32768u] == NDSCAPTURE_FILL;
     // One that stops at the bank's end
     for (uint32_t i = 0; i < 32768u; ++i) {
-        g_bank[i] = NDSCAPTURE_FILL;
+        g_nds_bank[i] = NDSCAPTURE_FILL;
     }
-    const bool stopped = !NdsCaptureJudgeDots(g_bank, &wraps, said, sizeof(said)) &&
+    const bool stopped = !NdsCaptureJudgeDots(g_nds_bank, &wraps, said, sizeof(said)) &&
                          StartsWith(said, "32768 halfwords wrong, the first dot 0,64 at byte "
                                           "0x00000");
     // One that ignores the offset, and one that shifts the picture by a dot
     CopyA(256u, 192u, 0u, 256u);
-    const bool ignored = !NdsCaptureJudgeDots(g_bank, &wraps, said, sizeof(said));
+    const bool ignored = !NdsCaptureJudgeDots(g_nds_bank, &wraps, said, sizeof(said));
     const NdsCaptureSetup whole = { .size = 3u, .source = NDSCAPTURE_A };
-    const bool in_place = NdsCaptureJudgeDots(g_bank, &whole, said, sizeof(said));
-    memmove(&g_bank[1], &g_bank[0], (256u * 192u - 1u) * sizeof(g_bank[0]));
-    const bool shifted = !NdsCaptureJudgeDots(g_bank, &whole, said, sizeof(said));
+    const bool in_place = NdsCaptureJudgeDots(g_nds_bank, &whole, said, sizeof(said));
+    memmove(&g_nds_bank[1], &g_nds_bank[0], (256u * 192u - 1u) * sizeof(g_nds_bank[0]));
+    const bool shifted = !NdsCaptureJudgeDots(g_nds_bank, &whole, said, sizeof(said));
     // One that drops the alpha, on the last dot alone
     CopyA(256u, 192u, 0u, 256u);
-    g_bank[256u * 192u - 1u] &= 0x7FFFu;
-    const bool no_alpha = !NdsCaptureJudgeDots(g_bank, &whole, said, sizeof(said)) &&
+    g_nds_bank[256u * 192u - 1u] &= 0x7FFFu;
+    const bool no_alpha = !NdsCaptureJudgeDots(g_nds_bank, &whole, said, sizeof(said)) &&
                           StartsWith(said, "1 halfwords wrong, the first dot 255,191");
     CHECK_TRUE(SUITE,
                "ndscapture: the bank judge takes a capture where its size and offset put it and "
@@ -142,44 +142,44 @@ static void CheckSources(void) {
     const NdsCaptureSetup b = { .size = 3u, .source = NDSCAPTURE_B, .read_offset = 2u };
     Fill();
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] = NdsCaptureDotB(i < 32768u ? 32768u + i : i - 32768u);
+        g_nds_bank[i] = NdsCaptureDotB(i < 32768u ? 32768u + i : i - 32768u);
     }
-    const bool offset = NdsCaptureJudgeDots(g_bank, &b, said, sizeof(said));
+    const bool offset = NdsCaptureJudgeDots(g_nds_bank, &b, said, sizeof(said));
     // The same bank while VRAM is shown is a machine that did not ignore the offset
     const NdsCaptureSetup shown = { .size = 3u, .source = NDSCAPTURE_B, .read_offset = 2u,
                                     .vram_display = true };
-    const bool heeded = !NdsCaptureJudgeDots(g_bank, &shown, said, sizeof(said));
+    const bool heeded = !NdsCaptureJudgeDots(g_nds_bank, &shown, said, sizeof(said));
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] = NdsCaptureDotB(i);
+        g_nds_bank[i] = NdsCaptureDotB(i);
     }
-    const bool ignored = NdsCaptureJudgeDots(g_bank, &shown, said, sizeof(said));
+    const bool ignored = NdsCaptureJudgeDots(g_nds_bank, &shown, said, sizeof(said));
     // A machine that sets bit 15 on every dot of source B
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] |= 0x8000u;
+        g_nds_bank[i] |= 0x8000u;
     }
-    const bool opaque = !NdsCaptureJudgeDots(g_bank, &shown, said, sizeof(said));
+    const bool opaque = !NdsCaptureJudgeDots(g_nds_bank, &shown, said, sizeof(said));
     // A blend that drops the remainders, one that rounds them, and one that does each on some dots
     const NdsCaptureSetup blend = { .size = 3u, .source = NDSCAPTURE_BLEND, .eva = 5u, .evb = 11u };
     bool rounds[2];
     for (uint32_t way = 0; way < 2u; ++way) {
         for (uint32_t i = 0; i < 49152u; ++i) {
-            g_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u), NdsCaptureDotB(i), 5u,
+            g_nds_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u), NdsCaptureDotB(i), 5u,
                                         11u, way * 8u);
         }
-        rounds[way] = NdsCaptureJudgeDots(g_bank, &blend, said, sizeof(said)) &&
+        rounds[way] = NdsCaptureJudgeDots(g_nds_bank, &blend, said, sizeof(said)) &&
                       (strstr(said, "rounded to nearest") != NULL) == (way == 1u);
     }
     for (uint32_t i = 0; i < 24576u; ++i) {
-        g_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u), NdsCaptureDotB(i), 5u, 11u,
+        g_nds_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u), NdsCaptureDotB(i), 5u, 11u,
                                     0u);
     }
-    const bool both = !NdsCaptureJudgeDots(g_bank, &blend, said, sizeof(said));
+    const bool both = !NdsCaptureJudgeDots(g_nds_bank, &blend, said, sizeof(said));
     // One that blends source B's dots without alpha too
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u),
+        g_nds_bank[i] = NdsCaptureBlend(NdsCaptureDotA(i % 256u, i / 256u),
                                     (uint16_t)(NdsCaptureDotB(i) | 0x8000u), 5u, 11u, 0u);
     }
-    const bool no_alpha = !NdsCaptureJudgeDots(g_bank, &blend, said, sizeof(said));
+    const bool no_alpha = !NdsCaptureJudgeDots(g_nds_bank, &blend, said, sizeof(said));
     CHECK_TRUE(SUITE,
                "ndscapture: the bank judge takes source B by its offset and a blend rounded one "
                "way, and refuses four wrong ones",
@@ -203,22 +203,22 @@ static void CheckPicture(void) {
     Fill();
     for (uint32_t y = 0; y < 192u; ++y) {
         for (uint32_t x = 0; x < 256u; ++x) {
-            g_bank[y * 256u + x] = (uint16_t)(0x8000u | (x < 8u && y < 8u ? 0x7C00u : 0u) |
+            g_nds_bank[y * 256u + x] = (uint16_t)(0x8000u | (x < 8u && y < 8u ? 0x7C00u : 0u) |
                                               ((y & 31u) * 32u) | (x & 31u));
         }
     }
-    const bool right = NdsCaptureJudgePicture(g_bank, Made, &side, said, sizeof(said));
+    const bool right = NdsCaptureJudgePicture(g_nds_bank, Made, &side, said, sizeof(said));
     // The square a dot larger than expected: its last column and line, 15 dots
     const uint32_t smaller = 7u;
-    const bool larger = !NdsCaptureJudgePicture(g_bank, Made, &smaller, said, sizeof(said)) &&
+    const bool larger = !NdsCaptureJudgePicture(g_nds_bank, Made, &smaller, said, sizeof(said)) &&
                         StartsWith(said, "15 dots wrong, the first 7,0: 0xfc07, 0x8007 expected");
     // The last dot without its alpha, then never written
-    const uint16_t last = g_bank[49151];
-    g_bank[49151] = last & 0x7FFFu;
-    const bool no_alpha = !NdsCaptureJudgePicture(g_bank, Made, &side, said, sizeof(said)) &&
+    const uint16_t last = g_nds_bank[49151];
+    g_nds_bank[49151] = last & 0x7FFFu;
+    const bool no_alpha = !NdsCaptureJudgePicture(g_nds_bank, Made, &side, said, sizeof(said)) &&
                           StartsWith(said, "1 dots wrong, the first 255,191");
-    g_bank[49151] = NDSCAPTURE_FILL;
-    const bool unwritten = !NdsCaptureJudgePicture(g_bank, Made, &side, said, sizeof(said)) &&
+    g_nds_bank[49151] = NDSCAPTURE_FILL;
+    const bool unwritten = !NdsCaptureJudgePicture(g_nds_bank, Made, &side, said, sizeof(said)) &&
                            strstr(said, "(never written)") != NULL;
     CHECK_TRUE(SUITE,
                "ndscapture: the picture judge takes every dot of a screen and refuses a square a "
@@ -232,21 +232,21 @@ static void CheckScreen3d(void) {
     char said[192];
     static const NdsCaptureRect RECT = { .left = 64u, .top = 48u, .right = 160u, .bottom = 120u };
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] = 0x9D47u;
+        g_nds_bank[i] = 0x9D47u;
     }
-    const bool rear = NdsCaptureJudgeRear(g_bank, 0x1D47u, true, said, sizeof(said)) &&
+    const bool rear = NdsCaptureJudgeRear(g_nds_bank, 0x1D47u, true, said, sizeof(said)) &&
                       strcmp(said, "every dot 0x9d47") == 0 &&
-                      !NdsCaptureJudgeRear(g_bank, 0x1D47u, false, said, sizeof(said));
+                      !NdsCaptureJudgeRear(g_nds_bank, 0x1D47u, false, said, sizeof(said));
     // A machine that captures the 3D screen without its alpha
-    g_bank[300] = 0x1D47u;
-    const bool dropped = !NdsCaptureJudgeRear(g_bank, 0x1D47u, true, said, sizeof(said)) &&
+    g_nds_bank[300] = 0x1D47u;
+    const bool dropped = !NdsCaptureJudgeRear(g_nds_bank, 0x1D47u, true, said, sizeof(said)) &&
                          StartsWith(said, "dot 44,1 is 0x1d47, expected 0x9d47");
     for (uint32_t i = 0; i < 49152u; ++i) {
-        g_bank[i] = 0u;
+        g_nds_bank[i] = 0u;
     }
-    const bool clear = NdsCaptureJudgeRear(g_bank, 0x1D47u, false, said, sizeof(said));
-    g_bank[49151] = NDSCAPTURE_FILL;
-    const bool unwritten = !NdsCaptureJudgeRear(g_bank, 0x1D47u, false, said, sizeof(said));
+    const bool clear = NdsCaptureJudgeRear(g_nds_bank, 0x1D47u, false, said, sizeof(said));
+    g_nds_bank[49151] = NDSCAPTURE_FILL;
+    const bool unwritten = !NdsCaptureJudgeRear(g_nds_bank, 0x1D47u, false, said, sizeof(said));
     // The polygon's own dots, and the same with its right and lower edges a dot further, which the
     // judge leaves open; then one three dots further, and one upside down
     bool drawn[4];
@@ -260,9 +260,9 @@ static void CheckScreen3d(void) {
             const uint32_t y = i / 256u;
             const bool in = x >= DRAWN[k].left && x < DRAWN[k].right && y >= DRAWN[k].top &&
                             y < DRAWN[k].bottom;
-            g_bank[i] = in ? 0xE2B3u : 0x9D47u;
+            g_nds_bank[i] = in ? 0xE2B3u : 0x9D47u;
         }
-        drawn[k] = NdsCaptureJudgePolygon(g_bank, &RECT, 0xE2B3u, 0x9D47u, said, sizeof(said));
+        drawn[k] = NdsCaptureJudgePolygon(g_nds_bank, &RECT, 0xE2B3u, 0x9D47u, said, sizeof(said));
     }
     CHECK_TRUE(SUITE,
                "ndscapture: the 3D judges take the rear plane and a polygon within a dot of its "

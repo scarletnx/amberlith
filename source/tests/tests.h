@@ -9,6 +9,7 @@
 
 #include "../demo.h"
 #include "../music.h"
+#include "../ndscaptureref.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -621,6 +622,13 @@ void RunReferenceGbaVideo(void);
 /// worked out by hand from GBATEK, and against what a machine that breaks one of its rules would
 /// leave in the bank.
 void RunReferenceNdsCapture(void);
+
+/// The DS blending and windows suite's model (source/ndsblendref.c) against dots worked out by hand
+/// from GBATEK, and against what a machine that breaks one of its rules would show.
+void RunReferenceNdsBlend(void);
+
+/// A VRAM bank for the DS suites' checks (t_ndscaptureref.c), one for them all: the DS has 4 MiB.
+extern uint16_t g_nds_bank[NDSCAPTURE_BANK_DOTS];
 
 /// The PS3's spu suite's reference and judges (source/spuref.c): every instruction row against
 /// tools/spu-expect.py and against answers worked out by hand from the SPU's instruction set, and
