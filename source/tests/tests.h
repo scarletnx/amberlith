@@ -623,6 +623,10 @@ void RunReferenceGbaVideo(void);
 /// leave in the bank.
 void RunReferenceNdsCapture(void);
 
+/// The DS background suite's model (source/ndsbgref.c) against dots worked out by hand from GBATEK,
+/// and against what a machine that breaks one of its rules would show.
+void RunReferenceNdsBg(void);
+
 /// The DS blending and windows suite's model (source/ndsblendref.c) against dots worked out by hand
 /// from GBATEK, and against what a machine that breaks one of its rules would show.
 void RunReferenceNdsBlend(void);
