@@ -49,6 +49,7 @@
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
+* [ndsbg](#ndsbg)
 * [ndsblend](#ndsblend)
 * [gcgx](#gcgx)
 * [What a console run settles](#what-a-console-run-settles)
@@ -1684,6 +1685,41 @@ tier exact but for the polygon.
   edges are not judged.
 
 It takes VRAM banks A, B and D and puts engine A back as it was.
+
+## ndsbg
+
+Engine A's backgrounds on the DS, the DS frontend's own suite ([On the DS](../DS.md)): `nds/backgrounds.c`. Engine A
+shows one background over the backdrop, the display capture writes the screen into VRAM bank D, and every dot of it is
+judged by `source/ndsbgref.c`, a model written dot by dot from GBATEK's background chapters (`spec`). One scene, a small
+struct, fills VRAM, the palettes and the registers and is what the model reads. Bank B is the background's, E holds the
+extended palettes. The large bitmap (mode 6) has no case: it takes 512 KiB of VRAM, which the program does not have
+free. Which of a slot's 16 palettes a 16-bit map entry's palette number picks is this program's reading of GBATEK,
+which gives the slot 8 KiB and the entry 4 bits.
+
+- **A 16-colour text background shows each dot in the palette its map entry names, the low 4 bits on the left.**
+- **A dot of colour 0 is transparent and shows the backdrop**, colour 0 of the palette: in 16 and 256 colours.
+- **A 256-colour text background takes each dot's byte from the one palette**, not the entry's palette number.
+- **A map entry's bit 10 flips its tile left to right and bit 11 top to bottom**: in 16 and 256 colours.
+- **A wider or taller text background's 2 KiB map blocks go on to the right, then below**: 512x256, 256x512 and
+  512x512, each scrolled so that the seams cross the screen.
+- **A scrolled text background wraps round from its right and lower edges**: 256x256 and 512x512.
+- **Tiles start at BGxCNT's 16 KiB steps and the map at its 2 KiB steps, each plus DISPCNT's 64 KiB steps**: the
+  character base's bits 4 and 5 among them.
+- **An affine background with PA and PD 1 shows its 8-bit map's tiles dot for dot.**
+- **PA and PD of a half magnify by two, and of two show every other dot.**
+- **PA to PD of 0, -1, 1 and 0 turn the background a quarter**, PB and PD stepping each line.
+- **The reference point is signed, in 256ths of a dot, and its fraction carries into the steps**: from -2.5, -16.5 by
+  halves.
+- **Outside its area an affine background with bit 13 clear is transparent.**
+- **Outside its area an affine background with bit 13 set wraps round.**
+- **An extended background's 16-bit map gives tile numbers past 255 and flips, placed by the affine registers.**
+- **An extended 256-colour bitmap starts at its screen base in 16 KiB steps, DISPCNT's not added.**
+- **A direct-colour bitmap shows a dot with bit 15 set and is transparent where it is clear.**
+- **With extended palettes a 16-bit map's palette number picks one of 16 palettes of 256 in the background's slot**:
+  text on BG1 and an extended background on BG3.
+- **BG0CNT's and BG1CNT's bit 13 take the extended palette from slot 2 and slot 3.**
+
+The suite puts engine A and its background palette back and leaves banks B, D and E the processor's.
 
 ## ndsblend
 

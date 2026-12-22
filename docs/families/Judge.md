@@ -162,6 +162,10 @@ family reports can be believed without them.
     offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
     larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
     enable bit that clears early, in the wrong frame or never;
+  - seven on the DS's background suite, `source/ndsbgref.c`, against dots worked out by hand from GBATEK: the
+    registers and the bases of what is stored; text colours, colour 0, flips, map blocks and wrap; affine steps,
+    reference point and overflow; the extended maps, bitmaps and palettes, each with the screens of machines that
+    ignore flips, drop the fraction, swap the overflow bit or the extended palettes refused;
   - seven on the DS's blending suite, `source/ndsblendref.c`, against dots worked out by hand from GBATEK's color
     special effects and window pages: layer order, blends with factors above 16, brightness, semi-transparent
     sprites, the windows and their effect bits; and painted screens, taken when right and refused with swapped
