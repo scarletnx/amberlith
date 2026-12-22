@@ -162,6 +162,10 @@ family reports can be believed without them.
     offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
     larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
     enable bit that clears early, in the wrong frame or never;
+  - seven on the DS's blending suite, `source/ndsblendref.c`, against dots worked out by hand from GBATEK's color
+    special effects and window pages: layer order, blends with factors above 16, brightness, semi-transparent
+    sprites, the windows and their effect bits; and painted screens, taken when right and refused with swapped
+    factors, no blend, the layers' order reversed or a window edge a dot off;
   - five on the PS3's spu suite, `source/spuref.c`, the SPU's instructions read from the Synergistic
     Processor Unit Instruction Set Architecture, version 1.2: every instruction's rows hashed and every
     branch's conditions, against the table `tools/spu-expect.py` works out apart, on a register as one

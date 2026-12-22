@@ -49,6 +49,7 @@
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
+* [ndsblend](#ndsblend)
 * [gcgx](#gcgx)
 * [What a console run settles](#what-a-console-run-settles)
 * [Where reden falls short](#where-reden-falls-short)
@@ -1683,6 +1684,42 @@ tier exact but for the polygon.
   edges are not judged.
 
 It takes VRAM banks A, B and D and puts engine A back as it was.
+
+## ndsblend
+
+The DS's blending and windows, the DS frontend's own suite ([On the DS](../DS.md)): `nds/blend.c`. Which layer of
+engine A wins a dot and how it is mixed: each case sets up a scene of text backgrounds in BG mode 0, at most one sprite,
+the windows and the color special effects, captures engine A's graphics into VRAM bank D ([ndscapture](#ndscapture))
+and judges every dot against a model of the same scene, `source/ndsblendref.c`, written from GBATEK's "LCD I/O Color
+Special Effects", "LCD I/O Window Feature" and DS video pages (`spec`). Every blend and fade comes out whole in
+sixteenths, so no case asks how a remainder goes. GBATEK does not say what a window's effect bit does to a
+semi-transparent sprite, nor whether a brightness effect reaches such a sprite whose OBJ bit is clear, so neither has a
+case. It takes VRAM banks B, F and D and puts the palette and OAM back as it found them.
+
+- **Where backgrounds overlap the one with the lower priority number shows**: the four at priorities 3 to 0.
+- **Where backgrounds have the same priority the lower background number shows**: all four at priority 2.
+- **A sprite shows over a background of its own priority and under one of a lower number.**
+- **Palette colour 0 shows where no background or sprite has a dot, through colour 0 too**: tiles with a hole and a
+  sprite with a clear quarter.
+- **Alpha blending mixes a 1st target with the 2nd target below it by EVA and EVB**: 12 and 4 sixteenths.
+- **A 1st target is not blended unless the layer directly below it is a 2nd target**: a 2nd target further down or
+  above it does not count.
+- **The backdrop as 2nd target is blended with a 1st target that has nothing else below.**
+- **Brightness increase whitens by EVY the 1st targets on top, the backdrop among them**, and no other layer.
+- **Brightness decrease blackens by EVY the 1st targets on top, the backdrop among them**, and no other layer.
+- **EVA and EVB above 16 are taken as 16, and each channel of the sum stops at 31**: 17 and 31.
+- **EVY above 16 is taken as 16**: 20, brightening to white.
+- **A semi-transparent sprite blends with a 2nd target whatever BLDCNT's effect is**: effect 0, its OBJ 1st target
+  bit clear.
+- **A semi-transparent sprite over a 2nd target blends instead of darkening**: elsewhere it darkens as a 1st target.
+- **Window 0 has its left and top edges inside it and its right and bottom ones outside.**
+- **Window 1 shows the layers WININ gives it, except where window 0 covers it.**
+- **Outside every window the layers WINOUT's low byte gives show.**
+- **An OBJ window sprite's solid dots show WINOUT's upper byte layers, under window 0**: the sprite is not displayed.
+- **A color special effect happens only where the window's effect bit is set**: window 0, window 1, the OBJ window and
+  the outside.
+- **The master brightness does not change what engine A's capture holds**: brightness up by 16 sixteenths, from
+  GBATEK's display block diagram.
 
 ## gcgx
 
