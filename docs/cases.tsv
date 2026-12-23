@@ -925,6 +925,15 @@ reference	ndssprites: twenty-five cases, and the backdrop is no sprite colour	ju
 reference	ndsbg: the extended backgrounds' overflow bit is GBATEK's	judge	none	-	host
 reference	ndsbg: the sizes of the extended backgrounds and the largest affine one	judge	none	-	host
 reference	ndsbg: colour 0 over a background behind, BG2 extended and BG3 affine	judge	none	-	host
+reference	ndsgeom: loads, multiplications and the clip matrix by hand	judge	none	-	host
+reference	ndsgeom: what each matrix mode changes, by hand	judge	none	-	host
+reference	ndsgeom: pushes, pops by an offset, stores and the projection stack by hand	judge	none	-	host
+reference	ndsgeom: the stacks' ends and the error flag by hand	judge	none	-	host
+reference	ndsgeom: the position, vector and box tests by hand	judge	none	-	host
+reference	ndsgeom: polygon and vertex counts by hand	judge	none	-	host
+reference	ndsgeom: packed words, what every path leaves and FIFO entries by hand	judge	none	-	host
+reference	ndsgeom: the judge refuses wrong machines' registers and takes right ones	judge	none	-	host
+reference	ndsgeom: fifty-three cases, each list ending in its room	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
