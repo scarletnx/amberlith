@@ -2563,6 +2563,7 @@ void RunReference(void) {
     RunReferenceGbaVideo();
     RunReferenceNdsCapture();
     RunReferenceNdsGeom();
+    RunReferenceNds3d();
     RunReferenceNdsSprites();
     RunReferenceNdsBg();
     RunReferenceNdsBlend();

@@ -54,7 +54,8 @@ No socket suite: the DS's network is a Wi-Fi access point, with no loopback to t
 display capture ([ndscapture](families/Graphics.md#ndscapture)): engine A's picture, VRAM and the 3D screen written back
 into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then ndsgeom, the 3D geometry
 engine by its registers alone, with no picture ([ndsgeom](families/Graphics.md#ndsgeom)). Then what
-rests on that capture, a whole screen of engine A judged a case: its sprites ([ndssprites](families/Graphics.md#ndssprites)),
+rests on that capture, a whole screen judged a case: what the 3D engine draws ([nds3d](families/Graphics.md#nds3d)),
+engine A's sprites ([ndssprites](families/Graphics.md#ndssprites)),
 its backgrounds ([ndsbg](families/Graphics.md#ndsbg)), and blending and windows
 ([ndsblend](families/Graphics.md#ndsblend)). Then the clocks family
 ([clocks](families/Clocks.md)): calico's tick and timers 0 and 1 chained at the bus clock, counted against DISPSTAT's

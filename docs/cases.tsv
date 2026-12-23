@@ -934,6 +934,17 @@ reference	ndsgeom: polygon and vertex counts by hand	judge	none	-	host
 reference	ndsgeom: packed words, what every path leaves and FIFO entries by hand	judge	none	-	host
 reference	ndsgeom: the judge refuses wrong machines' registers and takes right ones	judge	none	-	host
 reference	ndsgeom: fifty-three cases, each list ending in its room	judge	none	-	host
+reference	nds3d: the registers and commands hold each scene's bits	judge	none	-	host
+reference	nds3d: texels, blocks and palettes are stored as GBATEK packs them	judge	none	-	host
+reference	nds3d: the rear plane's colours, bitmaps, scroll and depth are GBATEK's	judge	none	-	host
+reference	nds3d: the nearer, the less and the equal depth tests are GBATEK's	judge	none	-	host
+reference	nds3d: blending, IDs, the alpha test and shadows are GBATEK's	judge	none	-	host
+reference	nds3d: the seven texture formats' texels are GBATEK's	judge	none	-	host
+reference	nds3d: texture sizes, clamp, repeat and flip are GBATEK's	judge	none	-	host
+reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	-	host
+reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
+reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
+reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

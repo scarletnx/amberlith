@@ -21,6 +21,7 @@
 
 #include "capture.h"
 #include "geometry.h"
+#include "threed.h"
 #include "sprites.h"
 #include "backgrounds.h"
 #include "blend.h"
@@ -45,6 +46,7 @@ static void RunReferenceSteps(void) {
     RunReferenceClocks();
     RunReferenceNdsCapture();
     RunReferenceNdsGeom();
+    RunReferenceNds3d();
     RunReferenceNdsSprites();
     RunReferenceNdsBg();
     RunReferenceNdsBlend();
@@ -60,6 +62,7 @@ static const RunnerStep STEPS[] = {
     { "system", RunSystem, MODE_FAMILY_LIBC, false, true },
     { "ndscapture", RunNdsCapture, MODE_FAMILY_GRAPHICS, false, true },
     { "ndsgeom", RunNdsGeometry, MODE_FAMILY_GRAPHICS, false, true },
+    { "nds3d", RunNds3d, MODE_FAMILY_GRAPHICS, false, true },
     { "ndssprites", RunNdsSprites, MODE_FAMILY_GRAPHICS, false, true },
     { "ndsbg", RunNdsBackgrounds, MODE_FAMILY_GRAPHICS, false, true },
     { "ndsblend", RunNdsBlend, MODE_FAMILY_GRAPHICS, false, true },
