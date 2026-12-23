@@ -269,7 +269,6 @@ support	unban runs a banned case, and a machine no line names changes nothing	ju
 support	skip= leaves its suite out of a run, each case a skip asked for, and says a name nothing came up for	judge	none	-	host
 support	a launch a runner stopped at its limit costs the case as a timeout, and the run after starts it again	judge	none	-	host
 support	baseline: a file that is there and cannot be read is said, not taken as none	judge	none	-	host
-support	a case that times itself goes out with its own time, here 4321 us	judge	none	-	host
 support	a case that timed itself carries its time, counts, and rehearses mute	judge	none	-	host
 support	all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs	judge	none	-	nro,ounce,host,ps3
 support	a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing	judge	none	-	nro,ounce,host,ps3
@@ -296,6 +295,7 @@ support	costonly and costboth parse cleanly, GUI mode is default, and headless m
 support	the unified bootsplash, launch chooser and Simple tier render cleanly across every target size from 240x160 to 1280x720	judge	none	-	host
 support	the bootsplash skips on input, the launcher picks Measure Costs, and the quiet notice draws one frame	judge	none	-	host
 support	costonly runs only hardware cost probes quietly and costboth runs them first before benchmarks	judge	none	-	host
+support	a case that times itself goes out with its own time, here 4321 us	judge	none	-	host
 reference	clip space origin is the middle of the target	judge	none	-	nro,ounce,host,ps3
 reference	clip space plus y is the top of the target	judge	none	-	nro,ounce,host,ps3
 reference	clip space minus y is the bottom of the target	judge	none	-	nro,ounce,host,ps3
@@ -906,7 +906,6 @@ reference	ndssprites: matrices and the double-size area by hand	judge	none	-	hos
 reference	ndssprites: bitmap sprites' addresses and bit 15 by hand	judge	none	-	host
 reference	ndssprites: a mosaic block takes its upper-left dot, by hand	judge	none	-	host
 reference	ndssprites: the judge refuses eight wrong machines' screens and takes a right one	judge	none	-	host
-reference	ndssprites: twenty cases, and the backdrop is no sprite colour	judge	none	-	host
 reference	ndsbg: DISPCNT and BGxCNT hold each scene's mode, bases and bits	judge	none	-	host
 reference	ndsbg: maps, tiles and bitmaps are stored at GBATEK's bases	judge	none	-	host
 reference	ndsbg: a text background's colours, colour 0 and flips are GBATEK's	judge	none	-	host
@@ -921,6 +920,11 @@ reference	ndsblend: a semi-transparent sprite blends over a 2nd target and darke
 reference	ndsblend: window 0 over window 1 over the outside, right and bottom edges outside	judge	none	-	host
 reference	ndsblend: the OBJ window is below window 0, and effects need their window's bit	judge	none	-	host
 reference	ndsblend: the judge takes painted screens and refuses swapped factors and edges	judge	none	-	host
+reference	ndssprites: 256 colours in 1D, turned sprites and flipped bitmaps by hand	judge	none	-	host
+reference	ndssprites: twenty-five cases, and the backdrop is no sprite colour	judge	none	-	host
+reference	ndsbg: the extended backgrounds' overflow bit is GBATEK's	judge	none	-	host
+reference	ndsbg: the sizes of the extended backgrounds and the largest affine one	judge	none	-	host
+reference	ndsbg: colour 0 over a background behind, BG2 extended and BG3 affine	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
