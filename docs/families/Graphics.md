@@ -1722,6 +1722,12 @@ memory is bank B; its tiles and bitmaps have holes, and no dot is like its neigh
 - **A bitmap sprite's dot with bit 15 clear is transparent.**
 - **A mosaic sprite shows blocks of the sprite mosaic's size, each its upper-left dot**: a sprite
   placed at multiples of the block.
+- **A 256-colour sprite's tiles in 1D mapping follow each other 64 bytes apart**, from the tile
+  number times 32, 64, 128 or 256 bytes, even tile numbers alone.
+- **A turned sprite in 1D mapping takes its tiles in the order of the sprite unturned.**
+- **A turned 256-colour sprite takes its tiles by the 2D or the 1D mapping.**
+- **A quarter-turn matrix turns a bitmap sprite about its centre, in 2D and 1D mapping.**
+- **The flip bits mirror a whole bitmap sprite, in 2D and 1D mapping.**
 
 No case blends a bitmap sprite by its alpha: GBATEK names the OAM alpha and gives no formula for it.
 The bitmap cases use alpha 15 with no blend target selected. No case gives a 256-colour sprite an odd tile number in
