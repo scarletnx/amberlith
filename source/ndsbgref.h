@@ -38,7 +38,7 @@ typedef enum {
 /// One background and what its registers hold.
 typedef struct {
     NdsBgKind kind;
-    /// Which background shows: 0 to 3 for text, 2 for affine, 3 for an extended one.
+    /// Which background shows: 0 to 3 for text, 2 or 3 for an affine or an extended one.
     uint32_t bg;
     /// BGxCNT's screen size, 0 to 3, its character base (0 to 15) and screen base (0 to 31).
     uint32_t size;
@@ -55,6 +55,10 @@ typedef struct {
     bool flips;
     /// Tiles have dots of colour 0.
     bool holes;
+    /// BG0 lies behind, every dot of it colour 1: a transparent dot then shows colour 1, where one
+    /// drawn in colour 0 has the backdrop's colour. For an affine scene that leaves 32 bytes at
+    /// 32 KiB and 2 KiB at 48 KiB free.
+    bool behind;
     /// The scroll of a text background.
     uint32_t hofs;
     uint32_t vofs;
@@ -78,6 +82,9 @@ uint16_t NdsBgHalf(const NdsBgScene *scene, uint32_t address);
 /// DISPCNT and BGxCNT for @p scene.
 uint32_t NdsBgDisplayControl(const NdsBgScene *scene);
 uint16_t NdsBgControl(const NdsBgScene *scene);
+
+/// BG0CNT for the background behind.
+uint16_t NdsBgBehindControl(void);
 
 /// What dot @p x, @p y of the screen is, BGR555; @p context is the NdsBgScene.
 uint16_t NdsBgExpected(const void *context, uint32_t x, uint32_t y);

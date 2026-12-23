@@ -6,6 +6,13 @@
 /// A dot the background does not cover: the backdrop shows.
 #define TRANSPARENT (-1)
 
+// The background behind: a 16-colour text one whose map names tile 0 alone, every dot colour 1
+#define BEHIND_COLOUR 1u
+#define BEHIND_CHAR_BLOCK 2u
+#define BEHIND_SCREEN_BLOCK 24u
+#define BEHIND_TILE (BEHIND_CHAR_BLOCK * 0x4000u)
+#define BEHIND_MAP (BEHIND_SCREEN_BLOCK * 0x800u)
+
 uint16_t NdsBgColour(uint32_t n) {
     return (uint16_t)((n * 0x1D35u + 0x0421u) & 0x7FFFu);
 }
@@ -109,9 +116,11 @@ static uint32_t AffineEntry(uint32_t column, uint32_t row) {
     return (3u + column + 17u * row) & 255u;
 }
 
-/// Byte @p offset of a 256-colour bitmap of @p width dots a line.
+/// Byte @p offset of a 256-colour bitmap of @p width dots a line; a line's dots past 255 do
+/// not repeat its first 256.
 static uint32_t BitmapDot(uint32_t offset, uint32_t width) {
-    return (offset % width + 11u * (offset / width)) & 255u;
+    const uint32_t x = offset % width;
+    return (x + 37u * (x / 256u) + 11u * (offset / width)) & 255u;
 }
 
 /// Halfword @p index of a direct-colour bitmap: bit 15 clear on every seventh dot or so.
@@ -168,6 +177,14 @@ static uint16_t TileHalf(const NdsBgScene *scene, uint32_t offset) {
 }
 
 uint16_t NdsBgHalf(const NdsBgScene *scene, uint32_t address) {
+    if (scene->behind) {
+        if (address >= BEHIND_MAP && address - BEHIND_MAP < 0x800u) {
+            return 0u;
+        }
+        if (address >= BEHIND_TILE && address - BEHIND_TILE < 32u) {
+            return (uint16_t)(BEHIND_COLOUR * 0x1111u);
+        }
+    }
     const uint32_t screen = ScreenBase(scene);
     if (address >= screen && address - screen < ScreenBytes(scene)) {
         return ScreenHalf(scene, address - screen);
@@ -182,11 +199,13 @@ uint16_t NdsBgHalf(const NdsBgScene *scene, uint32_t address) {
 // ---- the registers ----
 
 uint32_t NdsBgDisplayControl(const NdsBgScene *scene) {
-    // Text in mode 0; an affine BG2 in mode 2; an extended BG3 in mode 5
+    // Text in mode 0; BG2 and BG3 are both affine in mode 2 and both extended in mode 5; BG0 is
+    // text in each
     const uint32_t mode = IsText(scene) ? 0u : scene->kind == NDSBG_AFFINE ? 2u : 5u;
     // Display mode 1, the graphics
-    return mode | (1u << (8u + scene->bg)) | (1u << 16) | (scene->char_64k << 24) |
-           (scene->screen_64k << 27) | ((scene->ext_palettes ? 1u : 0u) << 30);
+    return mode | (1u << (8u + scene->bg)) | ((scene->behind ? 1u : 0u) << 8) | (1u << 16) |
+           (scene->char_64k << 24) | (scene->screen_64k << 27) |
+           ((scene->ext_palettes ? 1u : 0u) << 30);
 }
 
 uint16_t NdsBgControl(const NdsBgScene *scene) {
@@ -201,6 +220,11 @@ uint16_t NdsBgControl(const NdsBgScene *scene) {
         control |= 1u << 2;
     }
     return (uint16_t)control;
+}
+
+uint16_t NdsBgBehindControl(void) {
+    // Priority 1, below the scene's background at 0: on a tie BG0 would lie on top
+    return (uint16_t)(1u | (BEHIND_CHAR_BLOCK << 2) | (BEHIND_SCREEN_BLOCK << 8));
 }
 
 // ---- what the screen shows ----
@@ -294,5 +318,8 @@ static int32_t AffineDot(const NdsBgScene *scene, uint32_t x, uint32_t y) {
 uint16_t NdsBgExpected(const void *context, uint32_t x, uint32_t y) {
     const NdsBgScene *const scene = context;
     const int32_t dot = IsText(scene) ? TextDot(scene, x, y) : AffineDot(scene, x, y);
-    return dot == TRANSPARENT ? NdsBgColour(0u) : (uint16_t)dot;
+    if (dot == TRANSPARENT) {
+        return NdsBgColour(scene->behind ? BEHIND_COLOUR : 0u);
+    }
+    return (uint16_t)dot;
 }
