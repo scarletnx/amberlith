@@ -17,7 +17,7 @@
 // (c + r) & 3 in bits 10 and 11. Dot c, r of 16-colour tile t is 1 + (c + 4 r + 7 t + ...) % 15,
 // of a 256-colour one 1 + (c + 8 r + 5 t + ...) % 255, and with holes the low 4 or 8 bits of the
 // same sum; the terms left out are t >> 4 and t >> 8 on some rows. The affine map's tile at c, r is
-// (3 + c + 17 r) & 255.
+// (3 + c + 17 r) & 255. Dot x, y of a 256-colour bitmap is (x + 37 (x >> 8) + 11 y) & 255.
 
 static const char *const SUITE = "reference";
 
@@ -81,9 +81,21 @@ static void CheckRegisters(void) {
                         NdsBgDisplayControl(&bitmap) == 0x08010805u &&
                         NdsBgControl(&bitmap) == 0x4180u && NdsBgControl(&direct) == 0x6084u &&
                         NdsBgDisplayControl(&palettes) == 0x40010200u;
+    // BG2 extended in mode 5, BG3 affine in mode 2; BG0 behind an affine BG2, with priority 1, its
+    // tile at 32 KiB and its map at 48 KiB
+    const NdsBgScene second = { .kind = NDSBG_MAP16, .bg = 2u, .size = 1u };
+    NdsBgScene third = affine;
+    third.bg = 3u;
+    NdsBgScene over = affine;
+    over.behind = true;
+    const bool layers = NdsBgDisplayControl(&second) == 0x00010405u &&
+                        NdsBgDisplayControl(&third) == 0x00010802u &&
+                        NdsBgDisplayControl(&over) == 0x00010502u &&
+                        NdsBgBehindControl() == 0x1809u;
     CHECK_TRUE(SUITE, "ndsbg: DISPCNT and BGxCNT hold each scene's mode, bases and bits",
-               CHECK_NONE, plain && bases && far && others,
-               "plain %d, bases %d, 64K %d, others %d", plain, bases, far, others);
+               CHECK_NONE, plain && bases && far && others && layers,
+               "plain %d, bases %d, 64K %d, others %d, layers %d", plain, bases, far, others,
+               layers);
 }
 
 static void CheckStored(void) {
@@ -273,6 +285,171 @@ static void CheckExtended(void) {
                (unsigned long)maps, (unsigned long)bitmaps, (unsigned long)directs, refused);
 }
 
+static void CheckExtendedArea(void) {
+    // 128x128 from -64, -32: screen 65,32 is dot 1,0 and 191,159 dot 127,127; with bit 13 63,32 is
+    // dot 127,0, 192,159 dot 0,127 and 65,160 dot 1,0 again
+    NdsBgScene ends = { .kind = NDSBG_BITMAP, .bg = 3u, .screen_block = 1u, .pa = ONE, .pd = ONE,
+                        .ref_x = -64 * ONE, .ref_y = -32 * ONE };
+    NdsBgScene wraps = ends;
+    wraps.bit13 = true;
+    // Colours 1 and 244 (127 + 1397 - 1280); 127, 117 (1397 - 1280) and 1
+    static const Dot BITMAP_ENDS[] = {
+        { 63u, 32u, BACKDROP }, { 65u, 32u, 0x2156u }, { 191u, 159u, 0x5AA5u },
+        { 192u, 159u, BACKDROP }, { 65u, 160u, BACKDROP }
+    };
+    static const Dot BITMAP_WRAPS[] = {
+        { 63u, 32u, 0x016Cu }, { 192u, 159u, 0x5D5Au }, { 65u, 160u, 0x2156u }
+    };
+    const uint32_t bitmaps = WRONG(&ends, BITMAP_ENDS) + WRONG(&wraps, BITMAP_WRAPS);
+    bool refused = Refused(&ends, &wraps) && Refused(&wraps, &ends);
+    // Halfwords 1 and 16383; 127, 16256 and 1
+    ends.kind = NDSBG_DIRECT;
+    wraps.kind = NDSBG_DIRECT;
+    static const Dot DIRECT_ENDS[] = {
+        { 63u, 32u, BACKDROP }, { 65u, 32u, 0x186Eu }, { 191u, 159u, 0x13C4u },
+        { 192u, 159u, BACKDROP }, { 65u, 160u, BACKDROP }
+    };
+    static const Dot DIRECT_WRAPS[] = {
+        { 63u, 32u, 0x7E44u }, { 192u, 159u, 0x4B99u }, { 65u, 160u, 0x186Eu }
+    };
+    const uint32_t directs = WRONG(&ends, DIRECT_ENDS) + WRONG(&wraps, DIRECT_WRAPS);
+    refused = refused && Refused(&ends, &wraps) && Refused(&wraps, &ends);
+    // Tile 3, colour 16, and tile 513 dot 7,7, colour 81; tile 18 dot 7,0, colour 98, tile 498 dot
+    // 0,7, colour 253, and tile 3 again
+    ends.kind = NDSBG_MAP16;
+    ends.char_block = 1u;
+    wraps.kind = NDSBG_MAP16;
+    wraps.char_block = 1u;
+    static const Dot MAP_ENDS[] = {
+        { 63u, 32u, BACKDROP }, { 64u, 32u, 0x5771u }, { 191u, 159u, 0x41E6u },
+        { 192u, 159u, BACKDROP }, { 64u, 160u, BACKDROP }
+    };
+    static const Dot MAP_WRAPS[] = {
+        { 63u, 32u, 0x326Bu }, { 192u, 159u, 0x6182u }, { 64u, 160u, 0x5771u }
+    };
+    const uint32_t maps = WRONG(&ends, MAP_ENDS) + WRONG(&wraps, MAP_WRAPS);
+    refused = refused && Refused(&ends, &wraps) && Refused(&wraps, &ends);
+    CHECK_TRUE(SUITE, "ndsbg: the extended backgrounds' overflow bit is GBATEK's", CHECK_NONE,
+               bitmaps + directs + maps == 0u && refused,
+               "wrong dots: bitmap %lu, direct %lu, 16-bit map %lu; refused %d",
+               (unsigned long)bitmaps, (unsigned long)directs, (unsigned long)maps, refused);
+}
+
+static void CheckSizes(void) {
+    // 128x128: dot 127,127 is the last, colour 244 and halfword 16383
+    NdsBgScene small = { .kind = NDSBG_BITMAP, .bg = 3u, .screen_block = 2u, .pa = ONE,
+                         .pd = ONE };
+    static const Dot SMALL[] = {
+        { 127u, 127u, 0x5AA5u }, { 128u, 0u, BACKDROP }, { 1u, 128u, BACKDROP }
+    };
+    uint32_t bitmaps = WRONG(&small, SMALL);
+    small.kind = NDSBG_DIRECT;
+    static const Dot DIRECT[] = {
+        { 127u, 127u, 0x13C4u }, { 128u, 0u, BACKDROP }, { 1u, 128u, BACKDROP }
+    };
+    bitmaps += WRONG(&small, DIRECT);
+    // 512x256 by 3 and 2: dots 3,0, colour 3; 300,0, colour 81; 510,254, colour 13; then 513 and
+    // 256 are past the edges
+    const NdsBgScene wide = { .kind = NDSBG_BITMAP, .bg = 3u, .size = 2u, .pa = 3 * ONE,
+                              .pd = 2 * ONE };
+    static const Dot WIDE[] = {
+        { 1u, 0u, 0x5BC0u }, { 100u, 0u, 0x41E6u }, { 170u, 127u, 0x7FD2u },
+        { 171u, 0u, BACKDROP }, { 1u, 128u, BACKDROP }
+    };
+    bitmaps += WRONG(&wide, WIDE);
+    // Maps: 128x128 ends with tile 513 dot 7,7, colour 81
+    const NdsBgScene map = { .kind = NDSBG_MAP16, .bg = 3u, .char_block = 1u, .screen_block = 1u,
+                             .pa = ONE, .pd = ONE };
+    static const Dot MAP[] = {
+        { 127u, 127u, 0x41E6u }, { 128u, 0u, BACKDROP }, { 0u, 128u, BACKDROP }
+    };
+    // 512x512 by 3: 300,150 is tile 634 dot 4,6, colour 163; 510,510 tile 97 dot 6,6, colour 30
+    NdsBgScene large = map;
+    large.size = 2u;
+    large.pa = 3 * ONE;
+    large.pd = 3 * ONE;
+    static const Dot LARGE[] = {
+        { 100u, 50u, 0x1CE0u }, { 170u, 170u, 0x7057u }, { 171u, 0u, BACKDROP },
+        { 0u, 171u, BACKDROP }
+    };
+    // 1024x1024 by 6: 600,300 is tile 275 dot 0,4, colour 133; 1020,1020 tile 225 dot 4,4, colour
+    // 142
+    const NdsBgScene largest = { .kind = NDSBG_MAP16, .bg = 3u, .size = 3u, .char_block = 2u,
+                                 .pa = 6 * ONE, .pd = 6 * ONE };
+    static const Dot LARGEST[] = {
+        { 100u, 50u, 0x30AAu }, { 170u, 170u, 0x3787u }, { 171u, 0u, BACKDROP },
+        { 0u, 171u, BACKDROP }
+    };
+    const uint32_t maps = WRONG(&map, MAP) + WRONG(&large, LARGE) + WRONG(&largest, LARGEST);
+    // The affine one: 600,300 is tile 195 dot 0,4, colour 243; 1020,1020 tile 241 dot 4,4, colour
+    // 222
+    NdsBgScene affine = Affine(3u, 6 * ONE);
+    affine.screen_block = 16u;
+    static const Dot AFFINE[] = {
+        { 100u, 50u, 0x3D70u }, { 170u, 170u, 0x5817u }, { 171u, 0u, BACKDROP },
+        { 0u, 171u, BACKDROP }
+    };
+    const uint32_t affines = WRONG(&affine, AFFINE);
+    // Machines that take the size below
+    NdsBgScene narrow = wide;
+    narrow.size = 1u;
+    NdsBgScene map_below = largest;
+    map_below.size = 2u;
+    NdsBgScene affine_below = affine;
+    affine_below.size = 2u;
+    const bool refused = Refused(&wide, &narrow) && Refused(&largest, &map_below) &&
+                         Refused(&affine, &affine_below);
+    CHECK_TRUE(SUITE, "ndsbg: the sizes of the extended backgrounds and the largest affine one",
+               CHECK_NONE, bitmaps + maps + affines == 0u && refused,
+               "wrong dots: bitmaps %lu, 16-bit maps %lu, affine %lu; refused %d",
+               (unsigned long)bitmaps, (unsigned long)maps, (unsigned long)affines, refused);
+}
+
+static void CheckLayers(void) {
+    // Tile 51 at column 14, row 2: its first dot is 255 and its second 256, colour 0, where BG0's
+    // colour 1 shows; tile 3's first dot is colour 15
+    NdsBgScene over = Affine(1u, ONE);
+    over.holes = true;
+    over.behind = true;
+    static const Dot OVER[] = {
+        { 0u, 0u, 0x3A3Cu }, { 112u, 16u, 0x1BECu }, { 113u, 16u, 0x2156u }
+    };
+    const uint32_t holes = WRONG(&over, OVER);
+    const bool stored = NdsBgHalf(&over, 0x8000u) == 0x1111u &&
+                        NdsBgHalf(&over, 0x801Eu) == 0x1111u && NdsBgHalf(&over, 0xC000u) == 0u &&
+                        NdsBgHalf(&over, 0xC7FEu) == 0u;
+    // With nothing behind, the backdrop: what a machine that draws colour 0 shows
+    NdsBgScene drawn = over;
+    drawn.behind = false;
+    const bool refused = Refused(&over, &drawn);
+    // BG3 turned: dot x, y takes y, 200 - x; 0,200 is tile 172, colour 96; past x 200 it is above
+    NdsBgScene third = Affine(1u, 0);
+    third.bg = 3u;
+    third.pb = ONE;
+    third.pc = -ONE;
+    third.ref_y = 200 * ONE;
+    static const Dot THIRD[] = {
+        { 0u, 0u, 0x7801u }, { 200u, 0u, 0x5771u }, { 201u, 0u, BACKDROP }
+    };
+    // BG2 by halves from 40, 20: tile 74 flipped both ways, its dot 7,3, colour 147; the bitmap's
+    // 40 + 220 - 256, colour 4; halfword 20 * 256 + 40
+    NdsBgScene second = { .kind = NDSBG_MAP16, .bg = 2u, .size = 1u, .char_block = 1u,
+                          .screen_block = 1u, .flips = true, .pa = ONE / 2, .pd = ONE / 2,
+                          .ref_x = 40 * ONE, .ref_y = 20 * ONE };
+    static const Dot SECOND_MAP[] = { { 0u, 0u, 0x4990u } };
+    uint32_t others = WRONG(&third, THIRD) + WRONG(&second, SECOND_MAP);
+    second.kind = NDSBG_BITMAP;
+    static const Dot SECOND_BITMAP[] = { { 0u, 0u, 0x78F5u } };
+    others += WRONG(&second, SECOND_BITMAP);
+    second.kind = NDSBG_DIRECT;
+    static const Dot SECOND_DIRECT[] = { { 0u, 0u, 0x3761u } };
+    others += WRONG(&second, SECOND_DIRECT);
+    CHECK_TRUE(SUITE, "ndsbg: colour 0 over a background behind, BG2 extended and BG3 affine",
+               CHECK_NONE, holes + others == 0u && stored && refused,
+               "wrong dots: colour 0 %lu, BG2 and BG3 %lu; stored %d, colour 0 drawn refused %d",
+               (unsigned long)holes, (unsigned long)others, stored, refused);
+}
+
 static void CheckPalettes(void) {
     // BG1, slot 1: colours 15 of palette 0 (n 4367) and 20 of palette 1 (n 4628)
     NdsBgScene text = Text(NDSBG_TEXT256);
@@ -315,5 +492,8 @@ void RunReferenceNdsBg(void) {
     CheckBlocks();
     CheckAffine();
     CheckExtended();
+    CheckExtendedArea();
+    CheckSizes();
+    CheckLayers();
     CheckPalettes();
 }

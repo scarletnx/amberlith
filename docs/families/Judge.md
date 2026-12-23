@@ -168,10 +168,11 @@ family reports can be believed without them.
     bitmaps; and the screens of wrong machines refused: a flip ignored, the OAM number alone ordering
     sprites, the order reversed, a boundary a step short, a bitmap of the other width, a turn the
     other way, sprites a dot right and no mosaic;
-  - seven on the DS's background suite, `source/ndsbgref.c`, against dots worked out by hand from GBATEK: the
+  - ten on the DS's background suite, `source/ndsbgref.c`, against dots worked out by hand from GBATEK: the
     registers and the bases of what is stored; text colours, colour 0, flips, map blocks and wrap; affine steps,
-    reference point and overflow; the extended maps, bitmaps and palettes, each with the screens of machines that
-    ignore flips, drop the fraction, swap the overflow bit or the extended palettes refused;
+    reference point and overflow; the extended maps, bitmaps and palettes, their overflow bit and sizes; colour 0 over a
+    background behind, BG2 extended and BG3 affine; each with the screens of machines that ignore flips, drop the
+    fraction, swap the overflow bit or the extended palettes, take a size too small or draw colour 0 refused;
   - seven on the DS's blending suite, `source/ndsblendref.c`, against dots worked out by hand from GBATEK's color
     special effects and window pages: layer order, blends with factors above 16, brightness, semi-transparent
     sprites, the windows and their effect bits; and painted screens, taken when right and refused with swapped

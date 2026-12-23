@@ -71,6 +71,9 @@ static bool Prepare(const NdsBgScene *scene) {
     for (uint32_t i = 0; i < PALETTE_COLOURS; ++i) {
         BGS_PALETTE[i] = NdsBgColour(i);
     }
+    if (scene->behind) {
+        BGS_BGCNT(0u) = NdsBgBehindControl();
+    }
     const uint32_t bg = scene->bg;
     BGS_BGCNT(bg) = NdsBgControl(scene);
     BGS_HOFS(bg) = (uint16_t)scene->hofs;
@@ -189,6 +192,23 @@ static void Affine(void) {
     static const NdsBgScene ROUND =
         AFFINE(.pa = ONE, .pd = ONE, .ref_x = -64 * ONE, .ref_y = -32 * ONE, .bit13 = true);
     Case("outside its area an affine background with bit 13 set wraps round", &ROUND, 1u);
+    // Its map is 16 KiB, past the tiles at 32 KiB; by sixes the screen reaches both far edges
+    static const NdsBgScene LARGEST = { .kind = NDSBG_AFFINE, .bg = 2u, .size = 3u,
+                                        .char_block = TILES_AT, .screen_block = 16u,
+                                        .pa = 6 * ONE, .pd = 6 * ONE };
+    Case("an affine background of size 3 is 1024x1024 dots, 128 tiles a line of its map", &LARGEST,
+         1u);
+    // Colour 0 of the one palette is the backdrop's, so only a layer behind tells the two apart
+    static const NdsBgScene HOLES =
+        AFFINE(.size = 1u, .holes = true, .behind = true, .pa = ONE, .pd = ONE);
+    Case("a dot of colour 0 in an affine background is transparent and shows the background behind",
+         &HOLES, 1u);
+    // A quarter turn the other way: no scene gives BG2 these registers
+    static const NdsBgScene THIRD = { .kind = NDSBG_AFFINE, .bg = 3u, .size = 1u,
+                                      .char_block = TILES_AT, .screen_block = MAP_AT, .pb = ONE,
+                                      .pc = -ONE, .ref_y = 200 * ONE };
+    Case("BG3 shows an affine background in mode 2, placed by its own affine registers", &THIRD,
+         1u);
 }
 
 // ---- extended backgrounds ----
@@ -215,6 +235,62 @@ static void Extended(void) {
     };
     Case("a direct-colour bitmap shows a dot with bit 15 set and is transparent where it is clear",
          &DIRECT, 1u);
+}
+
+/// The extended backgrounds' area: its overflow bit and its sizes.
+static void ExtendedAreas(void) {
+#define AROUND(...) .pa = ONE, .pd = ONE, .ref_x = -64 * ONE, .ref_y = -32 * ONE, __VA_ARGS__
+    static const NdsBgScene BITMAPS_END[] = {
+        { .kind = NDSBG_BITMAP, .bg = 3u, .screen_block = 1u, AROUND(.bit13 = false) },
+        { .kind = NDSBG_DIRECT, .bg = 3u, .screen_block = 1u, AROUND(.bit13 = false) },
+    };
+    Case("outside its area an extended bitmap with bit 13 clear is transparent", BITMAPS_END, 2u);
+    static const NdsBgScene BITMAPS_WRAP[] = {
+        { .kind = NDSBG_BITMAP, .bg = 3u, .screen_block = 1u, AROUND(.bit13 = true) },
+        { .kind = NDSBG_DIRECT, .bg = 3u, .screen_block = 1u, AROUND(.bit13 = true) },
+    };
+    Case("outside its area an extended bitmap with bit 13 set wraps round", BITMAPS_WRAP, 2u);
+    static const NdsBgScene MAP_ENDS = { .kind = NDSBG_MAP16, .bg = 3u, .char_block = TILES_AT,
+                                         .screen_block = MAP_AT, AROUND(.bit13 = false) };
+    Case("outside its area an extended background's 16-bit map with bit 13 clear is transparent",
+         &MAP_ENDS, 1u);
+    static const NdsBgScene MAP_WRAPS = { .kind = NDSBG_MAP16, .bg = 3u, .char_block = TILES_AT,
+                                          .screen_block = MAP_AT, AROUND(.bit13 = true) };
+    Case("outside its area an extended background's 16-bit map with bit 13 set wraps round",
+         &MAP_WRAPS, 1u);
+#undef AROUND
+    // Each reaches the right and the lower edge. 512x256 in 256 colours fills bank B's 128 KiB;
+    // 512x512 (256 KiB), and in direct colour 512x256 (256 KiB) and 512x512 (512 KiB), do not fit
+    static const NdsBgScene BITMAPS[] = {
+        { .kind = NDSBG_BITMAP, .bg = 3u, .screen_block = 2u, .pa = ONE, .pd = ONE },
+        { .kind = NDSBG_DIRECT, .bg = 3u, .screen_block = 2u, .pa = ONE, .pd = ONE },
+        { .kind = NDSBG_BITMAP, .bg = 3u, .size = 2u, .pa = 3 * ONE, .pd = 2 * ONE },
+    };
+    Case("an extended bitmap is 128x128 dots at size 0 and 512x256 at size 2", BITMAPS, 3u);
+    // The largest map is 32 KiB, with the tiles after it
+    static const NdsBgScene MAPS[] = {
+        { .kind = NDSBG_MAP16, .bg = 3u, .char_block = TILES_AT, .screen_block = MAP_AT, .pa = ONE,
+          .pd = ONE },
+        { .kind = NDSBG_MAP16, .bg = 3u, .size = 2u, .char_block = TILES_AT,
+          .screen_block = MAP_AT, .pa = 3 * ONE, .pd = 3 * ONE },
+        { .kind = NDSBG_MAP16, .bg = 3u, .size = 3u, .char_block = 2u, .pa = 6 * ONE,
+          .pd = 6 * ONE },
+    };
+    Case("an extended background's 16-bit map covers 128x128 dots at size 0, 512x512 at size 2 and "
+         "1024x1024 at size 3",
+         MAPS, 3u);
+    // By halves from 40, 20: no scene gives BG3 these registers
+#define SECOND(...) \
+    { .bg = 2u, .size = 1u, .pa = ONE / 2, .pd = ONE / 2, .ref_x = 40 * ONE, .ref_y = 20 * ONE, \
+      __VA_ARGS__ }
+    static const NdsBgScene SECONDS[] = {
+        SECOND(.kind = NDSBG_MAP16, .char_block = TILES_AT, .screen_block = MAP_AT, .flips = true),
+        SECOND(.kind = NDSBG_BITMAP, .screen_block = 1u),
+        SECOND(.kind = NDSBG_DIRECT),
+    };
+#undef SECOND
+    Case("BG2 shows each kind of extended background in mode 5, placed by its own affine registers",
+         SECONDS, 3u);
 }
 
 // ---- extended palettes ----
@@ -244,6 +320,7 @@ void RunNdsBackgrounds(void) {
     Text();
     Affine();
     Extended();
+    ExtendedAreas();
     Palettes();
     if (NdsShotWaitVblank()) {
         for (uint32_t i = 0; i < PALETTE_COLOURS; ++i) {

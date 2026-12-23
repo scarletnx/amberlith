@@ -1750,8 +1750,8 @@ which gives the slot 8 KiB and the entry 4 bits.
 - **A wider or taller text background's 2 KiB map blocks go on to the right, then below**: 512x256, 256x512 and
   512x512, each scrolled so that the seams cross the screen.
 - **A scrolled text background wraps round from its right and lower edges**: 256x256 and 512x512.
-- **Tiles start at BGxCNT's 16 KiB steps and the map at its 2 KiB steps, each plus DISPCNT's 64 KiB steps**: the
-  character base's bits 4 and 5 among them.
+- **Tiles start at BGxCNT's 16 KiB steps and the map at its 2 KiB steps, each plus DISPCNT's 64 KiB steps**: BGxCNT's
+  bit 4 among them. Its bit 5 has no case: it puts the tiles 128 KiB in, past the end of bank B.
 - **An affine background with PA and PD 1 shows its 8-bit map's tiles dot for dot.**
 - **PA and PD of a half magnify by two, and of two show every other dot.**
 - **PA to PD of 0, -1, 1 and 0 turn the background a quarter**, PB and PD stepping each line.
@@ -1759,9 +1759,22 @@ which gives the slot 8 KiB and the entry 4 bits.
   halves.
 - **Outside its area an affine background with bit 13 clear is transparent.**
 - **Outside its area an affine background with bit 13 set wraps round.**
+- **An affine background of size 3 is 1024x1024 dots, 128 tiles a line of its map**: shown by sixes, to both far edges.
+- **A dot of colour 0 in an affine background is transparent and shows the background behind**: a BG0 of one colour,
+  since colour 0 drawn would have the backdrop's colour.
+- **BG3 shows an affine background in mode 2, placed by its own affine registers.**
 - **An extended background's 16-bit map gives tile numbers past 255 and flips, placed by the affine registers.**
 - **An extended 256-colour bitmap starts at its screen base in 16 KiB steps, DISPCNT's not added.**
 - **A direct-colour bitmap shows a dot with bit 15 set and is transparent where it is clear.**
+- **Outside its area an extended bitmap with bit 13 clear is transparent**: in 256 colours and direct colour.
+- **Outside its area an extended bitmap with bit 13 set wraps round**: in 256 colours and direct colour.
+- **Outside its area an extended background's 16-bit map with bit 13 clear is transparent.**
+- **Outside its area an extended background's 16-bit map with bit 13 set wraps round.**
+- **An extended bitmap is 128x128 dots at size 0 and 512x256 at size 2**: the first in 256 colours and direct colour,
+  the second in 256 colours, which fills bank B's 128 KiB. No case: 512x512 in 256 colours (256 KiB), 512x256 (256 KiB)
+  and 512x512 (512 KiB) in direct colour, which do not fit there.
+- **An extended background's 16-bit map covers 128x128 dots at size 0, 512x512 at size 2 and 1024x1024 at size 3.**
+- **BG2 shows each kind of extended background in mode 5, placed by its own affine registers.**
 - **With extended palettes a 16-bit map's palette number picks one of 16 palettes of 256 in the background's slot**:
   text on BG1 and an extended background on BG3.
 - **BG0CNT's and BG1CNT's bit 13 take the extended palette from slot 2 and slot 3.**
