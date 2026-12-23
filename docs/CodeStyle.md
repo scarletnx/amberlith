@@ -15,9 +15,9 @@ between the probe and the emulator it checks without being rewritten.
 
 The Vita (`vita/`, `vita.mk`), the 3DS (`3ds/`, `3ds.mk`) and the PS4 (`ps4/`, `ps4.mk`) frontends build
 `-std=c23 -Wall -Wextra -Werror`, the
-DS (`nds/`, `nds.mk`), the GBA (`gba/`, `gba.mk`) and the GameCube (`gc/`, `gc.mk`) `-std=gnu23`, since libnds's,
-calico's, libgba's and libogc's headers write inline assembly with GNU's `asm`, and the PS3 (`ps3/`, `ps3.mk`)
-`-std=gnu2x`, GCC 13's name for it, for PSL1GHT's headers; the seven follow this page (the GameCube's suites ask the
+DS (`nds/`, `nds.mk`), the GBA (`gba/`, `gba.mk`), the GameCube (`gc/`, `gc.mk`) and the Dreamcast (`dc/`, `dc.mk`) `-std=gnu23`, since libnds's,
+calico's, libgba's and libogc's headers write inline assembly with GNU's `asm` (and the Dreamcast's suites ask the SH-4's own instructions in `__asm__`), and the PS3 (`ps3/`, `ps3.mk`)
+`-std=gnu2x`, GCC 13's name for it, for PSL1GHT's headers; they follow this page (the GameCube's suites ask the
 Gekko's own instructions in `__asm__`, which C23 has no form for), and so does `newlib/`, which the Vita's and the PS3's builds share, the DS's, the
 GBA's and the PS3's own code with no GNU spelling either. The engine (`source/portable.txt`) compiles
 unchanged under them. Everything else stays C11 for now: `host.mk`,
