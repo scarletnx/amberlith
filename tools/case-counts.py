@@ -100,6 +100,7 @@ EXTRA_FAMILIES = {
     "gbavideo": "graphics",
     "ndscapture": "graphics",
     "ndsgeom": "graphics",
+    "nds3d": "graphics",
     "ndssprites": "graphics",
     "ndsbg": "graphics",
     "ndsblend": "graphics",

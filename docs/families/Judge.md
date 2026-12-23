@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 271 | 244 | 237 | 270 | 39 | 252 |
-| reference | 638 | 573 | 547 | 638 | 14 | 592 |
-| **All** | **925** | **833** | **800** | **924** | **69** | **860** |
+| reference | 649 | 573 | 547 | 649 | 14 | 592 |
+| **All** | **936** | **833** | **800** | **935** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -162,7 +162,7 @@ family reports can be believed without them.
     offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
     larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
     enable bit that clears early, in the wrong frame or never;
-  - eight on the DS's geometry suite, `source/ndsgeomref.c`, against registers worked out by hand from GBATEK's
+  - nine on the DS's geometry suite, `source/ndsgeomref.c`, against registers worked out by hand from GBATEK's
     3D chapters: loads, products and the cut of their fraction; what each matrix mode changes; pushes, pops,
     stores and the stacks' ends; the three tests; polygon and vertex counts, whole, clipped and outside; packed
     words and FIFO entries; and the registers of wrong machines refused: a product the other way round, terms cut
@@ -175,6 +175,12 @@ family reports can be believed without them.
     bitmaps; and the screens of wrong machines refused: a flip ignored, the OAM number alone ordering
     sprites, the order reversed, a boundary a step short, a bitmap of the other width, a turn the
     other way, sprites a dot right and no mosaic;
+  - eleven on the DS's 3D rendering suite, `source/nds3dref.c`, against dots worked out by hand from GBATEK over
+    the suite's own scenes: the registers and what is stored; the rear plane, the depth tests, blending and IDs, the
+    texture formats, their sizes, repeat and flip, the texture blending modes and fog; that no judged dot depends on
+    a rounding GBATEK leaves open; machines with one rule wrong, eighteen of them, which show another screen; and the
+    judge refusing a frame kept after its texture or palette changed, a lost bit 15, an edge not marked
+    and one too many;
   - ten on the DS's background suite, `source/ndsbgref.c`, against dots worked out by hand from GBATEK: the
     registers and the bases of what is stored; text colours, colour 0, flips, map blocks and wrap; affine steps,
     reference point and overflow; the extended maps, bitmaps and palettes, their overflow bit and sizes; colour 0 over a

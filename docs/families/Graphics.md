@@ -50,6 +50,7 @@
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
 * [ndsgeom](#ndsgeom)
+* [nds3d](#nds3d)
 * [ndssprites](#ndssprites)
 * [ndsbg](#ndsbg)
 * [ndsblend](#ndsblend)
@@ -1745,6 +1746,102 @@ product is cut; what the texture stack does; what an invalid command does; and w
 
 It takes no VRAM. POWCNT1 and DISP3DCNT are put back as they were; the engine is left with identity matrices, empty
 stacks, a full-screen viewport and no polygon, since what it had cannot be read.
+
+## nds3d
+
+What the DS's 3D rendering engine draws, the DS frontend's own suite ([On the DS](../DS.md)): `nds/threed.c`. A case is
+one or more scenes (`source/nds3dscenes.c`), each a list of rectangles facing the screen over the rear plane. The suite
+hands the list to the geometry engine, captures the first frame that shows it, the 3D screen alone, into VRAM bank D
+([ndscapture](#ndscapture)) and judges it by `source/nds3dref.c`, a model written from GBATEK's "DS 3D" pages (`spec`).
+
+What GBATEK leaves open is not judged:
+
+- **A polygon's edges.** The dots within two of an edge are left out (tier position; without a polygon every dot is
+  judged, tier exact), and in a texture those within two of the line between two texels. Of the 49152 dots that is
+  1792 for one 128x96 polygon, 3040 for two that overlap, 7056 for an 8x8 texture over 128x96 dots, and the most, 24400,
+  for the 24x24 texels of the clamp, repeat and flip cases.
+- **A remainder.** The scenes' colours make each division come out whole, or the same in the capture's 5 bits whether it
+  is rounded down or up, and each blend the same in 5 and in 6 bits; the reference suite holds every scene to that.
+- **Bit 15 at an alpha from 1 to 30**, of which GBATEK says nothing: there only the colour is judged.
+- **A polygon's depth as a number.** GBATEK gives no formula, so the cases ask only for an order and for the sameness of
+  two polygons at one place; fog by depth is asked of the rear plane alone, whose depth is a register's.
+
+The rear plane:
+
+- **The rear plane shows CLEAR_COLOR's colour on every dot**, and **one of alpha 0 is transparent**.
+- **A rear plane from a bitmap shows texture slot 2 dot for dot, transparent where bit 15 is clear**;
+  **CLRIMAGE_OFFSET scrolls it, and it wraps at its right and lower edges**.
+- **Its depth bitmap in texture slot 3 hides the polygon's dots that are farther**, and **bit 15 there says which dots
+  take fog**.
+- **A polygon farther than CLEAR_DEPTH is hidden by the rear plane.**
+
+Polygons and depth:
+
+- **A polygon without a texture shows its vertices' colour.**
+- **Of two solid polygons the nearer shows, whichever comes first.**
+- **SWAP_BUFFERS's bit 1 puts the polygon of smaller w in front, and without it the one of smaller z.**
+- **With the less depth test a polygon does not cover one of its own depth**; **with the equal test it covers that one,
+  and no nearer or farther one**.
+- **A polygon of alpha 0 shows its edges alone**: some dot of the four about each edge has to be the polygon's.
+
+Translucent polygons:
+
+- **A translucent polygon is mixed with what is behind it, alpha + 1 parts of 32**: alphas 7, 15 and 23.
+- **It is drawn after the solid ones that come later in the list.**
+- **Two of different IDs are both mixed where they overlap**; **of two of one ID only the first is**.
+- **A translucent polygon hides a farther one only when its bit 11 sets the depth.**
+- **With alpha blending off it shows its own colour**, and **over a rear plane of alpha 0 it is not mixed**.
+- **The alpha test draws only alphas greater than ALPHA_TEST_REF, 31 hiding solid polygons too.**
+
+Textures:
+
+- **A 4-colour, a 16-colour and a 256-colour texture have 2, 4 and 8 bits a texel**, the first in the low bits, and **a
+  direct-colour one a halfword, transparent where bit 15 is clear**: a case a format.
+- **An A3I5 texel has 5 bits of colour and 3 of alpha, widened to alpha * 4 + alpha / 2**: the alpha test, with a
+  reference on each side of each of the eight.
+- **An A5I3 texel has 3 bits of colour and 5 of alpha, which mixes it with what is behind.**
+- **A 4x4 compressed texture's blocks take their palette offset and one of four modes from slot 1**: a block a mode,
+  the colours between two others whole.
+- **TEXIMAGE_PARAM's bit 29 makes colour 0 of a 4, 16 or 256-colour texture transparent.**
+- **PLTT_BASE counts 8 bytes a step for a 4-colour texture and 16 for the others.**
+- **A texture is 8 to 1024 texels across by its S size**, and **down by its T size**: all eight of each.
+- **A texture without repeat goes on with the texels at its edges**, **with repeat starts again past each edge**, and
+  **with repeat and flip is mirrored every second time**; **repeat and flip each have a bit for S and one for T**.
+- **Modulation multiplies the texture's colour with the vertices'**, and **its alpha with the polygon's**.
+- **A decal mixes the texture over the vertices' colour by the texture's alpha, and stays solid**: alphas 0, 15 and 31.
+- **Toon shading multiplies the texture with the toon table's colour at the vertices' red**, and **highlight shading
+  adds the table's colour to that product, up to white**.
+
+Fog, edges and shadows:
+
+- **Fog mixes its colour in by 128ths of its density, 127 being all of it.**
+- **A solid polygon takes fog by its own bit 15, and the rear plane by CLEAR_COLOR's**; **a translucent polygon only
+  where both it and what is behind have it on**.
+- **The fog table's entries lie FOG_OFFSET and 400h shifted by FOG_SHIFT a step apart**, and **between two entries the
+  density goes in a straight line**.
+- **Alpha-only fog changes the alpha and leaves the colour.**
+- **Edge marking draws a solid polygon's edges in the colour of its ID by eights**, and **none between two polygons of
+  one ID**: some dot of the four about each edge, and none where the two meet.
+- **A shadow volume darkens only what is inside it and has another ID than the shadow.**
+
+The same list again: the engine draws every frame from the list it was last given (GBATEK, "Scanline Cache vs
+Framebuffer"), and SWAP_BUFFERS does not swap the texture memory.
+
+- **A list drawn once stays on the screen in the frames after it.**
+- **A texture and a texture palette written after the last SWAP_BUFFERS show in the next frame**: a case
+  each, the writing done in V-Blank before the engine starts to draw.
+
+For the first console run, with no case: whether CLEAR_COLOR, or a fog, toon or edge table, written in V-Blank after
+the swap shows in the next frame or the one after, since GBATEK does not say when they are read; whether edge marking at the screen's border compares with the rear plane's ID;
+whether edges are marked after translucent polygons are blended; which clear depths get 1FFh added; whether a
+translucent polygon is mixed over a solid one, or the rear plane, of its own ID; whether CLRIMAGE_OFFSET's Y has 7 bits,
+as its place says, or 8, as its range does; where between two texels a dot changes from one to the other; what a depth
+in z or w is in 24 bits; toon and highlight without a texture; fog's alpha before the table's first entry; whether highlight multiplies the
+texture by the table's colour, as GBATEK's formula says, or by the vertices' red; whether a decal's alpha counts in 31sts
+or in 63rds, since GBATEK's formula and its exceptions differ. The cases for the last two use colours on which both agree.
+
+The suite takes VRAM banks A, B, D and E and leaves them the processor's, puts DISPCNT, DISP3DCNT and POWCNT1 back,
+clears the rendering registers it cannot read, and leaves the geometry engine idle with an empty list on the screen.
 
 ## ndssprites
 

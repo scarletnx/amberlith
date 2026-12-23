@@ -626,6 +626,9 @@ void RunReferenceNdsCapture(void);
 /// The DS geometry suite's model (source/ndsgeomref.c) against registers worked out by hand from
 /// GBATEK, and against what a machine that breaks one of its rules would leave in them.
 void RunReferenceNdsGeom(void);
+/// The DS 3D rendering suite's model (source/nds3dref.c) against dots worked out by hand from GBATEK,
+/// and against what a machine that breaks one of its rules would show.
+void RunReferenceNds3d(void);
 
 /// The DS sprite suite's model (source/ndsspritesref.c) against dots worked out by hand from GBATEK,
 /// and against what a machine that breaks one of its rules would show.

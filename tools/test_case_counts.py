@@ -47,6 +47,7 @@ ORIGIN = """static const struct { const char *suite; ReportFrom from; } ORIGINS[
     { "gbavideo", REPORT_FROM_SPEC },
     { "ndscapture", REPORT_FROM_SPEC },
     { "ndsgeom", REPORT_FROM_SPEC },
+    { "nds3d", REPORT_FROM_SPEC },
     { "ndssprites", REPORT_FROM_SPEC },
     { "ndsbg", REPORT_FROM_SPEC },
     { "ndsblend", REPORT_FROM_SPEC },

@@ -203,6 +203,7 @@ static const struct {
     { "ndscapture", REPORT_FROM_SPEC },
     // The DS's geometry engine (nds/geometry.c): what GBATEK says its registers hold.
     { "ndsgeom", REPORT_FROM_SPEC },
+    { "nds3d", REPORT_FROM_SPEC },
     { "ndssprites", REPORT_FROM_SPEC },
     { "ndsbg", REPORT_FROM_SPEC },
     { "ndsblend", REPORT_FROM_SPEC },
