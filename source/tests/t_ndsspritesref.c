@@ -25,7 +25,8 @@ static const char *const SUITE = "reference";
 /// The cases by what they are about, in the order of NDSSPRITES_CASES.
 enum {
     SIZES, PALETTES, COLOURS, ZERO, FLIPS, WRAP, TALL_AREA, MAP_2D, MAP_1D, ORDER, PRIORITY,
-    DISABLED, IDENTITY, SCALE, QUARTER, DOUBLED, BITMAP_2D, BITMAP_1D, BIT15, MOSAIC, CASES,
+    DISABLED, IDENTITY, SCALE, QUARTER, DOUBLED, BITMAP_2D, BITMAP_1D, BIT15, MOSAIC, MAP_1D_256,
+    TURN_1D, TURN_256, TURN_BITMAP, FLIP_BITMAP, CASES,
 };
 
 static bool Is(int of, int scene, uint32_t x, uint32_t y, uint32_t colour) {
@@ -120,6 +121,47 @@ static void CheckMosaic(void) {
                blocks, "blocks %d", blocks);
 }
 
+/// 256 colours in 1D mapping, turned sprites by each mapping, and turned and flipped bitmaps.
+static void CheckMappings(void) {
+    // 32x32 tile 2: dot 0,8 is 4 tiles of 64 bytes on, byte 2 * 32 + 256 = 320 by 32 bytes and
+    // 2 * 256 + 256 = 768 by 256. 64x64 tile 64: dot 0,8 is 8 tiles on, 64 * 256 + 512 = 16896
+    const bool linear = Is(MAP_1D_256, 0, 32, 40, 0x7B51) && Is(MAP_1D_256, 3, 32, 40, 0x31F0) &&
+                        Is(MAP_1D_256, 3, 96, 40, 0x3C6F);
+    // The 32x16 sprite in its 64x32 area: dot c,l is texel l,40 - c. Dot 40,0 is texel 0,0 (tile
+    // 3 * 2 = 6, 13, entry 29), 32,8 is 8,8 (tile 6 + 4 + 1, 3, entry 19), 24,0 is below it.
+    // The 32x32 one: dot 1,0 is texel 0,31 (tile 65 * 2 + 12, 11, entry 43)
+    const bool turned = Is(TURN_1D, 0, 80, 40, 0x1422) && Is(TURN_1D, 0, 72, 48, 0x5E10) &&
+                        Is(TURN_1D, 0, 64, 40, BACK) && Is(TURN_1D, 0, 141, 40, 0x1308);
+    // The same texels in 256 colours. 2D: bytes 8 * 32 = 256, (8 + 32 + 2) * 32 = 1344 and
+    // (136 + 96) * 32 + 56 = 7480. 1D: 4 * 64 = 256, 256 + 5 * 64 = 576 and
+    // 66 * 64 + 12 * 64 + 56 = 5048
+    const bool turned_256 = Is(TURN_256, 0, 80, 40, 0x4A34) && Is(TURN_256, 0, 72, 48, 0x27FE) &&
+                            Is(TURN_256, 0, 141, 40, 0x31F0) && Is(TURN_256, 1, 80, 40, 0x4A34) &&
+                            Is(TURN_256, 1, 72, 48, 0x2F2F) && Is(TURN_256, 1, 141, 40, 0x3049);
+    // Texels 0,0, 8,7 and 0,31 of the bitmaps. 2D: (2 * 16 + 16 * 128) / 2 = 1040, + 7 * 128 + 8 =
+    // 1944, (8 * 16 + 128 * 128) / 2 + 31 * 128 = 12224. 1D: 3 * 64 = 192, + 7 * 32 + 8 = 424,
+    // 65 * 64 + 31 * 32 = 5152
+    const bool turned_bitmap = Is(TURN_BITMAP, 0, 80, 40, 0x34E4) &&
+                               Is(TURN_BITMAP, 0, 73, 48, 0x26BC) &&
+                               Is(TURN_BITMAP, 0, 141, 40, 0x4774) &&
+                               Is(TURN_BITMAP, 1, 80, 40, 0x2274) &&
+                               Is(TURN_BITMAP, 1, 73, 48, 0x1B6C) &&
+                               Is(TURN_BITMAP, 1, 141, 40, 0x5B94);
+    // Texel 0,0 at each flip's corner: 2D (5 * 16 + 16 * 128) / 2 = 1064, 1D 5 * 64 = 320; the
+    // mirrored one starts with texel 15,0
+    const bool flipped = Is(FLIP_BITMAP, 0, 16, 48, 0x26EC) && Is(FLIP_BITMAP, 0, 79, 48, 0x26EC) &&
+                         Is(FLIP_BITMAP, 0, 112, 79, 0x26EC) &&
+                         Is(FLIP_BITMAP, 0, 175, 79, 0x26EC) &&
+                         Is(FLIP_BITMAP, 1, 16, 48, 0x57F4) && Is(FLIP_BITMAP, 1, 79, 48, 0x57F4) &&
+                         Is(FLIP_BITMAP, 1, 112, 79, 0x57F4) &&
+                         Is(FLIP_BITMAP, 1, 175, 79, 0x57F4) &&
+                         Is(FLIP_BITMAP, 0, 64, 48, 0x6E31) && Is(FLIP_BITMAP, 1, 64, 48, 0x1F39);
+    CHECK_TRUE(SUITE, "ndssprites: 256 colours in 1D, turned sprites and flipped bitmaps by hand",
+               CHECK_NONE, linear && turned && turned_256 && turned_bitmap && flipped,
+               "1D 256 %d, turned %d, turned 256 %d, turned bitmap %d, flipped bitmap %d", linear,
+               turned, turned_256, turned_bitmap, flipped);
+}
+
 /// Whether the judge refuses, for @p right, the screen a machine that showed @p wrong leaves.
 static bool Refused(const NdsSpritesScene *right, const NdsSpritesScene *wrong) {
     char said[192];
@@ -200,8 +242,8 @@ static void CheckTables(void) {
     for (uint32_t i = 0; i < 256u; ++i) {
         distinct = distinct && NdsSpritesPalette(i) != BACK;
     }
-    CHECK_TRUE(SUITE, "ndssprites: twenty cases, and the backdrop is no sprite colour", CHECK_NONE,
-               NDSSPRITES_CASE_COUNT == CASES && distinct, "cases %lu, distinct %d",
+    CHECK_TRUE(SUITE, "ndssprites: twenty-five cases, and the backdrop is no sprite colour",
+               CHECK_NONE, NDSSPRITES_CASE_COUNT == CASES && distinct, "cases %lu, distinct %d",
                (unsigned long)NDSSPRITES_CASE_COUNT, distinct);
 }
 
@@ -212,6 +254,7 @@ void RunReferenceNdsSprites(void) {
     CheckMatrices();
     CheckBitmaps();
     CheckMosaic();
+    CheckMappings();
     CheckRefused();
     CheckTables();
 }

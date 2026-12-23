@@ -272,6 +272,109 @@ const NdsSpritesCase NDSSPRITES_CASES[] = {
             OBJ(32, SIZE(2) | 128, ATTR2(4, 0, 1)),
         },
     } } },
+    { "a 256-colour sprite's tiles in 1D mapping follow each other 64 bytes apart", 4u,
+      { {
+        .mapping = TILE_1D | TILE_BOUNDARY(0),
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(COLOURS256 | 32, SIZE(2) | 32, ATTR2(2, 0, 0)),
+            OBJ(COLOURS256 | 32, SIZE(3) | 96, ATTR2(64, 0, 0)),
+        },
+    }, {
+        .mapping = TILE_1D | TILE_BOUNDARY(1),
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(COLOURS256 | 32, SIZE(2) | 32, ATTR2(2, 0, 0)),
+            OBJ(COLOURS256 | 32, SIZE(3) | 96, ATTR2(64, 0, 0)),
+        },
+    }, {
+        .mapping = TILE_1D | TILE_BOUNDARY(2),
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(COLOURS256 | 32, SIZE(2) | 32, ATTR2(2, 0, 0)),
+            OBJ(COLOURS256 | 32, SIZE(3) | 96, ATTR2(64, 0, 0)),
+        },
+    }, {
+        .mapping = TILE_1D | TILE_BOUNDARY(3),
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(COLOURS256 | 32, SIZE(2) | 32, ATTR2(2, 0, 0)),
+            OBJ(COLOURS256 | 32, SIZE(3) | 96, ATTR2(64, 0, 0)),
+        },
+    } } },
+    { "a turned sprite in 1D mapping takes its tiles in the order of the sprite unturned", 1u,
+      { {
+        .mapping = TILE_1D | TILE_BOUNDARY(1),
+        .count = 2u,
+        .obj = {
+            OBJ(AFFINE | DOUBLE | WIDE | 40, SIZE(2) | GROUP(2) | 40, ATTR2(3, 0, 1)),
+            OBJ(AFFINE | 40, SIZE(2) | GROUP(2) | 140, ATTR2(65, 0, 2)),
+        },
+        .matrix = { { .group = 2u, .p = { 0, 0x100, -0x100, 0 } } },
+    } } },
+    { "a turned 256-colour sprite takes its tiles by the 2D or the 1D mapping", 2u,
+      { {
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(AFFINE | DOUBLE | WIDE | COLOURS256 | 40, SIZE(2) | GROUP(2) | 40, ATTR2(8, 0, 0)),
+            OBJ(AFFINE | COLOURS256 | 40, SIZE(2) | GROUP(2) | 140, ATTR2(136, 0, 0)),
+        },
+        .matrix = { { .group = 2u, .p = { 0, 0x100, -0x100, 0 } } },
+    }, {
+        .mapping = TILE_1D | TILE_BOUNDARY(1),
+        .content = NDSSPRITES_TILES256,
+        .count = 2u,
+        .obj = {
+            OBJ(AFFINE | DOUBLE | WIDE | COLOURS256 | 40, SIZE(2) | GROUP(2) | 40, ATTR2(4, 0, 0)),
+            OBJ(AFFINE | COLOURS256 | 40, SIZE(2) | GROUP(2) | 140, ATTR2(66, 0, 0)),
+        },
+        .matrix = { { .group = 2u, .p = { 0, 0x100, -0x100, 0 } } },
+    } } },
+    { "a quarter-turn matrix turns a bitmap sprite about its centre, in 2D and 1D mapping", 2u,
+      { {
+        .content = NDSSPRITES_BITMAP,
+        .count = 2u,
+        .obj = {
+            OBJ(AFFINE | DOUBLE | WIDE | BITMAP | 40, SIZE(2) | GROUP(2) | 40, ATTR2(0x12, 0, 15)),
+            OBJ(AFFINE | BITMAP | 40, SIZE(2) | GROUP(2) | 140, ATTR2(0x88, 0, 15)),
+        },
+        .matrix = { { .group = 2u, .p = { 0, 0x100, -0x100, 0 } } },
+    }, {
+        .mapping = BITMAP_1D,
+        .content = NDSSPRITES_BITMAP,
+        .count = 2u,
+        .obj = {
+            OBJ(AFFINE | DOUBLE | WIDE | BITMAP | 40, SIZE(2) | GROUP(2) | 40, ATTR2(3, 0, 15)),
+            OBJ(AFFINE | BITMAP | 40, SIZE(2) | GROUP(2) | 140, ATTR2(65, 0, 15)),
+        },
+        .matrix = { { .group = 2u, .p = { 0, 0x100, -0x100, 0 } } },
+    } } },
+    { "the flip bits mirror a whole bitmap sprite, in 2D and 1D mapping", 2u,
+      { {
+        .content = NDSSPRITES_BITMAP,
+        .count = 4u,
+        .obj = {
+            OBJ(BITMAP | TALL | 48, SIZE(2) | 16, ATTR2(0x15, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | HFLIP | 64, ATTR2(0x15, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | VFLIP | 112, ATTR2(0x15, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | HFLIP | VFLIP | 160, ATTR2(0x15, 0, 15)),
+        },
+    }, {
+        .mapping = BITMAP_1D,
+        .content = NDSSPRITES_BITMAP,
+        .count = 4u,
+        .obj = {
+            OBJ(BITMAP | TALL | 48, SIZE(2) | 16, ATTR2(5, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | HFLIP | 64, ATTR2(5, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | VFLIP | 112, ATTR2(5, 0, 15)),
+            OBJ(BITMAP | TALL | 48, SIZE(2) | HFLIP | VFLIP | 160, ATTR2(5, 0, 15)),
+        },
+    } } },
 };
 
 const uint32_t NDSSPRITES_CASE_COUNT = sizeof(NDSSPRITES_CASES) / sizeof(NDSSPRITES_CASES[0]);

@@ -162,11 +162,12 @@ family reports can be believed without them.
     offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
     larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
     enable bit that clears early, in the wrong frame or never;
-  - eight on the DS's sprite suite, `source/ndsspritesref.c`, against dots worked out by hand from
-    GBATEK: sizes, colours, 2D tile numbers, flips, wrapping, priorities, matrices, bitmap addresses
-    and mosaic blocks; and the screens of wrong machines refused: a flip ignored, the OAM number
-    alone ordering sprites, the order reversed, a boundary a step short, a bitmap of the other
-    width, a turn the other way, sprites a dot right and no mosaic;
+  - nine on the DS's sprite suite, `source/ndsspritesref.c`, against dots worked out by hand from
+    GBATEK: sizes, colours, 2D tile numbers, flips, wrapping, priorities, matrices, bitmap addresses,
+    mosaic blocks, 256 colours in 1D mapping, turned sprites by each mapping and flipped
+    bitmaps; and the screens of wrong machines refused: a flip ignored, the OAM number alone ordering
+    sprites, the order reversed, a boundary a step short, a bitmap of the other width, a turn the
+    other way, sprites a dot right and no mosaic;
   - seven on the DS's background suite, `source/ndsbgref.c`, against dots worked out by hand from GBATEK: the
     registers and the bases of what is stored; text colours, colour 0, flips, map blocks and wrap; affine steps,
     reference point and overflow; the extended maps, bitmaps and palettes, each with the screens of machines that
