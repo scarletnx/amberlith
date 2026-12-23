@@ -33,6 +33,7 @@ New here? Start with [Build](./Build.md), then [the mode file](./ModeFile.md) an
   - **[On the PS2](./PS2.md)** - Amberlith's ELF and its disc, on a console and in an emulator such as xspe
   - **[On the PS1](./PS1.md)** - Amberlith's EXE and its disc, on a console and in an emulator such as xspe
   - **[On the GameCube](./GameCube.md)** - Amberlith's DOL, on a console and in an emulator such as xspe
+  - **[On the Dreamcast](./Dreamcast.md)** - Amberlith's SH-4 ELF and binary, its hardware suites and SCIF/RAM report
   - **[Frontends](./Frontends.md)** - one engine for the Switch, Android, the Vita, the 3DS, the DS, the GBA, the PS3,
     the PS4, the PS2, the PS1, the GameCube and a PC, and how another fits
   - **[On the console](./Console.md)** - the two modes, the screens and the buttons
