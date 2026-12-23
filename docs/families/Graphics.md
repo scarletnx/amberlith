@@ -49,6 +49,7 @@
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
+* [ndsgeom](#ndsgeom)
 * [ndssprites](#ndssprites)
 * [ndsbg](#ndsbg)
 * [ndsblend](#ndsblend)
@@ -1687,6 +1688,63 @@ tier exact but for the polygon.
 
 It takes VRAM banks A, B and D. DISPCNT, the master brightness and POWCNT1 are put back as they were; engine A's
 registers from BG0CNT to BLDY stay cleared, as most of them cannot be read.
+
+## ndsgeom
+
+The DS's 3D geometry engine, the DS frontend's own suite ([On the DS](../DS.md)): `nds/geometry.c`. No picture is
+captured: a case is one or more lists of the engine's commands, sent to an engine with identity matrices, empty stacks
+and no polygon, and what its registers hold once it is idle (the clip and vector matrices, the tests' results, GXSTAT
+and RAM_COUNT) is judged against `source/ndsgeomref.c`'s model, written from GBATEK's "DS 3D" chapters (`spec`), tier
+exact. The numbers come out whole in the 12 bits of fraction, but where GBATEK says how they are cut.
+
+- **MTX_IDENTITY makes a matrix 1.0 on its diagonal and nought elsewhere**; **MTX_LOAD_4x4 sets all sixteen elements**
+  of the position or the projection matrix; **MTX_LOAD_4x3 sets three columns and makes the fourth 0, 0, 0, 1.0**.
+- **MTX_MULT_4x4 puts its matrix on the left of the current one**, and the 4x3 and 3x3 ones, **MTX_SCALE** and
+  **MTX_TRANS** do what their matrices stand for: a case each.
+- **The clip matrix is the position matrix times the projection matrix, set in any order.**
+- **A product's four terms are added with all 24 bits of fraction, then cut to 12**: positive numbers alone.
+- **In matrix mode 2 a load and a multiplication change position and vector matrix**; **modes 0, 1 and 3 leave the
+  vector matrix, and 3 the clip matrix, as they are**; **MTX_SCALE in mode 2 scales the position matrix and not the
+  vector matrix**, and **MTX_TRANS leaves the vector matrix's nine elements**.
+- **A push keeps the matrix and raises the stack's level, a pop by 1 takes both back**; **a pop by 2 drops two levels,
+  one by -1 goes up again, one by 0 stays**; **a store and a restore use the entry they name and leave the level**.
+- **In matrix mode 1 the stack commands keep and bring back the vector matrix too.**
+- **The projection stack has one entry and a level of its own, whatever the parameters.**
+- **31 pushes raise the level to 31 with no error, and the 32nd sets the error flag**, as do **a store to entry 31 and a
+  restore from it** and **a pop from an empty stack**; **a push past the top lands in entry 0**.
+- **The error flag stays until 1 is written to it, which empties the projection stack too.**
+- **POS_TEST gives a position times the clip matrix, all four coordinates**; **VEC_TEST a direction times the vector
+  matrix, the translation left out**, and **1.0 comes back as -1.0**.
+- **BOX_TEST says 1 for a box in the view volume and for one partly in it**, **0 for one beyond any one side**, and **0
+  for a box with the whole view volume inside it**. Every box is a cube, as GBATEK only presumes the order of its sizes.
+- **Separate triangles count 3 vertices each and separate quads 4**; **a triangle strip one more vertex a triangle and a
+  quad strip two more a quad**; **BEGIN_VTXS starts a strip afresh**; **2048 triangles count 2048 polygons and 6144
+  vertices**, the most there are.
+- **A polygon wholly outside the view volume counts nothing**; **a corner past any side is counted as two on its edges**;
+  **corners past one side are all replaced by two**; **a strip whose polygons are all clipped counts each one's vertices
+  apart**.
+- **A line, a triangle with one corner given twice, is kept with neither face shown.**
+- **END_VTXS does nothing**: left out, or between a triangle's vertices.
+- **Each vertex command sets the coordinates it names and keeps the others**, **VTX_DIFF adds an eighth of its 9 bits of
+  fraction**, **POS_TEST leaves its coordinates as the vertex before the next one**, and **a vertex goes through the clip
+  matrix there is when its command comes**: told by what leaves the view volume, so by the counts.
+- **SWAP_BUFFERS empties the counts, and they start again from nought.**
+- **Commands at 0x04000400 do what their addresses do**, a word each and **up to four packed in a word**; **commands
+  without parameters take no word when packed under one that has some**.
+- **An idle engine has an empty FIFO, less than half full, and none of its busy bits.**
+- **While a swap waits for V-Blank the engine is busy and the FIFO keeps an entry a command**, **an entry for each
+  parameter and none for the command itself**, **packed commands as many as one by one**, and **with 200 entries it is
+  neither less than half full nor full**: the swap is sent on line 1, so no timing is asked, and up to four entries may
+  be in the pipe, which the count leaves out.
+
+GBATEK does not say, or doubts, so no case asks: whether a polygon hidden by its facing, by the far plane or as a single
+dot is counted; how many vertices a strip counts with a clipped polygon beside a whole one, or a polygon that crosses two
+sides; when the overflow flag of a 2049th triangle is set; whether entry 31 of the stacks holds a matrix; how a negative
+product is cut; what the texture stack does; what an invalid command does; and whether 0x04000400 is mirrored up to
+0x0400043F.
+
+It takes no VRAM. POWCNT1 and DISP3DCNT are put back as they were; the engine is left with identity matrices, empty
+stacks, a full-screen viewport and no polygon, since what it had cannot be read.
 
 ## ndssprites
 

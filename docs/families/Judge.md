@@ -162,6 +162,13 @@ family reports can be believed without them.
     offset, heeded and ignored, and blends rounded one way or both; a whole picture with a square a dot
     larger and a dot never written; the 3D screen without its alpha and a polygon out of place; and an
     enable bit that clears early, in the wrong frame or never;
+  - eight on the DS's geometry suite, `source/ndsgeomref.c`, against registers worked out by hand from GBATEK's
+    3D chapters: loads, products and the cut of their fraction; what each matrix mode changes; pushes, pops,
+    stores and the stacks' ends; the three tests; polygon and vertex counts, whole, clipped and outside; packed
+    words and FIFO entries; and the registers of wrong machines refused: a product the other way round, terms cut
+    before the sum, a vector matrix scaled or not brought back, an error flag lost, w left at 1.0, a box around the
+    view seen, a strip's vertices not shared, a clipped corner not replaced, a swap that keeps the counts and a
+    FIFO that counts words;
   - nine on the DS's sprite suite, `source/ndsspritesref.c`, against dots worked out by hand from
     GBATEK: sizes, colours, 2D tile numbers, flips, wrapping, priorities, matrices, bitmap addresses,
     mosaic blocks, 256 colours in 1D mapping, turned sprites by each mapping and flipped

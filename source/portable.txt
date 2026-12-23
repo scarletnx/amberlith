@@ -85,6 +85,7 @@ source/clocks.c
 source/costexport.c
 source/gbavideoref.c
 source/ndscaptureref.c
+source/ndsgeomref.c
 source/ndsspritesref.c
 source/ndsbgref.c
 source/ndsblendref.c
@@ -141,6 +142,7 @@ source/tests/t_libcref.c
 source/tests/t_clocksref.c
 source/tests/t_gbavideoref.c
 source/tests/t_ndscaptureref.c
+source/tests/t_ndsgeomref.c
 source/tests/t_ndsspritesref.c
 source/tests/t_ndsbgref.c
 source/tests/t_ndsblendref.c
