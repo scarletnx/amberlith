@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 271 | 244 | 237 | 270 | 39 | 252 |
-| reference | 625 | 573 | 547 | 625 | 14 | 592 |
-| **All** | **912** | **833** | **800** | **911** | **69** | **860** |
+| reference | 629 | 573 | 547 | 629 | 14 | 592 |
+| **All** | **916** | **833** | **800** | **915** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
