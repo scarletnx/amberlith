@@ -52,7 +52,8 @@ video suites'; then libc, the C library alone (devkitARM's newlib), and system, 
 clock ([libc](families/Libc.md)).
 No socket suite: the DS's network is a Wi-Fi access point, with no loopback to talk to. Then ndscapture, the DS's
 display capture ([ndscapture](families/Graphics.md#ndscapture)): engine A's picture, VRAM and the 3D screen written back
-into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then what
+into a VRAM bank and judged dot for dot; the top screen shows the case's picture while it runs. Then ndsgeom, the 3D geometry
+engine by its registers alone, with no picture ([ndsgeom](families/Graphics.md#ndsgeom)). Then what
 rests on that capture, a whole screen of engine A judged a case: its sprites ([ndssprites](families/Graphics.md#ndssprites)),
 its backgrounds ([ndsbg](families/Graphics.md#ndsbg)), and blending and windows
 ([ndsblend](families/Graphics.md#ndsblend)). Then the clocks family

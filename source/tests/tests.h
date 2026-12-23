@@ -623,6 +623,10 @@ void RunReferenceGbaVideo(void);
 /// leave in the bank.
 void RunReferenceNdsCapture(void);
 
+/// The DS geometry suite's model (source/ndsgeomref.c) against registers worked out by hand from
+/// GBATEK, and against what a machine that breaks one of its rules would leave in them.
+void RunReferenceNdsGeom(void);
+
 /// The DS sprite suite's model (source/ndsspritesref.c) against dots worked out by hand from GBATEK,
 /// and against what a machine that breaks one of its rules would show.
 void RunReferenceNdsSprites(void);

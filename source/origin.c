@@ -201,6 +201,8 @@ static const struct {
     { "gbavideo", REPORT_FROM_SPEC },
     // The DS's display capture (nds/capture.c): what GBATEK says the capture unit writes.
     { "ndscapture", REPORT_FROM_SPEC },
+    // The DS's geometry engine (nds/geometry.c): what GBATEK says its registers hold.
+    { "ndsgeom", REPORT_FROM_SPEC },
     { "ndssprites", REPORT_FROM_SPEC },
     { "ndsbg", REPORT_FROM_SPEC },
     { "ndsblend", REPORT_FROM_SPEC },
