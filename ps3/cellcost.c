@@ -678,6 +678,40 @@ static bool WaitRsxLabel(const volatile u32 *label_ptr, u32 expected) {
     return true;
 }
 
+/// The words that one case here writes at most: a row of points, two attributes of five words each,
+/// and the state before it.
+constexpr uint32_t RSX_CASE_WORDS = 240u * 2u * 5u + 600u;
+
+/// Room for a case's words, so that no function of librsx has to ask for it: rsxContextCallback does
+/// not say that the callback writes memory, and all but five of those functions, built with it, go on
+/// at the old place. What they write there is over the jump to the buffer's next segment, and the RSX
+/// runs past the segment's end [the disassembly of ps3dev's librsx.a, nightly of 2026-11-16].
+static void RsxMakeRoom(gcmContextData *ctx) {
+    if (ctx->end - ctx->current >= (ptrdiff_t)RSX_CASE_WORDS) {
+        return;
+    }
+    /* the callback is a pointer to two words, its code and its table of contents. The frame of 512
+     * bytes stands clear of what this function may keep below its own */
+    const void *const entry = (const void *)ctx->callback;
+    register uint64_t first __asm__("r3") = (uint64_t)(uintptr_t)ctx;
+    register uint64_t second __asm__("r4") = RSX_CASE_WORDS;
+    __asm__ volatile("stdu 1,-512(1)\n\t"
+                     "mr 31,2\n\t"
+                     "lwz 0,0(%2)\n\t"
+                     "lwz 2,4(%2)\n\t"
+                     "mtctr 0\n\t"
+                     "bctrl\n\t"
+                     "mr 2,31\n\t"
+                     "addi 1,1,512"
+                     : "+r"(first), "+r"(second)
+                     : "b"(entry)
+                     : "r0", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r31", "lr", "ctr",
+                       "xer", "cr0", "cr1", "cr5", "cr6", "cr7", "fr0", "fr1", "fr2", "fr3", "fr4",
+                       "fr5", "fr6", "fr7", "fr8", "fr9", "fr10", "fr11", "fr12", "fr13",
+                       "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
+                       "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "memory");
+}
+
 static void ProbeRsxCopyAndGddr3Readback(void) {
     static const char *const NAME =
         "RSX NV0039 64 KiB local copy and clear vs PPU uncached GDDR3 readback";
@@ -764,6 +798,7 @@ static void ProbeRsxCopyAndGddr3Readback(void) {
     __asm__ volatile("sync" ::: "memory");
 
     /* Warmup: RSX clear + NV0039 64 KiB local-to-local copy + backend semaphore */
+    RsxMakeRoom(ctx);
     rsxSetSurface(ctx, &surf);
     rsxSetScissor(ctx, 0u, 0u, 256u, 256u);
     rsxSetColorMask(ctx,
@@ -786,6 +821,7 @@ static void ProbeRsxCopyAndGddr3Readback(void) {
 
     for (uint32_t r = 0u; r < COST_RUNS && rsx_ok; ++r) {
         /* 1. NV0039 64 KiB local-to-local copy + backend label */
+        RsxMakeRoom(ctx);
         const u32 v1 = ++g_cellcost.rsx_label_val;
         const uint64_t c0 = NowTicks();
         rsxSetTransferDataMode(ctx, GCM_TRANSFER_LOCAL_TO_LOCAL);
@@ -1004,6 +1040,7 @@ static void LongWriteProgram(volatile uint32_t *program, const LongProgram *p) {
 
 /// The state of every draw here: a target of four floats, one triangle over all of it.
 static void LongState(gcmContextData *ctx, const LongMemory *m) {
+    RsxMakeRoom(ctx);
     gcmSurface surf = { 0 };
     surf.colorFormat = GCM_SURFACE_F_W32Z32Y32X32;
     surf.colorTarget = GCM_SURFACE_TARGET_0;
