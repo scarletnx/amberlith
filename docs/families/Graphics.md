@@ -1614,6 +1614,36 @@ texture keeps levels 1 to 7 alone and both judged frames read 00000000, as the f
 the 8192x8192 textures with levels do (scarletnx/ScarletNX#3033). It skips as unavailable where
 `vram=` says the machine is short, as the textures do.
 
+## rsxfifo
+
+The PS3's alone (`ps3/rsxfifo.c`): how many words of a command list the RSX has read by the time a label of that list is
+in memory. A program that waits for the label and then writes its next list over the same words is right only as far as
+the RSX no longer reads them.
+
+### The RSX's FIFO
+
+A round is one list: a label, something that holds the RSX, and then slots, each of which writes one number to a place of
+its own. The PPU waits for the label, gives the RSX 200 us to read as far as it will, and writes other numbers over the
+slots'. A slot that lands with its old number had been read before. Only a number is ever written over, never a header, a
+jump or an address, so whatever the RSX reads is a list it can carry out. Sixteen rounds make a case, and its line has the
+least, the middle and the most words and methods that were read ahead.
+
+The cases vary one thing at a time:
+
+- the label: the back end's, the front end's, a texture read's;
+- what holds the RSX: a wait for a label of the PPU's, behind the label or before it, a copy of 8 MiB, or nothing;
+- what a slot is made of, which tells a limit in words from one in methods: a pixel, a label, a label with empty headers
+  behind it;
+- where the list starts, 32 and 100 bytes behind a multiple of 128;
+- the list's way: straight on, through a jump, through a call, within a called list, and with PUT in the middle.
+
+A case passes when every slot landed, with one number or the other; how far the RSX had read is the measurement and no
+verdict. A round in which what held the RSX was over before the last number was written is counted and left out. Each wait
+ends after a second; the first that isn't answered fails its case and skips the rest, so the suite leaves by itself.
+
+It is a cost probe, as cellcost is: `quick costonly graphics` in the mode file runs it alone, without the reference suite,
+which takes sixteen minutes on a PS3.
+
 ## gxm
 
 The Vita's GPU through sceGxm, the Vita frontend's own suite ([On the Vita](../Vita.md)): `vita/gxm.c`, brought up as
