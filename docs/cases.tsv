@@ -296,6 +296,7 @@ support	the unified bootsplash, launch chooser and Simple tier render cleanly ac
 support	the bootsplash skips on input, the launcher picks Measure Costs, and the quiet notice draws one frame	judge	none	-	host
 support	costonly runs only hardware cost probes quietly and costboth runs them first before benchmarks	judge	none	-	host
 support	a case that times itself goes out with its own time, here 4321 us	judge	none	-	host
+support	costonly beside a family's name runs that family's cost probes alone	judge	none	-	host
 reference	clip space origin is the middle of the target	judge	none	-	nro,ounce,host,ps3
 reference	clip space plus y is the top of the target	judge	none	-	nro,ounce,host,ps3
 reference	clip space minus y is the bottom of the target	judge	none	-	nro,ounce,host,ps3
