@@ -46,6 +46,8 @@
 * [blit2d](#blit2d)
 * [copy](#copy)
 * [tex8k](#tex8k)
+* [rsxfifo](#rsxfifo)
+  * [The RSX's FIFO](#the-rsxs-fifo)
 * [gxm](#gxm)
 * [gbavideo](#gbavideo)
 * [ndscapture](#ndscapture)
@@ -1640,6 +1642,23 @@ The cases vary one thing at a time:
 A case passes when every slot landed, with one number or the other; how far the RSX had read is the measurement and no
 verdict. A round in which what held the RSX was over before the last number was written is counted and left out. Each wait
 ends after a second; the first that isn't answered fails its case and skips the rest, so the suite leaves by itself.
+
+On a console (28 December 2026, 1.32.0, 11415e8) every round of a case with a wait behind the label gave the same number,
+the empty headers apart:
+
+| Behind the label | Words read | Methods among them |
+|---|---|---|
+| pixels, behind each of the three labels, and in a called list | 508 | 496 |
+| pixels, the list 32 bytes on / 100 bytes on | 500 / 508 | 488 / 496 |
+| pixels, a copy instead of the wait | 540 | 517 |
+| labels | 727 | 484 |
+| labels with empty headers | 1191 in 14 rounds, 1799 and 2599 in two | 78 |
+| pixels past a jump / through a call | 609 / 594 | 496 / 485 |
+| pixels, PUT behind the third row | 88, all up to PUT | 71 |
+
+They fit a queue of 512 methods that is filled by aligned pieces of 128 bytes, the next one asked for while 32 places are
+free. Headers, jumps and calls take no place. What ended the reading behind the empty headers is not known. The cases in
+which nothing holds the RSX, or the wait stands before the label, are a race with the PPU: 1,372 to 2,016 words.
 
 It is a cost probe, as cellcost is: `quick costonly graphics` in the mode file runs it alone, without the reference suite,
 which takes sixteen minutes on a PS3.
