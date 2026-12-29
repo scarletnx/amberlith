@@ -138,7 +138,7 @@ const char *UiFamilyName(UiFamily family);
 /// hundred cases, and the groups leave room for the families still growing; what does not fit
 /// is counted and the overview says so. Under 255, which marks a case with no group while the
 /// index is built.
-#define UI_MAX_GROUPS 128u
+#define UI_MAX_GROUPS 160u
 #define UI_MAX_CASES REPORT_MAX_RECORDS
 
 typedef struct {
