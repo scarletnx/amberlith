@@ -1436,9 +1436,11 @@ constexpr uint32_t TEXEL_BYTES = LONG_TEXTURE_WIDTH * 16u * TEXEL_ROWS;
 constexpr uint32_t TEXEL_BORDER = 0x59030201u;
 
 typedef enum {
-    TEXEL_UNORM, TEXEL_SIGNED, TEXEL_BIASED, TEXEL_TWICE, TEXEL_SRGB, TEXEL_FLOAT, TEXEL_RAW,
-    TEXEL_BLOCK, TEXEL_BLEND, TEXEL_EDGE, TEXEL_VERTEX
+    TEXEL_UNORM, TEXEL_SIGNED, TEXEL_CLAMPED, TEXEL_BIASED, TEXEL_TWICE, TEXEL_SRGB, TEXEL_FLOAT,
+    TEXEL_RAW, TEXEL_BLOCK, TEXEL_EDGE
 } TexelRead;
+
+typedef enum { TEXEL_PLAIN, TEXEL_BLENDED, TEXEL_OF_VERTEX } TexelWay;
 
 typedef struct {
     const char *name;
@@ -1447,13 +1449,17 @@ typedef struct {
     uint8_t bytes;    /* of a texel; of a block of 4 x 4 */
     uint8_t bits[4];  /* red's, green's, blue's and alpha's; 0: a constant */
     uint8_t shift[4]; /* in the texel, big-endian */
+    TexelWay way;
+    uint8_t compare;  /* GCM_TEXTURE_ZFUNC_*, for a depth format against 0.5 */
+    uint8_t order;    /* the remap's: 1 for XXXY */
 } TexelCase;
 
 /// The code of channel @p c at column @p x: an odd step visits every code of a narrow channel.
 static uint32_t TexelCode(const TexelCase *p, uint32_t x, uint32_t c) {
     const uint32_t bits = p->bits[c];
     if (bits <= 8u) {
-        return (x + c * 77u) & ((1u << bits) - 1u);
+        /* neighbours far apart where two are blended */
+        return (x * (p->way == TEXEL_BLENDED ? 37u : 1u) + c * 77u) & ((1u << bits) - 1u);
     }
     const uint32_t mixed = (x + c * 77u) * 0x9E3779B1u;
     if (bits == 32u) {
@@ -1465,12 +1471,6 @@ static uint32_t TexelCode(const TexelCase *p, uint32_t x, uint32_t c) {
 
 /// Column @p x's texel into @p to, its last byte the lowest.
 static void TexelPut(const TexelCase *p, uint32_t x, volatile uint8_t *to) {
-    if (p->read == TEXEL_BLEND) {
-        for (uint32_t i = 0u; i < 4u; ++i) {
-            to[i] = (uint8_t)(x * 37u + i * 91u);
-        }
-        return;
-    }
     for (uint32_t c = 0u; c < 4u; ++c) {
         if (p->bits[c] == 0u) {
             continue;
@@ -1520,8 +1520,8 @@ static void TexelPutBlock(const TexelCase *p, uint32_t k, volatile uint8_t *to) 
 static double TexelMeans(const TexelCase *p, uint32_t x, uint32_t c) {
     const uint32_t bits = p->bits[c];
     const uint32_t code = TexelCode(p, x, c);
-    if (bits == 0u || p->read == TEXEL_RAW || p->read == TEXEL_BLOCK ||
-        p->read == TEXEL_BLEND || p->read == TEXEL_EDGE) {
+    if (bits == 0u || p->way == TEXEL_BLENDED || p->read == TEXEL_RAW || p->read == TEXEL_BLOCK ||
+        p->read == TEXEL_EDGE) {
         return NAN;
     }
     if (bits == 32u) {
@@ -1538,10 +1538,12 @@ static double TexelMeans(const TexelCase *p, uint32_t x, uint32_t c) {
     const double most = (double)((1u << bits) - 1u);
     const double whole = (double)code / most;
     switch (p->read) {
-    case TEXEL_SIGNED: {
+    case TEXEL_SIGNED:
+    case TEXEL_CLAMPED: {
         const double top = (double)((1u << (bits - 1u)) - 1u);
         const double value = (double)code > top ? (double)code - most - 1.0 : (double)code;
-        return value < -top ? -1.0 : value / top;
+        const double low = p->read == TEXEL_CLAMPED ? 0.0 : -1.0;
+        return value / top < low ? low : value / top;
     }
     case TEXEL_BIASED:
     case TEXEL_TWICE:
@@ -1598,7 +1600,15 @@ static void TexelSay(const LongMemory *m, const TexelCase *p, char *said, size_t
                                  "%u with a half's digits",
                                  c == 0u ? "" : "; ", CHANNELS[c], (unsigned)full, (unsigned)half,
                                  (unsigned)cut, (unsigned)none, (unsigned)halves);
-        for (uint32_t x = 0u; none != 0u && p->bits[c] != 0u && x < LONG_WIDTH; x += 16u) {
+        bool one = true;
+        for (uint32_t x = 1u; x < LONG_WIDTH; ++x) {
+            one = one && drawn[x * 4u + c] == drawn[c];
+        }
+        if (one) {
+            ReportNote("cellcost: %s: %c is %08x everywhere", p->name, CHANNELS[c],
+                       (unsigned)drawn[c]);
+        }
+        for (uint32_t x = 0u; none != 0u && !one && x < LONG_WIDTH; x += 16u) {
             char row[160];
             for (uint32_t i = 0u; i < 16u; ++i) {
                 snprintf(row + i * 9u, sizeof(row) - i * 9u, " %08x",
@@ -1610,76 +1620,116 @@ static void TexelSay(const LongMemory *m, const TexelCase *p, char *said, size_t
 }
 
 static const TexelCase TEXEL_CASES[] = {
-    { "RSX texel B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_B8, 1u, { 0u, 0u, 8u, 0u }, { 0u } },
+    { "RSX texel B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_B8, 1u, { 0u, 0u, 8u, 0u }, .shift = { 0u } },
     { "RSX texel A1R5G5B5", TEXEL_UNORM, GCM_TEXTURE_FORMAT_A1R5G5B5, 2u, { 5u, 5u, 5u, 1u },
-      { 10u, 5u, 0u, 15u } },
+      .shift = { 10u, 5u, 0u, 15u } },
     { "RSX texel A4R4G4B4", TEXEL_UNORM, GCM_TEXTURE_FORMAT_A4R4G4B4, 2u, { 4u, 4u, 4u, 4u },
-      { 8u, 4u, 0u, 12u } },
+      .shift = { 8u, 4u, 0u, 12u } },
     { "RSX texel R5G6B5", TEXEL_UNORM, GCM_TEXTURE_FORMAT_R5G6B5, 2u, { 5u, 6u, 5u, 0u },
-      { 11u, 5u, 0u, 0u } },
+      .shift = { 11u, 5u, 0u, 0u } },
     { "RSX texel A8R8G8B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u, { 8u, 8u, 8u, 8u },
-      { 16u, 8u, 0u, 24u } },
-    { "RSX texel G8B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_G8B8, 2u, { 0u, 8u, 8u, 0u }, { 0u, 8u, 0u } },
+      .shift = { 16u, 8u, 0u, 24u } },
+    { "RSX texel G8B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_G8B8, 2u, { 0u, 8u, 8u, 0u }, .shift = { 0u, 8u, 0u } },
     { "RSX texel R6G5B5", TEXEL_UNORM, GCM_TEXTURE_FORMAT_R6G5B5, 2u, { 6u, 5u, 5u, 0u },
-      { 10u, 5u, 0u, 0u } },
+      .shift = { 10u, 5u, 0u, 0u } },
     { "RSX texel R5G5B5A1", TEXEL_UNORM, GCM_TEXTURE_FORMAT_R5G6B5A1, 2u, { 5u, 5u, 5u, 1u },
-      { 11u, 6u, 1u, 0u } },
+      .shift = { 11u, 6u, 1u, 0u } },
     { "RSX texel D1R5G5B5", TEXEL_UNORM, GCM_TEXTURE_FORMAT_D1R5G5B5, 2u, { 5u, 5u, 5u, 0u },
-      { 10u, 5u, 0u, 0u } },
+      .shift = { 10u, 5u, 0u, 0u } },
     { "RSX texel D8R8G8B8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_D8R8G8B8, 4u, { 8u, 8u, 8u, 0u },
-      { 16u, 8u, 0u, 0u } },
-    { "RSX texel X16", TEXEL_UNORM, GCM_TEXTURE_FORMAT_X16, 2u, { 0u, 16u, 0u, 0u }, { 0u } },
+      .shift = { 16u, 8u, 0u, 0u } },
+    { "RSX texel X16", TEXEL_UNORM, GCM_TEXTURE_FORMAT_X16, 2u, { 0u, 16u, 0u, 0u }, .shift = { 0u } },
     { "RSX texel Y16_X16", TEXEL_UNORM, GCM_TEXTURE_FORMAT_Y16_X16, 4u, { 0u, 16u, 16u, 0u },
-      { 0u, 16u, 0u, 0u } },
+      .shift = { 0u, 0u, 16u, 0u } },
     { "RSX texel HILO8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_COMPRESSED_HILO8, 2u, { 0u, 8u, 8u, 0u },
-      { 0u, 0u, 8u, 0u } },
+      .shift = { 0u, 0u, 8u, 0u } },
     { "RSX texel HILO_S8", TEXEL_SIGNED, GCM_TEXTURE_FORMAT_COMPRESSED_HILO8_S8, 2u,
-      { 0u, 8u, 8u, 0u }, { 0u, 0u, 8u, 0u } },
+      { 0u, 8u, 8u, 0u }, .shift = { 0u, 0u, 8u, 0u } },
     { "RSX texel W16_Z16_Y16_X16_FLOAT", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_W16_Z16_Y16_X16_FLOAT, 8u,
-      { 16u, 16u, 16u, 16u }, { 48u, 32u, 16u, 0u } },
+      { 16u, 16u, 16u, 16u }, .shift = { 48u, 32u, 16u, 0u } },
     { "RSX texel Y16_X16_FLOAT", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_Y16_X16_FLOAT, 4u,
-      { 0u, 16u, 16u, 0u }, { 0u, 16u, 0u, 0u } },
+      { 0u, 16u, 16u, 0u }, .shift = { 0u, 16u, 0u, 0u } },
     { "RSX texel W32_Z32_Y32_X32_FLOAT", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_W32_Z32_Y32_X32_FLOAT, 16u,
-      { 32u, 32u, 32u, 32u }, { 96u, 64u, 32u, 0u } },
+      { 32u, 32u, 32u, 32u }, .shift = { 96u, 64u, 32u, 0u } },
     { "RSX texel X32_FLOAT", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_X32_FLOAT, 4u, { 32u, 0u, 0u, 0u },
-      { 0u } },
+      .shift = { 0u } },
     { "RSX texel DEPTH24_D8", TEXEL_UNORM, GCM_TEXTURE_FORMAT_DEPTH24_D8, 4u, { 24u, 0u, 0u, 0u },
-      { 8u, 0u, 0u, 0u } },
+      .shift = { 8u, 0u, 0u, 0u } },
     { "RSX texel DEPTH24_D8_FLOAT", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH24_D8_FLOAT, 4u,
-      { 24u, 0u, 0u, 0u }, { 8u, 0u, 0u, 0u } },
-    { "RSX texel DEPTH16", TEXEL_UNORM, GCM_TEXTURE_FORMAT_DEPTH16, 2u, { 16u, 0u, 0u, 0u }, { 0u } },
+      { 24u, 0u, 0u, 0u }, .shift = { 8u, 0u, 0u, 0u } },
+    { "RSX texel DEPTH16", TEXEL_UNORM, GCM_TEXTURE_FORMAT_DEPTH16, 2u, { 16u, 0u, 0u, 0u }, .shift = { 0u } },
     { "RSX texel DEPTH16_FLOAT", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH16_FLOAT, 2u,
-      { 16u, 0u, 0u, 0u }, { 0u } },
-    { "RSX texel DXT1", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT1, 8u, { 5u, 6u, 5u, 0u }, { 0u } },
-    { "RSX texel DXT23", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT23, 16u, { 5u, 6u, 5u, 4u }, { 0u } },
-    { "RSX texel DXT45", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT45, 16u, { 5u, 6u, 5u, 8u }, { 0u } },
+      { 16u, 0u, 0u, 0u }, .shift = { 0u } },
+    { "RSX texel DXT1", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT1, 8u, { 5u, 6u, 5u, 0u }, .shift = { 0u } },
+    { "RSX texel DXT23", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT23, 16u, { 5u, 6u, 5u, 4u }, .shift = { 0u } },
+    { "RSX texel DXT45", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT45, 16u, { 5u, 6u, 5u, 8u }, .shift = { 0u } },
     { "RSX texel A8R8G8B8, signed", TEXEL_SIGNED, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u } },
     { "RSX texel A8R8G8B8, biased", TEXEL_BIASED, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u } },
     { "RSX texel A8R8G8B8, biased by the instruction", TEXEL_TWICE, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u } },
     { "RSX texel A8R8G8B8, sRGB", TEXEL_SRGB, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u, { 8u, 8u, 8u, 8u },
-      { 16u, 8u, 0u, 24u } },
-    { "RSX texel A8R8G8B8, two blended", TEXEL_BLEND, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
+      .shift = { 16u, 8u, 0u, 24u } },
     { "RSX texel A8R8G8B8, the border", TEXEL_EDGE, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
-    { "RSX texel A8R8G8B8, a vertex program's", TEXEL_VERTEX, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
-      { 8u, 8u, 8u, 8u }, { 16u, 8u, 0u, 24u } },
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u } },
+    { "RSX texel Y16_X16, order XXXY", TEXEL_UNORM, GCM_TEXTURE_FORMAT_Y16_X16, 4u,
+      { 0u, 16u, 16u, 0u }, .shift = { 0u, 0u, 16u, 0u }, .order = 1u },
+    { "RSX texel DEPTH24_D8, less", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH24_D8, 4u,
+      { 24u, 0u, 0u, 0u }, .shift = { 8u }, .compare = GCM_TEXTURE_ZFUNC_LESS },
+    { "RSX texel DEPTH24_D8, greater or equal", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH24_D8, 4u,
+      { 24u, 0u, 0u, 0u }, .shift = { 8u }, .compare = GCM_TEXTURE_ZFUNC_GEQUAL },
+    { "RSX texel DEPTH24_D8, always", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH24_D8, 4u,
+      { 24u, 0u, 0u, 0u }, .shift = { 8u }, .compare = GCM_TEXTURE_ZFUNC_ALWAYS },
+    { "RSX texel DEPTH16, less", TEXEL_RAW, GCM_TEXTURE_FORMAT_DEPTH16, 2u, { 16u, 0u, 0u, 0u },
+      .shift = { 0u }, .compare = GCM_TEXTURE_ZFUNC_LESS },
+    { "RSX texel A8R8G8B8, signed and clamped", TEXEL_CLAMPED, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u } },
+    { "RSX texel R5G6B5, signed", TEXEL_SIGNED, GCM_TEXTURE_FORMAT_R5G6B5, 2u, { 5u, 6u, 5u, 0u },
+      .shift = { 11u, 5u, 0u, 0u } },
+    { "RSX texel R5G6B5, biased", TEXEL_BIASED, GCM_TEXTURE_FORMAT_R5G6B5, 2u, { 5u, 6u, 5u, 0u },
+      .shift = { 11u, 5u, 0u, 0u } },
+    { "RSX texel Y16_X16, signed", TEXEL_SIGNED, GCM_TEXTURE_FORMAT_Y16_X16, 4u,
+      { 0u, 16u, 16u, 0u }, .shift = { 0u, 0u, 16u, 0u } },
+    { "RSX texel Y16_X16, biased", TEXEL_BIASED, GCM_TEXTURE_FORMAT_Y16_X16, 4u,
+      { 0u, 16u, 16u, 0u }, .shift = { 0u, 0u, 16u, 0u } },
+    { "RSX texel A8R8G8B8, two blended", TEXEL_UNORM, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u }, .way = TEXEL_BLENDED },
+    { "RSX texel A8R8G8B8, signed, two blended", TEXEL_SIGNED, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u }, .way = TEXEL_BLENDED },
+    { "RSX texel A8R8G8B8, sRGB, two blended", TEXEL_SRGB, GCM_TEXTURE_FORMAT_A8R8G8B8, 4u,
+      { 8u, 8u, 8u, 8u }, .shift = { 16u, 8u, 0u, 24u }, .way = TEXEL_BLENDED },
+    { "RSX texel R5G6B5, two blended", TEXEL_UNORM, GCM_TEXTURE_FORMAT_R5G6B5, 2u,
+      { 5u, 6u, 5u, 0u }, .shift = { 11u, 5u, 0u, 0u }, .way = TEXEL_BLENDED },
+    { "RSX texel DXT1, two blended", TEXEL_BLOCK, GCM_TEXTURE_FORMAT_DXT1, 8u, { 5u, 6u, 5u, 0u },
+      .shift = { 0u }, .way = TEXEL_BLENDED },
+    { "RSX texel Y16_X16, two blended", TEXEL_UNORM, GCM_TEXTURE_FORMAT_Y16_X16, 4u,
+      { 0u, 16u, 16u, 0u }, .shift = { 0u, 0u, 16u, 0u }, .way = TEXEL_BLENDED },
+    { "RSX texel W16_Z16_Y16_X16_FLOAT, two blended", TEXEL_FLOAT,
+      GCM_TEXTURE_FORMAT_W16_Z16_Y16_X16_FLOAT, 8u, { 16u, 16u, 16u, 16u },
+      .shift = { 48u, 32u, 16u, 0u }, .way = TEXEL_BLENDED },
+};
+
+/// A vertex program's reads, the last of all and only of the two float formats: a first try with
+/// A8R8G8B8 and whole coordinates stopped the chip and left the screen black until a restart, so
+/// neither of the two is asked here.
+static const TexelCase TEXEL_VERTEX_CASES[] = {
     { "RSX texel W32_Z32_Y32_X32_FLOAT, a vertex program's", TEXEL_FLOAT,
       GCM_TEXTURE_FORMAT_W32_Z32_Y32_X32_FLOAT, 16u, { 32u, 32u, 32u, 32u },
-      { 96u, 64u, 32u, 0u } },
+      .shift = { 96u, 64u, 32u, 0u }, .way = TEXEL_OF_VERTEX },
+    { "RSX texel X32_FLOAT, a vertex program's", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_X32_FLOAT, 4u,
+      { 32u, 0u, 0u, 0u }, .shift = { 0u }, .way = TEXEL_OF_VERTEX },
 };
 
 /// The texture on unit 0, a fragment program's or (@p vertex) a vertex program's.
 static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool vertex) {
     gcmTexture texture = { 0 };
-    texture.format = (u8)(p->format | GCM_TEXTURE_FORMAT_LIN | GCM_TEXTURE_FORMAT_UNRM);
+    texture.format = (u8)(p->format | GCM_TEXTURE_FORMAT_LIN |
+                          (p->way == TEXEL_OF_VERTEX ? 0u : GCM_TEXTURE_FORMAT_UNRM));
     texture.mipmap = 1u;
     texture.dimension = GCM_TEXTURE_DIMS_2D;
     texture.cubemap = GCM_FALSE;
-    texture.remap = 0xAAE4u; /* each channel from its own place */
+    texture.remap = 0xAAE4u | (uint32_t)p->order << 16u; /* each channel from its own place */
     texture.width = LONG_TEXTURE_WIDTH;
     texture.height = TEXEL_ROWS;
     texture.depth = 1u;
@@ -1696,22 +1746,26 @@ static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool 
         rsxVertexTextureWrapMode(ctx, 0u, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE);
         return;
     }
-    const u8 filter = p->read == TEXEL_BLEND ? GCM_TEXTURE_LINEAR : GCM_TEXTURE_NEAREST;
+    const u8 filter = p->way == TEXEL_BLENDED ? GCM_TEXTURE_LINEAR : GCM_TEXTURE_NEAREST;
     const u8 wrap = p->read == TEXEL_EDGE ? GCM_TEXTURE_BORDER : GCM_TEXTURE_CLAMP_TO_EDGE;
     rsxInvalidateTextureCache(ctx, GCM_INVALIDATE_TEXTURE);
     rsxLoadTexture(ctx, 0u, &texture);
     rsxTextureControl(ctx, 0u, GCM_TRUE, 0u, 0u, GCM_TEXTURE_MAX_ANISO_1);
     rsxTextureFilter(ctx, 0u, 0u, filter, filter, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
-    if (p->read == TEXEL_SIGNED && p->format == GCM_TEXTURE_FORMAT_A8R8G8B8) {
+    const bool clamped = p->read == TEXEL_CLAMPED;
+    if ((p->read == TEXEL_SIGNED || clamped) && p->format != GCM_TEXTURE_FORMAT_COMPRESSED_HILO8_S8) {
         ((volatile u32 *)ctx->current)[-1] |= 15u << 28u; /* the filter's word: all four signed */
     }
     rsxTextureWrapMode(ctx, 0u, wrap, wrap, wrap,
                        p->read == TEXEL_BIASED ? GCM_TEXTURE_UNSIGNED_REMAP_BIASED
                                                : GCM_TEXTURE_UNSIGNED_REMAP_NORMAL,
-                       GCM_TEXTURE_ZFUNC_NEVER,
+                       p->compare,
                        p->read == TEXEL_SRGB
                            ? GCM_TEXTURE_GAMMA_R | GCM_TEXTURE_GAMMA_G | GCM_TEXTURE_GAMMA_B
                            : 0u);
+    if (clamped) {
+        ((volatile u32 *)ctx->current)[-1] |= 3u << 24u; /* the address word: what is signed is clamped */
+    }
     rsxTextureBorderColor(ctx, 0u, TEXEL_BORDER);
 }
 
@@ -1747,7 +1801,7 @@ static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase 
         0x401F9C6Cu, 0x0040000Du, 0x8106C083u, 0x6041FF80u,
         0x401F9C6Cu, 0x0640010Du, 0x8106C083u, 0x6041FF9Du,
     };
-    const bool moved = p->read == TEXEL_BLEND || p->read == TEXEL_EDGE;
+    const bool moved = p->way == TEXEL_BLENDED || p->read == TEXEL_EDGE;
     if (moved) {
         const uint32_t how = p->read == TEXEL_EDGE ? 1u : 0u;
         LongPut(m->program, 0u, MOVED[how][0]);
@@ -1772,7 +1826,7 @@ static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase 
         rsxDrawVertexBegin(ctx, GCM_TYPE_POINTS);
         for (uint32_t x = 0u; x < LONG_WIDTH; ++x) {
             const float column = (float)x + 0.5f;
-            const float from[4] = { column, 0.5f, 0.0f, 0.0f };
+            const float from[4] = { column / LONG_TEXTURE_WIDTH, 0.5f / TEXEL_ROWS, 0.0f, 0.0f };
             const float to[4] = { column / (LONG_WIDTH * 0.5f) - 1.0f,
                                   1.0f - 0.5f / (LONG_HEIGHT * 0.5f), 0.0f, 1.0f };
             rsxDrawVertex4f(ctx, 1u, from);
@@ -1786,16 +1840,17 @@ static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase 
     return LongFetch(ctx, m);
 }
 
-/// As ProbeRsxBytes, over TEXEL_CASES.
-static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool ready) {
+/// As ProbeRsxBytes, over @p cases.
+static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool ready,
+                           const TexelCase *cases, uint32_t count) {
     LongMemory own = *shared;
     const LongMemory *const m = &own;
     uint8_t *const memory = ready ? (uint8_t *)rsxMemalign(128u, TEXEL_BYTES) : nullptr;
     ready = memory != nullptr &&
             rsxAddressToOffset(memory, &own.texture_offset[GCM_LOCATION_RSX]) == 0;
     bool came = true;
-    for (uint32_t i = 0u; i < sizeof(TEXEL_CASES) / sizeof(TEXEL_CASES[0]); ++i) {
-        const TexelCase *const p = &TEXEL_CASES[i];
+    for (uint32_t i = 0u; i < count; ++i) {
+        const TexelCase *const p = &cases[i];
         if (!BeginCase(p->name, false)) {
             continue;
         }
@@ -1821,7 +1876,7 @@ static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool r
             }
         }
         __asm__ volatile("sync" ::: "memory");
-        const bool vertex = p->read == TEXEL_VERTEX || strstr(p->name, "vertex") != nullptr;
+        const bool vertex = p->way == TEXEL_OF_VERTEX;
         came = TexelDraw(ctx, m, p, vertex);
         char said[480] = "the RSX did not come to the label behind the draw";
         uint32_t wrong = LONG_WIDTH * LONG_HEIGHT * 4u;
@@ -1869,7 +1924,8 @@ static void ProbeRsxProgramLengths(void) {
                        rsxAddressToOffset(m.texture[0], &m.texture_offset[0]) == 0 &&
                        rsxAddressToOffset(m.texture[1], &m.texture_offset[1]) == 0;
     bool came = ProbeRsxBytes(ctx, &m, ready);
-    came = ProbeRsxTexels(ctx, &m, ready && came) && came;
+    came = ProbeRsxTexels(ctx, &m, ready && came, TEXEL_CASES,
+                          sizeof(TEXEL_CASES) / sizeof(TEXEL_CASES[0])) && came;
     if (ready && came) {
         for (uint32_t y = 0u; y < LONG_HEIGHT; ++y) {
             for (uint32_t x = 0u; x < LONG_TEXTURE_WIDTH; ++x) {
@@ -1889,6 +1945,8 @@ static void ProbeRsxProgramLengths(void) {
                             : "the RSX did not come back from the program before this one");
         }
     }
+    came = ProbeRsxTexels(ctx, &m, ready && came, TEXEL_VERTEX_CASES,
+                          sizeof(TEXEL_VERTEX_CASES) / sizeof(TEXEL_VERTEX_CASES[0])) && came;
     /* A chip that never came back may still write there: its memory stays its own */
     if (came) {
         rsxFree(m.texture[GCM_LOCATION_RSX]);

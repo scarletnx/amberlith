@@ -222,7 +222,8 @@ wait:
   only when a byte has two of them in one picture.
 - the same for the other texture formats (`RSX texel ...`): how many numbers are the float nearest to what the
   texel's code means, the half nearest to it or the half below, and the rest bit by bit; also signed and
-  biased channels, sRGB, two texels blended, the border and a vertex program's read.
+  biased channels, sRGB, two texels blended, the border, a depth format's comparison and a vertex
+  program's read of the two float formats (the chip did not come back from one of A8R8G8B8, which is not asked).
 
 A mode file containing `quick pace` runs `cellcost` alone in under a second so users can capture
 calibration data without waiting for the software reference suite; `notime` skips every timed case
