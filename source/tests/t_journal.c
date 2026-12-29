@@ -2518,6 +2518,10 @@ static void CostSpyBeforeBench(void) {
     g_cost_spy.before_bench_pos = g_cost_spy.count;
 }
 
+static bool CostSpyIsCost(const RunnerStep *step) {
+    return strcmp(step->name, "cellcost") == 0 || strcmp(step->name, "libc") == 0;
+}
+
 static const RunnerStep COST_TEST_STEPS[] = {
     { "selfcheck", CostSpySelfcheck, 0u, false, false },
     { "support", CostSpySupport, 0u, false, false },
@@ -2596,6 +2600,30 @@ static void CheckCostCleanRoomAndBoth(const char *scratch) {
                (unsigned)g_cost_spy.count, g_cost_spy.count > 0u ? g_cost_spy.log[0] : "",
                (unsigned)g_cost_spy.before_bench_pos, (unsigned)cost_runs,
                (unsigned)g_cost_spy.progress_calls, (int)gone);
+
+    // C. A family named beside costonly keeps that family's probes, whatever family they are of.
+    memset(&g_cost_spy, 0, sizeof(g_cost_spy));
+    RunnerFrontend two_families = frontend;
+    two_families.is_cost_step = CostSpyIsCost;
+    const RunMode named = ModeFromText("quick costonly libc nojournal");
+    (void)RunnerInit(&runner, &two_families);
+    const uint32_t named_steps =
+        RunnerCountSteps(&two_families, &named, RunnerFamilies(&runner, &named));
+    RunnerStepsForMode(&runner, &named, RunnerFamilies(&runner, &named), false, CostSpyProgress,
+                       CostSpyBeforeBench);
+    const bool named_alone = named_steps == 1u && g_cost_spy.count == 1u &&
+                             strcmp(g_cost_spy.log[0], "libc") == 0;
+    memset(&g_cost_spy, 0, sizeof(g_cost_spy));
+    (void)RunnerInit(&runner, &two_families);
+    RunnerStepsForMode(&runner, &only, RunnerFamilies(&runner, &only), false, CostSpyProgress,
+                       CostSpyBeforeBench);
+    const bool unnamed_all = g_cost_spy.count == 2u && strcmp(g_cost_spy.log[0], "libc") == 0 &&
+                             strcmp(g_cost_spy.log[1], "cellcost") == 0;
+    CHECK_TRUE(SUITE, "costonly beside a family's name runs that family's cost probes alone",
+               CHECK_NONE, named_alone && unnamed_all && rmdir(root) == 0,
+               "named: %u steps counted, libc alone %d; unnamed: %u ran, both %d",
+               (unsigned)named_steps, (int)named_alone, (unsigned)g_cost_spy.count,
+               (int)unnamed_all);
 }
 #endif
 

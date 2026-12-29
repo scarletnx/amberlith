@@ -111,6 +111,7 @@ extern "C" {
 ///   costonly  clean-room hardware cost-probe mode: runs only hardware cost probe steps (skipping
 ///             selfcheck, support, reference, audio, demos and all non-cost suites) with the
 ///             screen quiesced during measurement so nothing pollutes caches, timers or thermals.
+///             Beside a family's name, that family's probes alone.
 ///   costboth  runs clean-room hardware cost probes first while cold and unpolluted, flushes
 ///             their output, and then runs the conformance and benchmark suites.
 ///

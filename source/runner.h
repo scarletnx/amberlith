@@ -167,8 +167,9 @@ uint32_t RunnerCountSteps(const RunnerFrontend *frontend, const RunMode *mode, u
 uint32_t RunnerCountNonCostSteps(const RunnerFrontend *frontend, uint32_t families);
 
 /// Runs ONLY hardware cost probe steps in clean-room isolation (skipping selfcheck, support,
-/// reference, audio, demos, and all non-cost suites) with no progress redraw callback.
-void RunnerStepsCostOnly(Runner *runner, bool timing);
+/// reference, audio, demos, and all non-cost suites) with no progress redraw callback: those of the
+/// families @p named, or every one when it is nought.
+void RunnerStepsCostOnly(Runner *runner, uint32_t named, bool timing);
 
 /// Runs steps according to @p mode:
 /// - `cost_only`: clean-room cost probes only (screen quiet, no progress callback);
