@@ -194,6 +194,13 @@ struct _gcmCtxData *Ps3ScreenRsxContext(void) {
     return g_ps3_screen.context;
 }
 
+void *Ps3ScreenRsxMain(uint32_t bytes) {
+    if (g_ps3_screen.context == nullptr || bytes > IO_BYTES - COMMAND_BYTES) {
+        return nullptr;
+    }
+    return (uint8_t *)g_ps3_screen.io + COMMAND_BYTES;
+}
+
 uint16_t Ps3ScreenRefresh(void) {
     videoState state = {};
     return videoGetState(0, 0, &state) == 0 ? state.displayMode.refreshRates : 0u;

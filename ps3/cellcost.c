@@ -900,6 +900,336 @@ static void ProbeRsxCopyAndGddr3Readback(void) {
                        NsToUs(med_copy));
 }
 
+/* ---- fragment programs by their length ----
+ *
+ * How many instructions a fragment program may have, and what each costs. R0 starts as the pixel's
+ * place (WPOS: x and y at the pixel's middle, w one) and every further instruction adds the place
+ * once more, so a pixel holds as many times its place as instructions ran, and its fourth number is
+ * that count: a chip that stops early says where. Each sum is a whole number of halves below 2^20,
+ * exact in a float. A program with texture reads spends two instructions on each, the read and the
+ * sum of what it gave, a texel of ones and noughts.
+ *
+ * The instruction's fields are [Mesa 24.0.0] src/gallium/drivers/nouveau/nv30/nvfx_shader.h's
+ * (NVFX_FP_OP_*, NVFX_FP_REG_*), and that driver gives a fragment program 4096 instructions
+ * (nv30_screen.c, PIPE_SHADER_CAP_MAX_INSTRUCTIONS): no length here is above it. */
+constexpr uint32_t LONG_WIDTH = 240u;
+constexpr uint32_t LONG_HEIGHT = 160u;
+constexpr uint32_t LONG_TEXTURE_WIDTH = 256u;
+constexpr uint32_t LONG_SLOTS_MAX = 4000u;
+constexpr uint32_t LONG_TARGET_BYTES = LONG_WIDTH * LONG_HEIGHT * 16u;
+constexpr uint32_t LONG_TEXTURE_BYTES = LONG_TEXTURE_WIDTH * LONG_HEIGHT * 4u;
+
+/// The one vertex instruction, the last too: the position handed on (MOV o[HPOS], v[0]).
+static const uint32_t LONG_VERTEX_UCODE[4] = { 0x401F9C6Cu, 0x0040000Du, 0x8106C083u, 0x6041FF81u };
+
+typedef struct {
+    uint32_t slots;
+    uint32_t reads;
+    uint32_t location;
+    const char *metric;
+    const char *name;
+} LongProgram;
+
+static const LongProgram LONG_PROGRAMS[] = {
+    { 1u, 0u, GCM_LOCATION_RSX, "rsx_fp_1", "RSX fragment program of 1 instruction" },
+    { 680u, 0u, GCM_LOCATION_RSX, "rsx_fp_680", "RSX fragment program of 680 instructions" },
+    { 680u, 17u, GCM_LOCATION_RSX, "rsx_fp_680_tex17_local",
+      "RSX fragment program of 680 instructions, 17 of them reads of its own memory" },
+    { 680u, 17u, GCM_LOCATION_CELL, "rsx_fp_680_tex17_main",
+      "RSX fragment program of 680 instructions, 17 of them reads of main memory" },
+    { 1100u, 0u, GCM_LOCATION_RSX, "rsx_fp_1100", "RSX fragment program of 1100 instructions" },
+    { 2100u, 0u, GCM_LOCATION_RSX, "rsx_fp_2100", "RSX fragment program of 2100 instructions" },
+    { 4000u, 0u, GCM_LOCATION_RSX, "rsx_fp_4000", "RSX fragment program of 4000 instructions" },
+};
+
+typedef struct {
+    float *target;
+    float *drawn; /* the target as the RSX copied it to main memory */
+    uint32_t *depth;
+    uint32_t *program;
+    uint32_t *texture[2]; /* by GCM_LOCATION_* */
+    u32 target_offset;
+    u32 drawn_offset;
+    u32 depth_offset;
+    u32 program_offset;
+    u32 texture_offset[2];
+} LongMemory;
+
+/// Texel @p x, @p y: each byte all ones or nought, by one bit of a small mix of the two.
+static uint32_t LongTexel(uint32_t x, uint32_t y) {
+    const uint32_t mix = x * 7u + y * 13u + (x >> 3u) * y;
+    return ((mix & 1u) != 0u ? 0xFF000000u : 0u) | ((mix & 2u) != 0u ? 0x00FF0000u : 0u) |
+           ((mix & 4u) != 0u ? 0x0000FF00u : 0u) | ((mix & 8u) != 0u ? 0x000000FFu : 0u);
+}
+
+/// One instruction into the program at @p slot: the RSX reads each word with its halves the other
+/// way round.
+static void LongPut(volatile uint32_t *program, uint32_t slot, const uint32_t words[4]) {
+    for (uint32_t i = 0u; i < 4u; ++i) {
+        program[slot * 4u + i] = (words[i] << 16u) | (words[i] >> 16u);
+    }
+}
+
+static void LongWriteProgram(volatile uint32_t *program, const LongProgram *p) {
+    constexpr uint32_t END = 1u;
+    constexpr uint32_t TO_R1 = 1u << 1u;
+    constexpr uint32_t ALL = 15u << 9u;      /* writes x, y, z and w */
+    constexpr uint32_t MOV = 0x01u << 24u;
+    constexpr uint32_t ADD = 0x03u << 24u;
+    constexpr uint32_t TEX = 0x17u << 24u;   /* of unit 0 */
+    constexpr uint32_t ALWAYS = (7u << 18u) | (0xE4u << 21u);
+    constexpr uint32_t R0 = 0xE4u << 9u;     /* a source: x, y, z, w of a register */
+    constexpr uint32_t R1 = R0 | (1u << 2u);
+    constexpr uint32_t PLACE = R0 | 1u;      /* of the input the instruction names: 0, WPOS */
+    static const uint32_t FIRST[4] = { MOV | ALL, ALWAYS | PLACE, R0, R0 };
+    static const uint32_t PLACE_MORE[4] = { ADD | ALL, ALWAYS | R0, PLACE, R0 };
+    static const uint32_t READ[4] = { TEX | ALL | TO_R1, ALWAYS | PLACE, R0, R0 };
+    static const uint32_t READ_MORE[4] = { ADD | ALL, ALWAYS | R0, R1, R0 };
+    const uint32_t each = p->reads != 0u ? p->slots / p->reads : 0u;
+    for (uint32_t i = 0u; i < p->slots; ++i) {
+        const uint32_t in_turn = each != 0u && i / each < p->reads ? i % each : 0u;
+        const uint32_t *const from = i == 0u          ? FIRST
+                                     : in_turn == 1u ? READ
+                                     : in_turn == 2u ? READ_MORE
+                                                     : PLACE_MORE;
+        uint32_t words[4] = { from[0], from[1], from[2], from[3] };
+        if (i + 1u == p->slots) {
+            words[0] |= END;
+        }
+        LongPut(program, i, words);
+    }
+    __asm__ volatile("sync" ::: "memory");
+}
+
+/// The state of every draw here: a target of four floats, one triangle over all of it.
+static void LongState(gcmContextData *ctx, const LongMemory *m) {
+    gcmSurface surf = { 0 };
+    surf.colorFormat = GCM_SURFACE_F_W32Z32Y32X32;
+    surf.colorTarget = GCM_SURFACE_TARGET_0;
+    for (uint32_t i = 0u; i < 4u; ++i) {
+        surf.colorLocation[i] = GCM_LOCATION_RSX;
+        surf.colorOffset[i] = m->target_offset;
+        surf.colorPitch[i] = 64u;
+    }
+    surf.colorPitch[0] = LONG_WIDTH * 16u;
+    surf.depthFormat = GCM_SURFACE_ZETA_Z24S8;
+    surf.depthLocation = GCM_LOCATION_RSX;
+    surf.depthOffset = m->depth_offset;
+    surf.depthPitch = LONG_WIDTH * 4u;
+    surf.type = GCM_SURFACE_TYPE_LINEAR;
+    surf.antiAlias = GCM_SURFACE_CENTER_1;
+    surf.width = LONG_WIDTH;
+    surf.height = LONG_HEIGHT;
+    rsxSetSurface(ctx, &surf);
+
+    const float scale[4] = { LONG_WIDTH * 0.5f, LONG_HEIGHT * -0.5f, 0.5f, 0.0f };
+    const float offset[4] = { LONG_WIDTH * 0.5f, LONG_HEIGHT * 0.5f, 0.5f, 0.0f };
+    rsxSetViewport(ctx, 0u, 0u, LONG_WIDTH, LONG_HEIGHT, 0.0f, 1.0f, scale, offset);
+    for (uint8_t i = 0u; i < 8u; ++i) {
+        rsxSetViewportClip(ctx, i, LONG_WIDTH, LONG_HEIGHT);
+    }
+    rsxSetScissor(ctx, 0u, 0u, LONG_WIDTH, LONG_HEIGHT);
+    rsxSetColorMask(ctx,
+                    GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B | GCM_COLOR_MASK_A);
+    rsxSetColorMaskMrt(ctx, 0u);
+    rsxSetDepthTestEnable(ctx, GCM_FALSE);
+    rsxSetDepthWriteEnable(ctx, GCM_FALSE);
+    rsxSetBlendEnable(ctx, GCM_FALSE);
+    rsxSetAlphaTestEnable(ctx, GCM_FALSE);
+    rsxSetLogicOpEnable(ctx, GCM_FALSE);
+    rsxSetCullFaceEnable(ctx, GCM_FALSE);
+    rsxSetDitherEnable(ctx, GCM_FALSE);
+    rsxSetUserClipPlaneControl(ctx, 0u, 0u, 0u, 0u, 0u, 0u);
+    rsxSetZMinMaxControl(ctx, 0u, 1u, 0u);
+
+    const rsxVertexProgram vertex = { .num_regs = 1u, .num_attr = 1u, .num_insn = 1u, .input_mask = 1u };
+    rsxLoadVertexProgramBlock(ctx, &vertex, LONG_VERTEX_UCODE);
+}
+
+static void LongDraw(gcmContextData *ctx, const LongMemory *m, const LongProgram *p) {
+    if (p->reads != 0u) {
+        gcmTexture texture = { 0 };
+        texture.format = GCM_TEXTURE_FORMAT_A8R8G8B8 | GCM_TEXTURE_FORMAT_LIN | GCM_TEXTURE_FORMAT_UNRM;
+        texture.mipmap = 1u;
+        texture.dimension = GCM_TEXTURE_DIMS_2D;
+        texture.cubemap = GCM_FALSE;
+        texture.remap = (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_B_SHIFT) |
+                        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_G_SHIFT) |
+                        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_R_SHIFT) |
+                        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_A_SHIFT) |
+                        (GCM_TEXTURE_REMAP_COLOR_B << GCM_TEXTURE_REMAP_COLOR_B_SHIFT) |
+                        (GCM_TEXTURE_REMAP_COLOR_G << GCM_TEXTURE_REMAP_COLOR_G_SHIFT) |
+                        (GCM_TEXTURE_REMAP_COLOR_R << GCM_TEXTURE_REMAP_COLOR_R_SHIFT) |
+                        (GCM_TEXTURE_REMAP_COLOR_A << GCM_TEXTURE_REMAP_COLOR_A_SHIFT);
+        texture.width = LONG_TEXTURE_WIDTH;
+        texture.height = LONG_HEIGHT;
+        texture.depth = 1u;
+        texture.location = (u8)p->location;
+        texture.pitch = LONG_TEXTURE_WIDTH * 4u;
+        texture.offset = m->texture_offset[p->location];
+        rsxInvalidateTextureCache(ctx, GCM_INVALIDATE_TEXTURE);
+        rsxLoadTexture(ctx, 0u, &texture);
+        rsxTextureControl(ctx, 0u, GCM_TRUE, 0u, 0u, GCM_TEXTURE_MAX_ANISO_1);
+        rsxTextureFilter(ctx, 0u, 0u, GCM_TEXTURE_NEAREST, GCM_TEXTURE_NEAREST,
+                         GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+        rsxTextureWrapMode(ctx, 0u, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE,
+                           GCM_TEXTURE_CLAMP_TO_EDGE, 0u, GCM_TEXTURE_ZFUNC_LESS, 0u);
+    } else {
+        rsxTextureControl(ctx, 0u, GCM_FALSE, 0u, 0u, GCM_TEXTURE_MAX_ANISO_1);
+    }
+    /* The colour is R0 whole, not its half (bit 6) */
+    const rsxFragmentProgram fragment = { .num_regs = 2u, .fp_control = 1u << 6u };
+    rsxLoadFragmentProgramLocation(ctx, &fragment, m->program_offset, GCM_LOCATION_RSX);
+
+    static const float CORNERS[3][4] = {
+        { -1.0f, 1.0f, 0.0f, 1.0f }, { 3.0f, 1.0f, 0.0f, 1.0f }, { -1.0f, -3.0f, 0.0f, 1.0f }
+    };
+    rsxDrawVertexBegin(ctx, GCM_TYPE_TRIANGLES);
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        rsxDrawVertex4f(ctx, 0u, CORNERS[i]);
+    }
+    rsxDrawVertexEnd(ctx);
+}
+
+/// How many pixels are not what @p p gives, and the first of them into @p detail. The rows may run
+/// from the top or from the bottom, which the first pixel says and all the others have to follow.
+static uint32_t LongJudge(const LongMemory *m, const LongProgram *p, char *detail, size_t room) {
+    const volatile float *const drawn = m->drawn;
+    const float times = (float)(p->slots - 2u * p->reads);
+    const bool from_top = drawn[1] < times;
+    uint32_t wrong = 0u;
+    for (uint32_t y = 0u; y < LONG_HEIGHT; ++y) {
+        const uint32_t row = from_top ? y : LONG_HEIGHT - 1u - y;
+        for (uint32_t x = 0u; x < LONG_WIDTH; ++x) {
+            const uint32_t texel = p->reads != 0u ? LongTexel(x, row) : 0u;
+            const float reads = (float)p->reads;
+            const float expect[3] = {
+                times * ((float)x + 0.5f) + ((texel & 0x00FF0000u) != 0u ? reads : 0.0f),
+                times * ((float)row + 0.5f) + ((texel & 0x0000FF00u) != 0u ? reads : 0.0f),
+                times + ((texel & 0xFF000000u) != 0u ? reads : 0.0f),
+            };
+            const volatile float *const at = &drawn[(y * LONG_WIDTH + x) * 4u];
+            const float had[3] = { at[0], at[1], at[3] };
+            if (had[0] == expect[0] && had[1] == expect[1] && had[2] == expect[2]) {
+                continue;
+            }
+            if (wrong++ == 0u) {
+                snprintf(detail, room,
+                         "pixel %u,%u is %.1f %.1f %.1f, not %.1f %.1f %.1f (the third counts "
+                         "the instructions that ran)",
+                         (unsigned)x, (unsigned)y, (double)had[0], (double)had[1], (double)had[2],
+                         (double)expect[0], (double)expect[1], (double)expect[2]);
+            }
+        }
+    }
+    return wrong;
+}
+
+/// One program: drawn COST_RUNS times over a target filled anew, then copied to main memory by the
+/// RSX, outside the time, and judged there. False when the RSX did not come to a label, after which
+/// nothing more is given to it.
+static bool ProbeRsxProgram(gcmContextData *ctx, const LongMemory *m, const LongProgram *p) {
+    if (!BeginCase(p->name, false)) {
+        return true;
+    }
+    LongWriteProgram(m->program, p);
+    volatile uint32_t *const target = (volatile uint32_t *)m->target;
+    volatile uint32_t *const drawn = (volatile uint32_t *)m->drawn;
+    for (uint32_t i = 0u; i < LONG_TARGET_BYTES / 4u; ++i) {
+        target[i] = 0xDEADBEEFu;
+        drawn[i] = 0xFEEDBEEFu;
+    }
+    __asm__ volatile("sync" ::: "memory");
+    volatile u32 *const label = gcmGetLabelAddress(COST_RSX_LABEL_IDX);
+    double ns[COST_RUNS] = { 0 };
+    bool came = true;
+    for (uint32_t r = 0u; r < COST_RUNS && came; ++r) {
+        LongState(ctx, m);
+        LongDraw(ctx, m, p);
+        const u32 value = ++g_cellcost.rsx_label_val;
+        rsxSetWriteBackendLabel(ctx, COST_RSX_LABEL_IDX, value);
+        const uint64_t before = NowTicks();
+        rsxFlushBuffer(ctx);
+        came = WaitRsxLabel(label, value);
+        ns[r] = TicksToNs((double)(NowTicks() - before));
+    }
+    if (came) {
+        rsxSetTransferDataMode(ctx, GCM_TRANSFER_LOCAL_TO_MAIN);
+        rsxSetTransferDataFormat(ctx, LONG_WIDTH * 16, LONG_WIDTH * 16, LONG_WIDTH * 16u,
+                                 LONG_HEIGHT, 1u, 1u);
+        rsxSetTransferDataOffset(ctx, m->drawn_offset, m->target_offset);
+        const u32 value = ++g_cellcost.rsx_label_val;
+        rsxSetWriteBackendLabel(ctx, COST_RSX_LABEL_IDX, value);
+        rsxFlushBuffer(ctx);
+        came = WaitRsxLabel(label, value);
+    }
+    char why[200] = "the RSX did not come to the label behind the draw";
+    const uint32_t wrong = came ? LongJudge(m, p, why, sizeof(why)) : LONG_WIDTH * LONG_HEIGHT;
+    const double median = Median5(ns);
+    RecordMetric("rsx", p->metric, "ns", p->slots * 16u, ns, median, 0.0, false, 0u, wrong == 0u);
+    ReportNote("cellcost: %s, %u x %u pixels: %s, %u pixels differ, %.1f us", p->name,
+               (unsigned)LONG_WIDTH, (unsigned)LONG_HEIGHT, wrong == 0u ? "equal" : "NOT equal",
+               (unsigned)wrong, median / 1000.0);
+    char detail[320];
+    snprintf(detail, sizeof(detail), "%u of %u pixels differ, %.1f us: %s", (unsigned)wrong,
+             (unsigned)(LONG_WIDTH * LONG_HEIGHT), median / 1000.0, why);
+    ReportCaseTimeFrom(SUITE, p->name, CHECK_EXACT, REPORT_FROM_SPEC, wrong == 0u, detail,
+                       NsToUs(median));
+    return came;
+}
+
+static void ProbeRsxProgramLengths(void) {
+    constexpr uint32_t COUNT = sizeof(LONG_PROGRAMS) / sizeof(LONG_PROGRAMS[0]);
+    gcmContextData *const ctx = g_cellcost.timing ? Ps3ScreenRsxContext() : nullptr;
+    LongMemory m = { 0 };
+    if (ctx != nullptr) {
+        m.target = (float *)rsxMemalign(64u, LONG_TARGET_BYTES);
+        m.depth = (uint32_t *)rsxMemalign(64u, LONG_WIDTH * LONG_HEIGHT * 4u);
+        m.program = (uint32_t *)rsxMemalign(64u, LONG_SLOTS_MAX * 16u);
+        m.texture[GCM_LOCATION_RSX] = (uint32_t *)rsxMemalign(64u, LONG_TEXTURE_BYTES);
+        m.texture[GCM_LOCATION_CELL] =
+            (uint32_t *)Ps3ScreenRsxMain(LONG_TEXTURE_BYTES + LONG_TARGET_BYTES);
+        if (m.texture[GCM_LOCATION_CELL] != nullptr) {
+            m.drawn = (float *)(m.texture[GCM_LOCATION_CELL] + LONG_TEXTURE_BYTES / 4u);
+        }
+    }
+    const bool ready = m.target != nullptr && m.depth != nullptr && m.program != nullptr &&
+                       m.texture[0] != nullptr && m.texture[1] != nullptr &&
+                       rsxAddressToOffset(m.target, &m.target_offset) == 0 &&
+                       rsxAddressToOffset(m.drawn, &m.drawn_offset) == 0 &&
+                       rsxAddressToOffset(m.depth, &m.depth_offset) == 0 &&
+                       rsxAddressToOffset(m.program, &m.program_offset) == 0 &&
+                       rsxAddressToOffset(m.texture[0], &m.texture_offset[0]) == 0 &&
+                       rsxAddressToOffset(m.texture[1], &m.texture_offset[1]) == 0;
+    if (ready) {
+        for (uint32_t y = 0u; y < LONG_HEIGHT; ++y) {
+            for (uint32_t x = 0u; x < LONG_TEXTURE_WIDTH; ++x) {
+                const uint32_t at = y * LONG_TEXTURE_WIDTH + x;
+                ((volatile uint32_t *)m.texture[0])[at] = LongTexel(x, y);
+                ((volatile uint32_t *)m.texture[1])[at] = LongTexel(x, y);
+            }
+        }
+        __asm__ volatile("sync" ::: "memory");
+    }
+    bool came = true;
+    for (uint32_t i = 0u; i < COUNT; ++i) {
+        if (ready && came) {
+            came = ProbeRsxProgram(ctx, &m, &LONG_PROGRAMS[i]);
+        } else if (BeginCase(LONG_PROGRAMS[i].name, false)) {
+            ReportSkip(SUITE, LONG_PROGRAMS[i].name, REPORT_REASON_UNAVAILABLE,
+                       came ? "no RSX context, or no memory of the RSX's for the draws"
+                            : "the RSX did not come back from the program before this one");
+        }
+    }
+    /* A chip that never came back may still write there: its memory stays its own */
+    if (came) {
+        rsxFree(m.texture[GCM_LOCATION_RSX]);
+        rsxFree(m.program);
+        rsxFree(m.depth);
+        rsxFree(m.target);
+    }
+}
+
 static void ExportFiles(void) {
     if (!g_cellcost.timing || g_cellcost.run_dir[0] == '\0' ||
         g_cellcost.profile.metric_count == 0u) {
@@ -952,6 +1282,7 @@ void RunPs3CellCost(void) {
     ProbeSixSpeStreaming2M();
     SpuStopGroup();
     ProbeRsxCopyAndGddr3Readback();
+    ProbeRsxProgramLengths();
     ExportFiles();
 
     free(g_cellcost.arena);

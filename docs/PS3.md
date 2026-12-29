@@ -208,7 +208,14 @@ wait:
 - 1x SPE 16 KiB single-MFC DMA round-trip and 64 KiB SIMD SAXPY vs PPU VMX;
 - 6x SPE 2 MiB double-buffered 64 KiB ping-pong XDR streaming vs PPU VMX (L2-thrashing baseline);
 - RSX NV0039 64 KiB local-to-local copy and 256x256 clear vs direct uncached PPU 64 KiB GDDR3
-  readback and writeback.
+  readback and writeback;
+- RSX fragment programs of 1, 680, 1,100, 2,100 and 4,000 instructions over 240x160 pixels, the
+  680 also with 17 texture reads from local and from main memory (`rsx_fp_*`). Each instruction adds
+  the pixel's place to one register, so the picture counts the instructions that ran; the RSX copies
+  it to main memory, where the PPU judges it, and a note says equal or not beside the time. No public
+  source measures the chip's own limit, only what drivers allow (Mesa's nv30: 4,096), so a wrong or
+  unfinished picture is a fact to write down. The longest runs last, and nothing more is given to the
+  chip after one that does not end.
 
 A mode file containing `quick pace` runs `cellcost` alone in under a second so users can capture
 calibration data without waiting for the software reference suite; `notime` skips every timed case

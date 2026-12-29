@@ -15,5 +15,6 @@ void Ps3CellCostConfigure(const char *run_directory, bool timing);
 ///   3. 1x SPE 16 KiB MFC DMA and 64 KiB SIMD SAXPY vs PPU VMX
 ///   4. 6x SPE 2 MiB double-buffered XDR streaming vs PPU VMX L2-thrashing baseline
 ///   5. RSX NV0039 64 KiB local-to-local copy + clear vs uncached PPU 64 KiB GDDR3 readback
+///   6. RSX fragment programs of 1 to 4000 instructions: whether all of them ran, and their time
 /// Every SPU and RSX poll loop has a bounded `mftb` timeout guard.
 void RunPs3CellCost(void);

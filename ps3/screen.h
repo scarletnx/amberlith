@@ -27,6 +27,10 @@ bool Ps3ScreenUp(void);
 /// display is already up, or initialising RSX alone for headless suites). Returns nullptr on failure.
 struct _gcmCtxData *Ps3ScreenRsxContext(void);
 
+/// @p bytes of the main memory the RSX was given, behind its command buffer, for what it reads and
+/// writes there; nullptr without a context or when they are more than there is. One caller at a time.
+void *Ps3ScreenRsxMain(uint32_t bytes);
+
 /// The refresh of the mode the video output is in, one of PSL1GHT's VIDEO_REFRESH_* bits, asked of
 /// videoGetState; nought when the state cannot be read.
 uint16_t Ps3ScreenRefresh(void);
