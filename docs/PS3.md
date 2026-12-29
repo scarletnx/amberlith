@@ -224,6 +224,9 @@ On a host machine, `tools/xspe-cost-export.py` converts any Amberlith `report.js
 `cellcost`, Android `adreno`/`mali`, or `pace-*`) into the same drop-in `xspe-cost-<slug>.lisp` and
 `cost_profile.json` pair.
 
+The **rsxfifo** suite ([Graphics](families/Graphics.md#rsxfifo)) is the other probe: how far ahead of its commands the
+RSX reads a list. `quick costonly` runs both, `quick costonly graphics` rsxfifo alone.
+
 ### Its disc
 
 ```sh
