@@ -39,8 +39,8 @@ static void RunSupportSteps(void) {
     RunSupportSettle();
 }
 
-static bool IsCellCostStep(const RunnerStep *step) {
-    return strcmp(step->name, "cellcost") == 0;
+static bool IsCostStep(const RunnerStep *step) {
+    return strcmp(step->name, "cellcost") == 0 || strcmp(step->name, "rsxfifo") == 0;
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, then the clocks
@@ -90,7 +90,7 @@ static struct {
         .asked = 0u,
         // The PPU's two hardware threads, which lv2 runs a program's threads on at once
         .cores = 2u,
-        .is_cost_step = IsCellCostStep,
+        .is_cost_step = IsCostStep,
     },
 };
 

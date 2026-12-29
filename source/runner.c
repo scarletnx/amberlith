@@ -347,6 +347,12 @@ bool RunnerStepIsCost(const RunnerFrontend *frontend, const RunnerStep *step) {
     return step->family == MODE_FAMILY_PACE;
 }
 
+/// Whether @p step is a cost probe that a `costonly` run of the families @p named runs: all of them
+/// when it names none.
+static bool CostStepRuns(const RunnerFrontend *frontend, const RunnerStep *step, uint32_t named) {
+    return RunnerStepIsCost(frontend, step) && (named == 0u || StepRuns(step, named));
+}
+
 bool RunnerHasCostSteps(const RunnerFrontend *frontend) {
     if (frontend == NULL || frontend->steps == NULL) {
         return false;
@@ -381,7 +387,7 @@ uint32_t RunnerCountSteps(const RunnerFrontend *frontend, const RunMode *mode, u
     for (size_t i = 0; i < frontend->step_count; ++i) {
         const RunnerStep *const step = &frontend->steps[i];
         if (mode != NULL && mode->cost_only) {
-            count += RunnerStepIsCost(frontend, step) ? 1u : 0u;
+            count += CostStepRuns(frontend, step, mode->families_named) ? 1u : 0u;
         } else if (mode != NULL && mode->cost_both) {
             count += (RunnerStepIsCost(frontend, step) || StepRuns(step, families)) ? 1u : 0u;
         } else {
@@ -624,7 +630,7 @@ void RunnerSteps(Runner *runner, uint32_t families, bool timing, RunnerProgress 
     SayLeftOut();
 }
 
-void RunnerStepsCostOnly(Runner *runner, bool timing) {
+void RunnerStepsCostOnly(Runner *runner, uint32_t named, bool timing) {
     const RunnerFrontend *const frontend = runner->frontend;
     const JournalPlan *const plan = &runner->plan;
     const JournalState *const journal = &runner->journal;
@@ -632,7 +638,7 @@ void RunnerStepsCostOnly(Runner *runner, bool timing) {
     uint32_t step_number = 0;
     for (size_t i = 0; i < frontend->step_count; ++i) {
         const RunnerStep *const step = &frontend->steps[i];
-        if (!RunnerStepIsCost(frontend, step)) {
+        if (!CostStepRuns(frontend, step, named)) {
             continue;
         }
         ++step_number;
@@ -648,7 +654,8 @@ void RunnerStepsCostOnly(Runner *runner, bool timing) {
         }
     }
     if (step_number == 0u) {
-        ReportNote("costonly: this target has no hardware cost probe steps registered yet");
+        ReportNote("costonly: this target has no hardware cost probe steps registered yet%s",
+                   named != 0u ? " in the families the mode file names" : "");
     }
     SayLeftOut();
 }
@@ -656,13 +663,13 @@ void RunnerStepsCostOnly(Runner *runner, bool timing) {
 void RunnerStepsForMode(Runner *runner, const RunMode *mode, uint32_t families, bool timing,
                         RunnerProgress progress, void (*before_benchmarks)(void)) {
     if (mode != NULL && mode->cost_only) {
-        RunnerStepsCostOnly(runner, timing);
+        RunnerStepsCostOnly(runner, mode->families_named, timing);
         return;
     }
     if (mode != NULL && mode->cost_both) {
         // Phase 1: clean-room hardware cost probes FIRST while cold and unpolluted, with the
         // display completely quiet.
-        RunnerStepsCostOnly(runner, timing);
+        RunnerStepsCostOnly(runner, 0u, timing);
         if (ReportCancelled()) {
             return;
         }
