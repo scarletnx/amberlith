@@ -1125,6 +1125,29 @@ static uint32_t LongJudge(const LongMemory *m, const LongProgram *p, char *detai
     return wrong;
 }
 
+/// The target and its copy filled with what no program here gives.
+static void LongFill(const LongMemory *m) {
+    volatile uint32_t *const target = (volatile uint32_t *)m->target;
+    volatile uint32_t *const drawn = (volatile uint32_t *)m->drawn;
+    for (uint32_t i = 0u; i < LONG_TARGET_BYTES / 4u; ++i) {
+        target[i] = 0xDEADBEEFu;
+        drawn[i] = 0xFEEDBEEFu;
+    }
+    __asm__ volatile("sync" ::: "memory");
+}
+
+/// The target copied to main memory by the RSX; false when it did not come to the label behind.
+static bool LongFetch(gcmContextData *ctx, const LongMemory *m) {
+    rsxSetTransferDataMode(ctx, GCM_TRANSFER_LOCAL_TO_MAIN);
+    rsxSetTransferDataFormat(ctx, LONG_WIDTH * 16, LONG_WIDTH * 16, LONG_WIDTH * 16u, LONG_HEIGHT,
+                             1u, 1u);
+    rsxSetTransferDataOffset(ctx, m->drawn_offset, m->target_offset);
+    const u32 value = ++g_cellcost.rsx_label_val;
+    rsxSetWriteBackendLabel(ctx, COST_RSX_LABEL_IDX, value);
+    rsxFlushBuffer(ctx);
+    return WaitRsxLabel(gcmGetLabelAddress(COST_RSX_LABEL_IDX), value);
+}
+
 /// One program: drawn COST_RUNS times over a target filled anew, then copied to main memory by the
 /// RSX, outside the time, and judged there. False when the RSX did not come to a label, after which
 /// nothing more is given to it.
@@ -1133,13 +1156,7 @@ static bool ProbeRsxProgram(gcmContextData *ctx, const LongMemory *m, const Long
         return true;
     }
     LongWriteProgram(m->program, p);
-    volatile uint32_t *const target = (volatile uint32_t *)m->target;
-    volatile uint32_t *const drawn = (volatile uint32_t *)m->drawn;
-    for (uint32_t i = 0u; i < LONG_TARGET_BYTES / 4u; ++i) {
-        target[i] = 0xDEADBEEFu;
-        drawn[i] = 0xFEEDBEEFu;
-    }
-    __asm__ volatile("sync" ::: "memory");
+    LongFill(m);
     volatile u32 *const label = gcmGetLabelAddress(COST_RSX_LABEL_IDX);
     double ns[COST_RUNS] = { 0 };
     bool came = true;
@@ -1153,16 +1170,7 @@ static bool ProbeRsxProgram(gcmContextData *ctx, const LongMemory *m, const Long
         came = WaitRsxLabel(label, value);
         ns[r] = TicksToNs((double)(NowTicks() - before));
     }
-    if (came) {
-        rsxSetTransferDataMode(ctx, GCM_TRANSFER_LOCAL_TO_MAIN);
-        rsxSetTransferDataFormat(ctx, LONG_WIDTH * 16, LONG_WIDTH * 16, LONG_WIDTH * 16u,
-                                 LONG_HEIGHT, 1u, 1u);
-        rsxSetTransferDataOffset(ctx, m->drawn_offset, m->target_offset);
-        const u32 value = ++g_cellcost.rsx_label_val;
-        rsxSetWriteBackendLabel(ctx, COST_RSX_LABEL_IDX, value);
-        rsxFlushBuffer(ctx);
-        came = WaitRsxLabel(label, value);
-    }
+    came = came && LongFetch(ctx, m);
     char why[200] = "the RSX did not come to the label behind the draw";
     const uint32_t wrong = came ? LongJudge(m, p, why, sizeof(why)) : LONG_WIDTH * LONG_HEIGHT;
     const double median = Median5(ns);
@@ -1175,6 +1183,201 @@ static bool ProbeRsxProgram(gcmContextData *ctx, const LongMemory *m, const Long
              (unsigned)(LONG_WIDTH * LONG_HEIGHT), median / 1000.0, why);
     ReportCaseTimeFrom(SUITE, p->name, CHECK_EXACT, REPORT_FROM_SPEC, wrong == 0u, detail,
                        NsToUs(median));
+    return came;
+}
+
+/* ---- a texture's byte in a fragment program ----
+ *
+ * What a program reads of byte n of an A8R8G8B8 texture, and whether a comparison at half
+ * precision rounds what it compares: a program that keeps a small number in a texel's byte and
+ * looks for it with SEQ at half precision finds it only if both sides are rounded alike. Red,
+ * green and blue hold the pixel's x, alpha 255 less it, so each byte is there and no row differs
+ * from another. No public source has the chip's answers, so they are written down and only their
+ * steadiness is judged: every row and every channel says the same of the same byte. */
+constexpr uint32_t BYTE_SLOTS = 4u;
+
+typedef enum { BYTE_BITS, BYTE_CONSTANTS, BYTE_ITSELF } ByteAnswer;
+
+typedef struct {
+    const char *name;
+    ByteAnswer answer;
+    uint32_t slots;
+    uint32_t words[BYTE_SLOTS][4];
+} ByteProgram;
+
+/// The bits of the float nearest to @p n / 255; of that rounded to a half's ten bits, to the
+/// nearest; and cut off to them. From 1/255 on every one is a normal half.
+static uint32_t ByteFull(uint32_t n) {
+    const union { float f; uint32_t u; } value = { .f = (float)n / 255.0f };
+    return value.u;
+}
+
+static uint32_t ByteHalf(uint32_t n) {
+    const uint32_t full = ByteFull(n);
+    return (full + 0x0FFFu + ((full >> 13u) & 1u)) & ~0x1FFFu;
+}
+
+static uint32_t ByteCut(uint32_t n) {
+    return ByteFull(n) & ~0x1FFFu;
+}
+
+/// What the RSX gave for byte @p n: red's, and alpha's where red's x ends.
+static uint32_t ByteAt(const LongMemory *m, uint32_t n) {
+    const volatile uint32_t *const drawn = (const volatile uint32_t *)m->drawn;
+    return n < LONG_WIDTH ? drawn[n * 4u] : drawn[(255u - n) * 4u + 3u];
+}
+
+/// How many of the picture's numbers are not what their byte has elsewhere. @p alike says that the
+/// four channels ask the same.
+static uint32_t ByteUnsteady(const LongMemory *m, bool alike) {
+    const volatile uint32_t *const drawn = (const volatile uint32_t *)m->drawn;
+    uint32_t wrong = 0u;
+    for (uint32_t i = 0u; i < LONG_WIDTH * LONG_HEIGHT * 4u; ++i) {
+        const uint32_t x = i / 4u % LONG_WIDTH;
+        const uint32_t n = i % 4u == 3u ? 255u - x : x;
+        const uint32_t want = alike ? ByteAt(m, n) : drawn[i % (LONG_WIDTH * 4u)];
+        wrong += drawn[i] != want ? 1u : 0u;
+    }
+    return wrong;
+}
+
+/// The answer in words; a note for every 16 bytes when some are none of the three.
+static void ByteSay(const LongMemory *m, const ByteProgram *p, char *said, size_t room) {
+    const volatile uint32_t *const drawn = (const volatile uint32_t *)m->drawn;
+    size_t used = 0u;
+    said[0] = '\0';
+    if (p->answer == BYTE_CONSTANTS) {
+        for (uint32_t c = 0u; c < 4u; ++c) {
+            used += (size_t)snprintf(said + used, room - used, "%s%u/255 is equal to",
+                                     c == 0u ? "" : "; ", c == 3u ? 253u : c + 1u);
+            for (uint32_t x = 0u; x < LONG_WIDTH && used + 16u < room; ++x) {
+                if (drawn[x * 4u + c] != 0u) {
+                    used += (size_t)snprintf(said + used, room - used, " %u",
+                                             (unsigned)(c == 3u ? 255u - x : x));
+                }
+            }
+        }
+        return;
+    }
+    uint32_t full = 0u;
+    uint32_t half = 0u;
+    uint32_t cut = 0u;
+    uint32_t none = 0u;
+    uint32_t one = 0u;
+    for (uint32_t n = 0u; n < 256u; ++n) {
+        const uint32_t had = ByteAt(m, n);
+        full += had == ByteFull(n) ? 1u : 0u;
+        half += had == ByteHalf(n) ? 1u : 0u;
+        cut += had == ByteCut(n) ? 1u : 0u;
+        none += had != ByteFull(n) && had != ByteHalf(n) && had != ByteCut(n) ? 1u : 0u;
+        one += had == 0x3F800000u ? 1u : 0u;
+    }
+    if (p->answer == BYTE_ITSELF) {
+        snprintf(said, room, "%u of 256 bytes are equal to their half", (unsigned)one);
+        return;
+    }
+    snprintf(said, room,
+             "1, 2, 3 are %08x %08x %08x; of 256 bytes %u are the nearest float, %u the nearest "
+             "half, %u the half below, %u none of these",
+             (unsigned)ByteAt(m, 1u), (unsigned)ByteAt(m, 2u), (unsigned)ByteAt(m, 3u),
+             (unsigned)full, (unsigned)half, (unsigned)cut, (unsigned)none);
+    for (uint32_t n = 0u; none != 0u && n < 256u; n += 16u) {
+        char row[160];
+        for (uint32_t i = 0u; i < 16u; ++i) {
+            snprintf(row + i * 9u, sizeof(row) - i * 9u, " %08x", (unsigned)ByteAt(m, n + i));
+        }
+        ReportNote("cellcost: %s: from %u on%s", p->name, (unsigned)n, row);
+    }
+}
+
+/// The programs on a texture of their own, before any long one; false as ProbeRsxProgram.
+static bool ProbeRsxBytes(gcmContextData *ctx, const LongMemory *shared, bool ready) {
+    constexpr uint32_t END = 1u;
+    constexpr uint32_t TO_R1 = 1u << 1u;
+    constexpr uint32_t TO_H0 = 1u << 7u;     /* R0's first two numbers hold it */
+    constexpr uint32_t ALL = 15u << 9u;
+    constexpr uint32_t AT_HALF = 1u << 22u;  /* the instruction's precision */
+    constexpr uint32_t MOV = 0x01u << 24u;
+    constexpr uint32_t SEQ = 0x0Fu << 24u;
+    constexpr uint32_t TEX = 0x17u << 24u;
+    constexpr uint32_t ALWAYS = (7u << 18u) | (0xE4u << 21u);
+    constexpr uint32_t R0 = 0xE4u << 9u;
+    constexpr uint32_t R1 = R0 | (1u << 2u);
+    constexpr uint32_t H0 = R0 | (1u << 8u);
+    constexpr uint32_t PLACE = R0 | 1u;
+    constexpr uint32_t NEXT = R0 | 2u;       /* the four floats behind the instruction */
+    const uint32_t halves[4] = { ByteHalf(1u), ByteHalf(2u), ByteHalf(3u), ByteHalf(253u) };
+#define BYTE_READ { TEX | ALL | TO_R1, ALWAYS | PLACE, R0, R0 }
+#define BYTE_HALVES { halves[0], halves[1], halves[2], halves[3] }
+    const ByteProgram programs[] = {
+        { "RSX texture byte read whole", BYTE_BITS, 1u,
+          { { TEX | ALL | END, ALWAYS | PLACE, R0, R0 } } },
+        { "RSX texture byte read as a half", BYTE_BITS, 2u,
+          { { TEX | ALL | TO_H0 | AT_HALF, ALWAYS | PLACE, R0, R0 },
+            { MOV | ALL | END, ALWAYS | H0, R0, R0 } } },
+        { "RSX texture byte read whole, moved at half precision", BYTE_BITS, 2u,
+          { BYTE_READ, { MOV | ALL | AT_HALF | END, ALWAYS | R1, R0, R0 } } },
+        { "RSX texture byte compared at half precision with halves", BYTE_CONSTANTS, 3u,
+          { BYTE_READ, { SEQ | ALL | AT_HALF | END, ALWAYS | R1, NEXT, R0 }, BYTE_HALVES } },
+        { "RSX texture byte compared at full precision with halves", BYTE_CONSTANTS, 3u,
+          { BYTE_READ, { SEQ | ALL | END, ALWAYS | R1, NEXT, R0 }, BYTE_HALVES } },
+        { "RSX texture byte compared at half precision with its half", BYTE_ITSELF, 3u,
+          { BYTE_READ, { MOV | ALL | TO_H0 | AT_HALF, ALWAYS | R1, R0, R0 },
+            { SEQ | ALL | AT_HALF | END, ALWAYS | R1, H0, R0 } } },
+        { "RSX texture byte compared at full precision with its half", BYTE_ITSELF, 3u,
+          { BYTE_READ, { MOV | ALL | TO_H0 | AT_HALF, ALWAYS | R1, R0, R0 },
+            { SEQ | ALL | END, ALWAYS | R1, H0, R0 } } },
+    };
+#undef BYTE_HALVES
+#undef BYTE_READ
+    LongMemory own = *shared;
+    const LongMemory *const m = &own;
+    uint32_t *const texture_memory =
+        ready ? (uint32_t *)rsxMemalign(64u, LONG_TEXTURE_BYTES) : nullptr;
+    ready = texture_memory != nullptr &&
+            rsxAddressToOffset(texture_memory, &own.texture_offset[GCM_LOCATION_RSX]) == 0;
+    if (ready) {
+        volatile uint32_t *const texture = texture_memory;
+        for (uint32_t i = 0u; i < LONG_TEXTURE_BYTES / 4u; ++i) {
+            const uint32_t x = i % LONG_TEXTURE_WIDTH;
+            texture[i] = ((255u - x) << 24u) | (x * 0x00010101u);
+        }
+        __asm__ volatile("sync" ::: "memory");
+    }
+    bool came = true;
+    for (uint32_t i = 0u; i < sizeof(programs) / sizeof(programs[0]); ++i) {
+        const ByteProgram *const p = &programs[i];
+        if (!BeginCase(p->name, false)) {
+            continue;
+        }
+        if (!ready || !came) {
+            ReportSkip(SUITE, p->name, REPORT_REASON_UNAVAILABLE,
+                       came ? "no RSX context, or no memory of the RSX's for the draws"
+                            : "the RSX did not come back from the program before this one");
+            continue;
+        }
+        for (uint32_t slot = 0u; slot < p->slots; ++slot) {
+            LongPut(m->program, slot, p->words[slot]);
+        }
+        LongFill(m);
+        LongState(ctx, m);
+        LongDraw(ctx, m, &(LongProgram){ .slots = p->slots, .reads = 1u, .location = GCM_LOCATION_RSX });
+        came = LongFetch(ctx, m);
+        char said[320] = "the RSX did not come to the label behind the draw";
+        uint32_t wrong = LONG_WIDTH * LONG_HEIGHT * 4u;
+        if (came) {
+            wrong = ByteUnsteady(m, p->answer != BYTE_CONSTANTS);
+            ByteSay(m, p, said, sizeof(said));
+        }
+        ReportNote("cellcost: %s: %s", p->name, said);
+        char detail[400];
+        snprintf(detail, sizeof(detail), "%u numbers not as their byte's others: %s",
+                 (unsigned)wrong, said);
+        ReportCaseFrom(SUITE, p->name, CHECK_EXACT, REPORT_FROM_SPEC, wrong == 0u, detail);
+    }
+    if (texture_memory != nullptr && came) {
+        rsxFree(texture_memory);
+    }
     return came;
 }
 
@@ -1201,7 +1404,8 @@ static void ProbeRsxProgramLengths(void) {
                        rsxAddressToOffset(m.program, &m.program_offset) == 0 &&
                        rsxAddressToOffset(m.texture[0], &m.texture_offset[0]) == 0 &&
                        rsxAddressToOffset(m.texture[1], &m.texture_offset[1]) == 0;
-    if (ready) {
+    bool came = ProbeRsxBytes(ctx, &m, ready);
+    if (ready && came) {
         for (uint32_t y = 0u; y < LONG_HEIGHT; ++y) {
             for (uint32_t x = 0u; x < LONG_TEXTURE_WIDTH; ++x) {
                 const uint32_t at = y * LONG_TEXTURE_WIDTH + x;
@@ -1211,7 +1415,6 @@ static void ProbeRsxProgramLengths(void) {
         }
         __asm__ volatile("sync" ::: "memory");
     }
-    bool came = true;
     for (uint32_t i = 0u; i < COUNT; ++i) {
         if (ready && came) {
             came = ProbeRsxProgram(ctx, &m, &LONG_PROGRAMS[i]);

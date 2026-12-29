@@ -215,7 +215,11 @@ wait:
   it to main memory, where the PPU judges it, and a note says equal or not beside the time. No public
   source measures the chip's own limit, only what drivers allow (Mesa's nv30: 4,096), so a wrong or
   unfinished picture is a fact to write down. The longest runs last, and nothing more is given to the
-  chip after one that does not end.
+  chip after one that does not end;
+- what an RSX fragment program reads of each byte of a texture (`RSX texture byte ...`), whole and as
+  a half, and whether a comparison at half precision (`SEQ`) rounds what it compares: with the halves
+  of 1, 2, 3 and 253 / 255, and with the byte's own half. The answers are the measurement; a case fails
+  only when a byte has two of them in one picture.
 
 A mode file containing `quick pace` runs `cellcost` alone in under a second so users can capture
 calibration data without waiting for the software reference suite; `notime` skips every timed case
