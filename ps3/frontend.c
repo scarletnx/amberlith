@@ -26,6 +26,7 @@
 #include "ppu.h"
 #include "prx.h"
 #include "report.h"
+#include "rsxfifo.h"
 #include "runner.h"
 #include "screen.h"
 #include "screens.h"
@@ -58,6 +59,7 @@ static const RunnerStep STEPS[] = {
     { "spu", RunPs3Spu, MODE_FAMILY_CPU, false, true },
     { "lv2", RunPs3Lv2, MODE_FAMILY_KERNEL, false, true },
     { "prx", RunPs3Prx, MODE_FAMILY_KERNEL, false, true },
+    { "rsxfifo", RunPs3RsxFifo, MODE_FAMILY_GRAPHICS, false, true },
     { "cellcost", RunPs3CellCost, MODE_FAMILY_PACE, false, true },
 };
 
@@ -84,7 +86,7 @@ static struct {
         .steps = STEPS,
         .step_count = sizeof(STEPS) / sizeof(STEPS[0]),
         .present = (uint32_t)(MODE_FAMILY_LIBC | MODE_FAMILY_CLOCKS | MODE_FAMILY_CPU |
-                              MODE_FAMILY_KERNEL | MODE_FAMILY_PACE),
+                              MODE_FAMILY_KERNEL | MODE_FAMILY_GRAPHICS | MODE_FAMILY_PACE),
         .asked = 0u,
         // The PPU's two hardware threads, which lv2 runs a program's threads on at once
         .cores = 2u,
