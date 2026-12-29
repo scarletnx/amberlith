@@ -684,7 +684,8 @@ constexpr uint32_t RSX_CASE_WORDS = 600u;
 /// Room for a case's words, so that no function of librsx has to ask for it: rsxContextCallback does
 /// not say that the callback writes memory, and all but five of those functions, built with it, go on
 /// at the old place. What they write there is over the jump to the buffer's next segment, and the RSX
-/// runs past the segment's end [the disassembly of ps3dev's librsx.a, nightly of 2026-11-16].
+/// runs past the segment's end [the disassembly of ps3dev's librsx.a, nightly of 2026-11-16]. PSL1GHT
+/// has mended it since (its #176, 2026-12-12): this goes when a later nightly builds us.
 static void RsxMakeRoom(gcmContextData *ctx) {
     if (ctx->end - ctx->current >= (ptrdiff_t)RSX_CASE_WORDS) {
         return;
