@@ -678,9 +678,8 @@ static bool WaitRsxLabel(const volatile u32 *label_ptr, u32 expected) {
     return true;
 }
 
-/// The words that one case here writes at most: a row of points, two attributes of five words each,
-/// and the state before it.
-constexpr uint32_t RSX_CASE_WORDS = 240u * 2u * 5u + 600u;
+/// The words that one case here writes at most: the longest, a copy and its state, has 466.
+constexpr uint32_t RSX_CASE_WORDS = 600u;
 
 /// Room for a case's words, so that no function of librsx has to ask for it: rsxContextCallback does
 /// not say that the callback writes memory, and all but five of those functions, built with it, go on
@@ -1426,11 +1425,12 @@ static bool ProbeRsxBytes(gcmContextData *ctx, const LongMemory *shared, bool re
 /* ---- every other texture format in a fragment program ----
  *
  * The same question for the other formats and for what a texture unit does behind the read: signed
- * and biased channels, sRGB, a blend of two texels, the border, a vertex program's read. The
- * channels run through their codes along the row (a spread of them from 16 bits on). Each number
- * is held against the float nearest to what the code means, the half nearest to it and the half
- * below; the ones that are none of these are written down as they came, bit by bit. As above only
- * the steadiness is judged. */
+ * and biased channels, sRGB, a blend of two texels, the border. Not a vertex program's read: two
+ * tries of one, set up in two ways, stopped the chip until a restart. The channels run through
+ * their codes along the row (a spread of them from 16 bits on). Each number is held against the
+ * float nearest to what the code means, the half nearest to it and the half below; the ones that
+ * are none of these are written down as they came, bit by bit. As above only the steadiness is
+ * judged. */
 constexpr uint32_t TEXEL_ROWS = 4u;
 constexpr uint32_t TEXEL_BYTES = LONG_TEXTURE_WIDTH * 16u * TEXEL_ROWS;
 constexpr uint32_t TEXEL_BORDER = 0x59030201u;
@@ -1440,7 +1440,7 @@ typedef enum {
     TEXEL_RAW, TEXEL_BLOCK, TEXEL_EDGE
 } TexelRead;
 
-typedef enum { TEXEL_PLAIN, TEXEL_BLENDED, TEXEL_OF_VERTEX } TexelWay;
+typedef enum { TEXEL_PLAIN, TEXEL_BLENDED } TexelWay;
 
 typedef struct {
     const char *name;
@@ -1542,8 +1542,7 @@ static double TexelMeans(const TexelCase *p, uint32_t x, uint32_t c) {
     case TEXEL_CLAMPED: {
         const double top = (double)((1u << (bits - 1u)) - 1u);
         const double value = (double)code > top ? (double)code - most - 1.0 : (double)code;
-        const double low = p->read == TEXEL_CLAMPED ? 0.0 : -1.0;
-        return value / top < low ? low : value / top;
+        return p->read == TEXEL_CLAMPED && value < -top ? -1.0 : value / top;
     }
     case TEXEL_BIASED:
     case TEXEL_TWICE:
@@ -1710,22 +1709,10 @@ static const TexelCase TEXEL_CASES[] = {
       .shift = { 48u, 32u, 16u, 0u }, .way = TEXEL_BLENDED },
 };
 
-/// A vertex program's reads, the last of all and only of the two float formats: a first try with
-/// A8R8G8B8 and whole coordinates stopped the chip and left the screen black until a restart, so
-/// neither of the two is asked here.
-static const TexelCase TEXEL_VERTEX_CASES[] = {
-    { "RSX texel W32_Z32_Y32_X32_FLOAT, a vertex program's", TEXEL_FLOAT,
-      GCM_TEXTURE_FORMAT_W32_Z32_Y32_X32_FLOAT, 16u, { 32u, 32u, 32u, 32u },
-      .shift = { 96u, 64u, 32u, 0u }, .way = TEXEL_OF_VERTEX },
-    { "RSX texel X32_FLOAT, a vertex program's", TEXEL_FLOAT, GCM_TEXTURE_FORMAT_X32_FLOAT, 4u,
-      { 32u, 0u, 0u, 0u }, .shift = { 0u }, .way = TEXEL_OF_VERTEX },
-};
-
-/// The texture on unit 0, a fragment program's or (@p vertex) a vertex program's.
-static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool vertex) {
+/// The texture on unit 0.
+static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset) {
     gcmTexture texture = { 0 };
-    texture.format = (u8)(p->format | GCM_TEXTURE_FORMAT_LIN |
-                          (p->way == TEXEL_OF_VERTEX ? 0u : GCM_TEXTURE_FORMAT_UNRM));
+    texture.format = (u8)(p->format | GCM_TEXTURE_FORMAT_LIN | GCM_TEXTURE_FORMAT_UNRM);
     texture.mipmap = 1u;
     texture.dimension = GCM_TEXTURE_DIMS_2D;
     texture.cubemap = GCM_FALSE;
@@ -1736,18 +1723,6 @@ static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool 
     texture.location = GCM_LOCATION_RSX;
     texture.pitch = LONG_TEXTURE_WIDTH / (p->read == TEXEL_BLOCK ? 4u : 1u) * p->bytes;
     texture.offset = offset;
-    if (vertex) {
-        texture.format |= 0x80u; /* rsxLoadTexture adds it, rsxLoadVertexTexture does not */
-        rsxTextureControl(ctx, 0u, GCM_FALSE, 0u, 0u, GCM_TEXTURE_MAX_ANISO_1);
-        rsxInvalidateTextureCache(ctx, GCM_INVALIDATE_VERTEX_TEXTURE);
-        rsxLoadVertexTexture(ctx, 0u, &texture);
-        /* nor does it say that the texture has no border: the format is the third of its seven words */
-        ((volatile u32 *)ctx->current)[-5] |= 1u << 3u;
-        rsxVertexTextureControl(ctx, 0u, GCM_TRUE, 0u, 0u);
-        rsxVertexTextureFilter(ctx, 0u, 0u);
-        rsxVertexTextureWrapMode(ctx, 0u, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE);
-        return;
-    }
     const u8 filter = p->way == TEXEL_BLENDED ? GCM_TEXTURE_LINEAR : GCM_TEXTURE_NEAREST;
     const u8 wrap = p->read == TEXEL_EDGE ? GCM_TEXTURE_BORDER : GCM_TEXTURE_CLAMP_TO_EDGE;
     rsxInvalidateTextureCache(ctx, GCM_INVALIDATE_TEXTURE);
@@ -1771,14 +1746,12 @@ static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool 
     rsxTextureBorderColor(ctx, 0u, TEXEL_BORDER);
 }
 
-/// One picture: @p vertex draws a row of points, each with the texel its own vertex read.
-static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase *p, bool vertex) {
+/// One picture.
+static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase *p) {
     constexpr uint32_t END = 1u;
     constexpr uint32_t TO_R1 = 1u << 1u;
     constexpr uint32_t ALL = 15u << 9u;
     constexpr uint32_t TWICE = 1u << 21u;     /* the read times two, less one */
-    constexpr uint32_t FROM_TEX0 = 4u << 13u; /* the input that PLACE names */
-    constexpr uint32_t MOV = 0x01u << 24u;
     constexpr uint32_t MUL = 0x02u << 24u;
     constexpr uint32_t ADD = 0x03u << 24u;
     constexpr uint32_t TEX = 0x17u << 24u;
@@ -1792,17 +1765,11 @@ static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase 
     constexpr uint32_t FAR = 0x44800000u; /* 1024 */
     static const uint32_t READ[4] = { TEX | ALL | END, ALWAYS | PLACE, R0, R0 };
     static const uint32_t READ_TWICE[4] = { TEX | ALL | TWICE | END, ALWAYS | PLACE, R0, R0 };
-    static const uint32_t HANDED_ON[4] = { MOV | ALL | FROM_TEX0 | END, ALWAYS | PLACE, R0, R0 };
     static const uint32_t MOVED[2][2][4] = {
         { { MUL | ALL | TO_R1, ALWAYS | PLACE, NEXT, R0 }, { EIGHTH, ONE, ONE, ONE } },
         { { ADD | ALL | TO_R1, ALWAYS | PLACE, NEXT, R0 }, { FAR, FAR, 0u, 0u } },
     };
     static const uint32_t READ_MOVED[4] = { TEX | ALL | END, ALWAYS | R1, R0, R0 };
-    /* MOV o[HPOS], v[0]; TXL o[TEX0], v[1], the level in w */
-    static const uint32_t VERTEX_UCODE[8] = {
-        0x401F9C6Cu, 0x0040000Du, 0x8106C083u, 0x6041FF80u,
-        0x401F9C6Cu, 0x0640010Du, 0x8106C083u, 0x6041FF9Du,
-    };
     const bool moved = p->way == TEXEL_BLENDED || p->read == TEXEL_EDGE;
     if (moved) {
         const uint32_t how = p->read == TEXEL_EDGE ? 1u : 0u;
@@ -1810,49 +1777,27 @@ static bool TexelDraw(gcmContextData *ctx, const LongMemory *m, const TexelCase 
         LongPut(m->program, 1u, MOVED[how][1]);
         LongPut(m->program, 2u, READ_MOVED);
     } else {
-        LongPut(m->program, 0u, vertex ? HANDED_ON : p->read == TEXEL_TWICE ? READ_TWICE : READ);
+        LongPut(m->program, 0u, p->read == TEXEL_TWICE ? READ_TWICE : READ);
     }
     LongFill(m);
     LongState(ctx, m);
-    TexelBind(ctx, p, m->texture_offset[GCM_LOCATION_RSX], vertex);
-    const rsxFragmentProgram fragment = {
-        .num_regs = 2u, .fp_control = 1u << 6u, .texcoords = vertex ? 1u : 0u
-    };
+    TexelBind(ctx, p, m->texture_offset[GCM_LOCATION_RSX]);
+    const rsxFragmentProgram fragment = { .num_regs = 2u, .fp_control = 1u << 6u };
     rsxLoadFragmentProgramLocation(ctx, &fragment, m->program_offset, GCM_LOCATION_RSX);
-    if (vertex) {
-        const rsxVertexProgram reads = {
-            .num_regs = 1u, .num_attr = 2u, .num_insn = 2u, .input_mask = 3u, .output_mask = 1u << 14u
-        };
-        rsxLoadVertexProgramBlock(ctx, &reads, VERTEX_UCODE);
-        rsxSetPointSize(ctx, 1.0f);
-        rsxDrawVertexBegin(ctx, GCM_TYPE_POINTS);
-        for (uint32_t x = 0u; x < LONG_WIDTH; ++x) {
-            const float column = (float)x + 0.5f;
-            const float from[4] = { column / LONG_TEXTURE_WIDTH, 0.5f / TEXEL_ROWS, 0.0f, 0.0f };
-            const float to[4] = { column / (LONG_WIDTH * 0.5f) - 1.0f,
-                                  1.0f - 0.5f / (LONG_HEIGHT * 0.5f), 0.0f, 1.0f };
-            rsxDrawVertex4f(ctx, 1u, from);
-            rsxDrawVertex4f(ctx, 0u, to);
-        }
-        rsxDrawVertexEnd(ctx);
-        rsxVertexTextureControl(ctx, 0u, GCM_FALSE, 0u, 0u);
-    } else {
-        LongCover(ctx);
-    }
+    LongCover(ctx);
     return LongFetch(ctx, m);
 }
 
-/// As ProbeRsxBytes, over @p cases.
-static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool ready,
-                           const TexelCase *cases, uint32_t count) {
+/// As ProbeRsxBytes, over TEXEL_CASES.
+static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool ready) {
     LongMemory own = *shared;
     const LongMemory *const m = &own;
     uint8_t *const memory = ready ? (uint8_t *)rsxMemalign(128u, TEXEL_BYTES) : nullptr;
     ready = memory != nullptr &&
             rsxAddressToOffset(memory, &own.texture_offset[GCM_LOCATION_RSX]) == 0;
     bool came = true;
-    for (uint32_t i = 0u; i < count; ++i) {
-        const TexelCase *const p = &cases[i];
+    for (uint32_t i = 0u; i < sizeof(TEXEL_CASES) / sizeof(TEXEL_CASES[0]); ++i) {
+        const TexelCase *const p = &TEXEL_CASES[i];
         if (!BeginCase(p->name, false)) {
             continue;
         }
@@ -1878,14 +1823,13 @@ static bool ProbeRsxTexels(gcmContextData *ctx, const LongMemory *shared, bool r
             }
         }
         __asm__ volatile("sync" ::: "memory");
-        const bool vertex = p->way == TEXEL_OF_VERTEX;
-        came = TexelDraw(ctx, m, p, vertex);
+        came = TexelDraw(ctx, m, p);
         char said[480] = "the RSX did not come to the label behind the draw";
         uint32_t wrong = LONG_WIDTH * LONG_HEIGHT * 4u;
         if (came) {
             const volatile uint32_t *const drawn = (const volatile uint32_t *)m->drawn;
             wrong = 0u;
-            for (uint32_t at = 0u; at < LONG_WIDTH * (vertex ? 1u : LONG_HEIGHT) * 4u; ++at) {
+            for (uint32_t at = 0u; at < LONG_WIDTH * LONG_HEIGHT * 4u; ++at) {
                 wrong += drawn[at] != drawn[at % (LONG_WIDTH * 4u)] || drawn[at] == 0xDEADBEEFu ? 1u : 0u;
             }
             TexelSay(m, p, said, sizeof(said));
@@ -1926,8 +1870,7 @@ static void ProbeRsxProgramLengths(void) {
                        rsxAddressToOffset(m.texture[0], &m.texture_offset[0]) == 0 &&
                        rsxAddressToOffset(m.texture[1], &m.texture_offset[1]) == 0;
     bool came = ProbeRsxBytes(ctx, &m, ready);
-    came = ProbeRsxTexels(ctx, &m, ready && came, TEXEL_CASES,
-                          sizeof(TEXEL_CASES) / sizeof(TEXEL_CASES[0])) && came;
+    came = ProbeRsxTexels(ctx, &m, ready && came) && came;
     if (ready && came) {
         for (uint32_t y = 0u; y < LONG_HEIGHT; ++y) {
             for (uint32_t x = 0u; x < LONG_TEXTURE_WIDTH; ++x) {
@@ -1947,8 +1890,6 @@ static void ProbeRsxProgramLengths(void) {
                             : "the RSX did not come back from the program before this one");
         }
     }
-    came = ProbeRsxTexels(ctx, &m, ready && came, TEXEL_VERTEX_CASES,
-                          sizeof(TEXEL_VERTEX_CASES) / sizeof(TEXEL_VERTEX_CASES[0])) && came;
     /* A chip that never came back may still write there: its memory stays its own */
     if (came) {
         rsxFree(m.texture[GCM_LOCATION_RSX]);
