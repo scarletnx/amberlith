@@ -1741,6 +1741,8 @@ static void TexelBind(gcmContextData *ctx, const TexelCase *p, u32 offset, bool 
         rsxTextureControl(ctx, 0u, GCM_FALSE, 0u, 0u, GCM_TEXTURE_MAX_ANISO_1);
         rsxInvalidateTextureCache(ctx, GCM_INVALIDATE_VERTEX_TEXTURE);
         rsxLoadVertexTexture(ctx, 0u, &texture);
+        /* nor does it say that the texture has no border: the format is the third of its seven words */
+        ((volatile u32 *)ctx->current)[-5] |= 1u << 3u;
         rsxVertexTextureControl(ctx, 0u, GCM_TRUE, 0u, 0u);
         rsxVertexTextureFilter(ctx, 0u, 0u);
         rsxVertexTextureWrapMode(ctx, 0u, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE);
