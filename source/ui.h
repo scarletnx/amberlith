@@ -975,7 +975,7 @@ typedef struct {
 } UiDemoRow;
 
 /// The most suites the browser lists, and the most demos.
-#define UI_BROWSE_SUITES 128u
+#define UI_BROWSE_SUITES 160u
 #define UI_BROWSE_DEMOS 16u
 
 /// The suites the browser lists, every one this build's screens know a family for, the judge's

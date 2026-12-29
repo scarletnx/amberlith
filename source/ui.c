@@ -611,7 +611,7 @@ static const struct {
     { "geometry", UI_FAMILY_GRAPHICS }, { "xfb", UI_FAMILY_GRAPHICS },
     { "query", UI_FAMILY_GRAPHICS },  { "dma", UI_FAMILY_GRAPHICS },
     { "blit2d", UI_FAMILY_GRAPHICS }, { "copy", UI_FAMILY_GRAPHICS },
-    { "tex8k", UI_FAMILY_GRAPHICS },
+    { "tex8k", UI_FAMILY_GRAPHICS },    { "rsxfifo", UI_FAMILY_GRAPHICS },
     { "fs", UI_FAMILY_FS },           { "sched", UI_FAMILY_KERNEL },
     { "svc", UI_FAMILY_KERNEL },      { "ctr-svc", UI_FAMILY_KERNEL },
     { "ppu", UI_FAMILY_CPU },        { "spu", UI_FAMILY_CPU },

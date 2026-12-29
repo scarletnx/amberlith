@@ -32,7 +32,7 @@ APP_HASH    := $(strip $(shell git describe --always --dirty --abbrev=7 --exclud
 # The Cell's PPU with its FPU, as PSL1GHT's rules build every program
 ARCH    := -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections
 SOURCES := $(shell grep -v '^\#' source/portable.txt) ps3/platform_ps3.c ps3/frontend.c ps3/libc.c \
-           ps3/screen.c ps3/ppu.c ps3/lv2.c ps3/prx.c ps3/spu.c ps3/cellcost.c \
+           ps3/screen.c ps3/ppu.c ps3/lv2.c ps3/prx.c ps3/spu.c ps3/cellcost.c ps3/rsxfifo.c \
            newlib/printf.c
 # The spu suite's SPU program, embedded in the PPU's (bin2s), after the PPU's objects
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/spu/amberlith_spu.o

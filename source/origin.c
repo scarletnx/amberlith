@@ -63,6 +63,10 @@ static const struct {
     // A library of the PS3's firmware, as the SDK documents its answers (cellSysmodule's and cellResc's
     // codes and buffer modes); no console has run it yet (docs/families/Kernel.md, "prx")
     { "prx", REPORT_FROM_SPEC },
+    // The words of a command list that the RSX has read ahead of the ones it carries out: each lands
+    // as the list had it or as the PPU wrote it, and how many are the old ones is measured
+    // (docs/families/Graphics.md, "The RSX's FIFO")
+    { "rsxfifo", REPORT_FROM_SPEC },
     // A person presses what the screen asks, and the case expects that press (source/padref.c).
     { "pad", REPORT_FROM_SPEC },
     { "touch", REPORT_FROM_SPEC },
