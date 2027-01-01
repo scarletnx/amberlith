@@ -97,9 +97,15 @@ static bool GdRunSpiPio(const uint16_t packet[6], uint16_t expect_bytes,
 }
 
 void RunDcGdrom(void) {
-    // Unlock GD-ROM drive registers on the G1 bus (standard Dreamcast BIOS sequence).
+    // Unlock GD-ROM drive registers on the G1 bus: write SB_G1_UNLOCK and read
+    // across the 2 MiB BIOS ROM (0xA0000000..0xA01FFFFC) as required by Holly.
     SB_G1_UNLOCK = 0x001FFFFFu;
+    const volatile uint32_t *bios = (const volatile uint32_t *)0xA0000000u;
+    for (uint32_t i = 0u; i < 0x00080000u; ++i) {
+        [[maybe_unused]] const uint32_t word = bios[i];
+    }
     SB_GDAPRO = 0x8843407Fu;
+    DcCacheInvalidateRange(&g_dc_gdrom, sizeof(g_dc_gdrom));
 
     // 1. G1 GD-ROM DMA register read/write
     const uint32_t buf_phys = DcPhysAddr(&g_dc_gdrom.dma_buf[0]);

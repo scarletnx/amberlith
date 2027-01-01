@@ -95,7 +95,8 @@ void RunDcPvr(void) {
     PVR_TA_ISP_BASE = 0x00200000u;
     PVR_TA_ISP_LIMIT = 0x00300000u;
     PVR_TA_GLOB_TILE = (14u << 16) | 19u; // 20 x 15 tiles (640x480)
-    PVR_TA_ALLOC_CTRL = 0x00100001u;      // 32-byte opaque OPB, downward
+    PVR_TA_ALLOC_CTRL = 0x00000001u;      // 32-byte opaque OPB, upward
+    PVR_TA_NEXT_OPB_INIT = 0x00100000u + 20u * 15u * 32u;
 
     SB_ISTNRM = SB_ISTNRM_TA_OPAQUE;
     PVR_TA_LIST_INIT = 0x80000000u;

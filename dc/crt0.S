@@ -28,9 +28,13 @@ _start:
     mov.l   .L_fpscr_init, r0
     lds     r0, fpscr
 
-    /* Zero .bss (4-byte aligned in dc.ld) */
+    /* Zero .bss via its P2 uncached alias (0xACxxxxxx) so no dirty P1 cache lines
+     * remain over DMA or P2-accessed test buffers (g_dc_mmu, g_dc_maple, g_dc_cpu). */
+    mov.l   .L_p2_bit, r3
     mov.l   .L_bss_start, r1
     mov.l   .L_bss_end, r2
+    or      r3, r1
+    or      r3, r2
     mov     #0, r0
 .L_bss_loop:
     cmp/hs  r2, r1
@@ -63,6 +67,7 @@ _start:
 .L_sr_init:     .long 0x500000F0
 .L_sr_run:      .long 0x400000F0
 .L_fpscr_init:  .long 0x00040000
+.L_p2_bit:      .long 0x20000000
 .L_bss_start:   .long __bss_start
 .L_bss_end:     .long __bss_end
 .L_stack_top:   .long __stack_top

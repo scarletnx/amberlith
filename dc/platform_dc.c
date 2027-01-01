@@ -10,6 +10,25 @@
 
 #include "dc_io.h"
 
+/* Freestanding memory helpers required by GCC -O2 zero/copy lowering under -nostdlib. */
+[[gnu::used]] void *memset(void *dst, int ch, size_t n) {
+    uint8_t *out = (uint8_t *)dst;
+    const uint8_t byte = (uint8_t)ch;
+    for (size_t i = 0u; i < n; ++i) {
+        out[i] = byte;
+    }
+    return dst;
+}
+
+[[gnu::used]] void *memcpy(void *restrict dst, const void *restrict src, size_t n) {
+    uint8_t *out = (uint8_t *)dst;
+    const uint8_t *in = (const uint8_t *)src;
+    for (size_t i = 0u; i < n; ++i) {
+        out[i] = in[i];
+    }
+    return dst;
+}
+
 constexpr uint16_t SCIF_TDFE = 0x0020u;
 constexpr uint16_t SCIF_TEND = 0x0040u;
 constexpr uint32_t SCIF_SPIN_LIMIT = 65536u;
