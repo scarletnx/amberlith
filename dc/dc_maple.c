@@ -41,6 +41,7 @@ static bool RunMapleDma(uint32_t *ist_out) {
 }
 
 void RunDcMaple(void) {
+    DcCacheInvalidateRange(&g_dc_maple, sizeof(g_dc_maple));
     volatile uint32_t *tx = (volatile uint32_t *)DcUncachedAddr(&g_dc_maple.tx_buf[0]);
     volatile uint32_t *rx = (volatile uint32_t *)DcUncachedAddr(&g_dc_maple.rx_buf[0]);
     const uint32_t tx_phys = DcPhysAddr(&g_dc_maple.tx_buf[0]);

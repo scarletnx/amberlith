@@ -93,8 +93,9 @@
 #define PVR_TA_ISP_LIMIT    (*(volatile uint32_t *)0xA05F8130u)
 #define PVR_TA_NEXT_OPB     (*(volatile uint32_t *)0xA05F8134u)
 #define PVR_TA_GLOB_TILE    (*(volatile uint32_t *)0xA05F813Cu)
-#define PVR_TA_ALLOC_CTRL   (*(volatile uint32_t *)0xA05F8140u)
-#define PVR_TA_LIST_INIT    (*(volatile uint32_t *)0xA05F8144u)
+#define PVR_TA_ALLOC_CTRL    (*(volatile uint32_t *)0xA05F8140u)
+#define PVR_TA_LIST_INIT     (*(volatile uint32_t *)0xA05F8144u)
+#define PVR_TA_NEXT_OPB_INIT (*(volatile uint32_t *)0xA05F8164u)
 
 #define PVR_FOG_TABLE       ((volatile uint32_t *)0xA05F8200u)
 #define PVR_PALETTE_RAM     ((volatile uint32_t *)0xA05F9000u)
@@ -200,6 +201,18 @@ static inline uint32_t DcPhysAddr(const volatile void *ptr) {
 /// Uncached P2 mirror of a P1/P2 pointer.
 static inline uintptr_t DcUncachedAddr(const volatile void *ptr) {
     return ((uintptr_t)ptr & 0x1FFFFFFFu) | 0xA0000000u;
+}
+
+/// Invalidates SH-4 operand cache lines (32 bytes each) covering [ptr, ptr + bytes).
+static inline void DcCacheInvalidateRange(const volatile void *ptr, size_t bytes) {
+    if (bytes == 0u) {
+        return;
+    }
+    const uintptr_t start = (uintptr_t)ptr & ~(uintptr_t)31u;
+    const uintptr_t end = ((uintptr_t)ptr + bytes + 31u) & ~(uintptr_t)31u;
+    for (uintptr_t addr = start; addr < end; addr += 32u) {
+        __asm__ volatile("ocbi @%0" : : "r"(addr) : "memory");
+    }
 }
 
 /// Waits for the G2 bus FIFO (AICA/extension) to drain before accessing G2 peripherals.

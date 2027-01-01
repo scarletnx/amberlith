@@ -50,6 +50,18 @@ static void LoadUtlbEntry(uint32_t slot, uint32_t vpn, uint8_t asid, uint32_t ph
     MmuSync();
 }
 
+[[gnu::noinline]] static uint32_t ReadUtlbAddrP2Impl(uint32_t slot) {
+    return SH4_UTLB_ADDR(slot);
+}
+
+static uint32_t ReadUtlbAddr(uint32_t slot) {
+    // SH7750 Manual Section 3.6: 0xF2000000..0xF7FFFFFF memory-mapped TLB/cache
+    // accesses must execute from a P2 uncached instruction address.
+    typedef uint32_t (*ReadFn)(uint32_t);
+    const ReadFn fn = (ReadFn)DcUncachedAddr((const void *)&ReadUtlbAddrP2Impl);
+    return fn(slot);
+}
+
 [[gnu::noinline]] static uint32_t ProbeLoad32(uint32_t vaddr) {
     uint32_t val = 0u;
     // Exactly one 2-byte mov.l @Rm, Rn so VBR+0x400 advancing SPC by 2 skips it cleanly.
@@ -79,13 +91,14 @@ void RunDcMmu(void) {
             got_pteh, 0x1234502Au);
 
     // 2. UTLB load and MMUCR.TI invalidate clears entry 0 valid bit (bit 8)
+    DcCacheInvalidateRange(&g_dc_mmu, sizeof(g_dc_mmu));
     const uint32_t phys_a = DcPhysAddr(&g_dc_mmu.page_a[0]);
     const uint32_t phys_b = DcPhysAddr(&g_dc_mmu.page_b[0]);
     LoadUtlbEntry(0u, 0x00100000u, 1u, phys_a, PTEL_4K_RW_UNCACHED);
-    const uint32_t addr_before = SH4_UTLB_ADDR(0u);
+    const uint32_t addr_before = ReadUtlbAddr(0u);
     SH4_MMUCR = MMUCR_TI;
     MmuSync();
-    const uint32_t addr_after = SH4_UTLB_ADDR(0u);
+    const uint32_t addr_after = ReadUtlbAddr(0u);
     DcCheck("dc_mmu", "utlb_ti_invalidate",
             (addr_before & 0x00000100u) != 0u && (addr_after & 0x00000100u) == 0u,
             addr_after & 0x00000100u, 0u);

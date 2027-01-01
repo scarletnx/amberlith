@@ -15,7 +15,7 @@ static struct {
     alignas(32) uint8_t tas_buf[32];
 } g_dc_cpu;
 
-static void TestMulAndMac(void) {
+[[gnu::noinline]] static void TestMulAndMac(void) {
     uint32_t mul_lo = 0u;
     const uint32_t a = 0x00012345u;
     const uint32_t b = 0x00000010u;
@@ -74,7 +74,7 @@ static void TestMulAndMac(void) {
             mac_lo, 5000u);
 }
 
-static void TestDiv1(void) {
+[[gnu::noinline]] static void TestDiv1(void) {
     // 100000 / 97 = quotient 1030, remainder 90 using SH-4 div0u + 32x (rotcl; div1)
     uint32_t lo = 100000u;
     uint32_t hi = 0u;
@@ -97,7 +97,7 @@ static void TestDiv1(void) {
     DcCheck("dc_cpu", "div1_100000_by_97", lo == 1030u && hi == 90u, packed, want);
 }
 
-static void TestShiftsAndSwaps(void) {
+[[gnu::noinline]] static void TestShiftsAndSwaps(void) {
     uint32_t shad_v = 0x80000000u;
     const int32_t shift_neg4 = -4;
     __asm__ volatile("shad %1, %0" : "+r"(shad_v) : "r"(shift_neg4));
@@ -123,7 +123,9 @@ static void TestShiftsAndSwaps(void) {
     DcCheck("dc_cpu", "xtrct", xtrct_dst == 0x56789ABCu, xtrct_dst, 0x56789ABCu);
 }
 
-static void TestTasAndP1P2Mirror(void) {
+[[gnu::noinline]] static void TestTasAndP1P2Mirror(void) {
+    DcCacheInvalidateRange(&g_dc_cpu.tas_buf[0], sizeof(g_dc_cpu.tas_buf));
+    DcCacheInvalidateRange(&g_dc_cpu.alias_buf[0], sizeof(g_dc_cpu.alias_buf));
     volatile uint8_t *tas_p2 = (volatile uint8_t *)DcUncachedAddr(&g_dc_cpu.tas_buf[0]);
     *tas_p2 = 0x00u;
 
@@ -151,7 +153,8 @@ static void TestTasAndP1P2Mirror(void) {
     DcCheck("dc_cpu", "ram_p1_p2_mirror", got_p1 == 0xA55A1337u, got_p1, 0xA55A1337u);
 }
 
-static void TestStoreQueueBurst(void) {
+[[gnu::noinline]] static void TestStoreQueueBurst(void) {
+    DcCacheInvalidateRange(&g_dc_cpu.sq_dst[0], sizeof(g_dc_cpu.sq_dst));
     volatile uint32_t *dst_p2 = (volatile uint32_t *)DcUncachedAddr(&g_dc_cpu.sq_dst[0]);
     for (uint32_t i = 0; i < 8u; ++i) {
         dst_p2[i] = 0u;
@@ -181,7 +184,7 @@ static void TestStoreQueueBurst(void) {
     DcCheck("dc_cpu", "store_queue_burst", ok, ok ? dst_p2[7] : first_bad, 0x51070707u);
 }
 
-static void TestTrapaException(void) {
+[[gnu::noinline]] static void TestTrapaException(void) {
     const uint32_t before = g_dc_exc.trapa_count;
     g_dc_exc.last_expevt = 0u;
     g_dc_exc.last_tra = 0u;
@@ -195,7 +198,7 @@ static void TestTrapaException(void) {
             (0x160u << 8) | 0x2Au);
 }
 
-static void TestTmu0(void) {
+[[gnu::noinline]] static void TestTmu0(void) {
     SH4_TMU_TSTR &= (uint8_t)~1u;
     SH4_TMU_TCR0 = 0x0000u; // Pphi/4 (12.5 MHz), UNF=0, UNIE=0
     SH4_TMU_TCOR0 = 0xFFFFFFFFu;
