@@ -386,6 +386,169 @@ static void MapMemory(void) {
     }
 }
 
+// ---- address arbitration
+
+static void WaitForAddressMisaligned(void) {
+    static const char *const NAME =
+        "svcWaitForAddress on a misaligned address answers InvalidAddress";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t words[2] = { 0u, 0u };
+    void *const misaligned = (uint8_t *)words + 2;
+    Expect(NAME, svcWaitForAddress(misaligned, ArbitrationType_WaitIfLessThan, 0, 0),
+           SVC_INVALID_ADDRESS, true, "address offset by 2 bytes");
+}
+
+static void WaitForAddressBadType(void) {
+    static const char *const NAME =
+        "svcWaitForAddress of an unknown arbitration type answers InvalidEnumValue";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 0u;
+    Expect(NAME, svcWaitForAddress(&word, 7u, 0, 0), SVC_INVALID_ENUM_VALUE, true,
+           "arbitration type 7");
+}
+
+static void WaitForAddressMismatch(void) {
+    static const char *const NAME =
+        "svcWaitForAddress WaitIfEqual when the word differs answers InvalidState";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 0u;
+    Expect(NAME, svcWaitForAddress(&word, ArbitrationType_WaitIfEqual, 5, -1), SVC_INVALID_STATE,
+           true, "word 0, expected 5");
+}
+
+static void WaitForAddressTimeout(void) {
+    static const char *const NAME =
+        "svcWaitForAddress WaitIfLessThan with a timeout of 0 answers TimedOut";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 0u;
+    Expect(NAME, svcWaitForAddress(&word, ArbitrationType_WaitIfLessThan, 1, 0), SVC_TIMED_OUT,
+           true, "word 0 less than 1, timeout 0");
+}
+
+static void SignalToAddressBadType(void) {
+    static const char *const NAME =
+        "svcSignalToAddress of an unknown signal type answers InvalidEnumValue";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 0u;
+    Expect(NAME, svcSignalToAddress(&word, 9u, 0, 1), SVC_INVALID_ENUM_VALUE, true,
+           "signal type 9");
+}
+
+static void SignalToAddressMismatch(void) {
+    static const char *const NAME =
+        "svcSignalToAddress SignalAndIncrementIfEqual when the word differs answers InvalidState";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 0u;
+    const Result rc = svcSignalToAddress(&word, SignalType_SignalAndIncrementIfEqual, 7, 1);
+    char what[64];
+    snprintf(what, sizeof(what), "word left %u, expected 0", (unsigned)word);
+    Expect(NAME, rc, SVC_INVALID_STATE, word == 0u, what);
+}
+
+static void SignalToAddressIncrement(void) {
+    static const char *const NAME =
+        "svcSignalToAddress SignalAndIncrementIfEqual increments a matching word";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    uint32_t word = 7u;
+    const Result rc = svcSignalToAddress(&word, SignalType_SignalAndIncrementIfEqual, 7, 1);
+    char what[64];
+    snprintf(what, sizeof(what), "word %u after increment, expected 8", (unsigned)word);
+    Expect(NAME, rc, SVC_SUCCESS, word == 8u, what);
+}
+
+// ---- named ports, sync requests and thread parameter validation
+
+static void ConnectLongPort(void) {
+    static const char *const NAME =
+        "svcConnectToNamedPort of a name with no NUL in 12 bytes answers OutOfRange";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Handle session = INVALID_HANDLE;
+    const Result rc = svcConnectToNamedPort(&session, "twelve-chars");
+    if (R_SUCCEEDED(rc) && session != INVALID_HANDLE) {
+        svcCloseHandle(session);
+    }
+    Expect(NAME, rc, SVC_OUT_OF_RANGE, session == INVALID_HANDLE,
+           "12 non-NUL bytes \"twelve-chars\"");
+}
+
+static void ConnectMissingPort(void) {
+    static const char *const NAME =
+        "svcConnectToNamedPort of a port that is not there answers NotFound";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Handle session = INVALID_HANDLE;
+    const Result rc = svcConnectToNamedPort(&session, "nosuch");
+    if (R_SUCCEEDED(rc) && session != INVALID_HANDLE) {
+        svcCloseHandle(session);
+    }
+    Expect(NAME, rc, SVC_NOT_FOUND, session == INVALID_HANDLE, "port \"nosuch\"");
+}
+
+static void SendSyncClosed(void) {
+    static const char *const NAME = "svcSendSyncRequest on a closed handle answers InvalidHandle";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Expect(NAME, svcSendSyncRequest(closed_handle), SVC_INVALID_HANDLE, true,
+           "handle closed before the request");
+}
+
+static void BadThreadPriority(void) {
+    static const char *const NAME =
+        "svcSetThreadPriority outside 0 to 63 answers InvalidPriority";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Expect(NAME, svcSetThreadPriority(CUR_THREAD_HANDLE, 70u), SVC_INVALID_PRIORITY, true,
+           "priority 70 on current thread");
+}
+
+static void EmptyCoreMask(void) {
+    static const char *const NAME =
+        "svcSetThreadCoreMask with an empty mask answers InvalidCombination";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Expect(NAME, svcSetThreadCoreMask(CUR_THREAD_HANDLE, -3, 0u), SVC_INVALID_COMBINATION, true,
+           "ideal core -3, mask 0");
+}
+
+static void IdealCoreOutsideMask(void) {
+    static const char *const NAME =
+        "svcSetThreadCoreMask with an ideal core outside the mask answers InvalidCombination";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Expect(NAME, svcSetThreadCoreMask(CUR_THREAD_HANDLE, 2, 0x3u), SVC_INVALID_COMBINATION, true,
+           "ideal core 2, mask 0x3");
+}
+
+static void StartClosedThread(void) {
+    static const char *const NAME = "svcStartThread on a closed handle answers InvalidHandle";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    Expect(NAME, svcStartThread(closed_handle), SVC_INVALID_HANDLE, true,
+           "handle closed before the call");
+}
+
 void RunSvc(void) {
     if (!ReportStart(SUITE, OPEN)) {
         return;
@@ -434,6 +597,20 @@ void RunSvc(void) {
               (uintptr_t)READ_ONLY, false, 0u, SVC_PERMISSION_READ, READ_ONLY);
     HeapStep();
     MapMemory();
+    WaitForAddressMisaligned();
+    WaitForAddressBadType();
+    WaitForAddressMismatch();
+    WaitForAddressTimeout();
+    SignalToAddressBadType();
+    SignalToAddressMismatch();
+    SignalToAddressIncrement();
+    ConnectLongPort();
+    ConnectMissingPort();
+    SendSyncClosed();
+    BadThreadPriority();
+    EmptyCoreMask();
+    IdealCoreOutsideMask();
+    StartClosedThread();
     for (uint32_t i = 0; i < 2u; ++i) {
         svcCloseHandle(writable[i]);
         svcCloseHandle(readable[i]);

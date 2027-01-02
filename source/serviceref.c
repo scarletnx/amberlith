@@ -143,6 +143,16 @@ static const struct {
                                     "InvalidServiceName" },
     [SERVICE_IPC_CLOSE] = { "ipc",
                             "a Close is answered SessionClosed, and so is the next request" },
+    [SERVICE_IPC_DOMAIN_CONVERT] = { "ipc", "converting a session of set to a domain serves "
+                                            "GetLanguageCode on its object" },
+    [SERVICE_IPC_DOMAIN_COPY] = { "ipc", "CopyFromCurrentDomain gives a plain session that serves "
+                                         "after the domain object closes" },
+    [SERVICE_IPC_DOMAIN_NOT_DOMAIN] = { "ipc", "CopyFromCurrentDomain on a plain session is "
+                                               "refused as TargetNotDomain" },
+    [SERVICE_IPC_DOMAIN_BAD_OBJECT] = { "ipc", "CopyFromCurrentDomain of an absent object id is "
+                                               "refused as DomainObjectNotFound" },
+    [SERVICE_IPC_BAD_MAGIC] = { "ipc", "a CMIF request without the SFCI magic is refused" },
+    [SERVICE_IPC_BAD_VERSION] = { "ipc", "a CMIF request with header version 2 is refused" },
     [SERVICE_HID_SAMPLING] = { "hid",
                                "each npad entry numbers twice its state, the states one apart" },
     [SERVICE_SNAP_COHERENT] = { "time-snap", "a clock snapshot holds the user clock, its time "
@@ -1870,6 +1880,91 @@ bool ServiceJudgeSessionClose(uint32_t open_rc, uint32_t close_rc, uint32_t afte
              : !stays      ? "the session answered after its Close"
                            : "SessionClosed both",
              (unsigned)open_rc, (unsigned)close_rc, (unsigned)after_rc);
+    return passed;
+}
+
+bool ServiceJudgeDomainConvert(const ServiceDomainConvert *seen, char *out, size_t out_size) {
+    const bool passed = seen->open_rc == 0u && seen->convert_rc == 0u && seen->object_id != 0u &&
+                        seen->ask_rc == 0u && seen->code != 0u;
+    snprintf(out, out_size,
+             "%s: set opened 0x%x, ConvertCurrentObjectToDomain 0x%x id %u, GetLanguageCode 0x%x "
+             "0x%llx",
+             seen->open_rc != 0u      ? "no session"
+             : seen->convert_rc != 0u ? "convert refused"
+             : seen->object_id == 0u  ? "zero object id"
+             : seen->ask_rc != 0u     ? "domain call refused"
+             : seen->code == 0u       ? "empty language code"
+                                      : "domain serves",
+             (unsigned)seen->open_rc, (unsigned)seen->convert_rc, (unsigned)seen->object_id,
+             (unsigned)seen->ask_rc, (unsigned long long)seen->code);
+    return passed;
+}
+
+bool ServiceJudgeDomainCopy(const ServiceDomainCopy *seen, char *out, size_t out_size) {
+    const bool setup_ok = seen->open_rc == 0u && seen->convert_rc == 0u && seen->object_id != 0u &&
+                          seen->copy_rc == 0u && seen->copy_handle;
+    const bool closed_ok = seen->close_rc == 0u && seen->after_rc != 0u;
+    const bool copy_ok = seen->copy_ask_rc == 0u && seen->copy_code != 0u;
+    const bool passed = setup_ok && closed_ok && copy_ok;
+    snprintf(out, out_size,
+             "%s: open 0x%x, convert 0x%x id %u, copy 0x%x %s, close 0x%x, after 0x%x, copied "
+             "GetLanguageCode 0x%x 0x%llx",
+             !setup_ok                ? "setup failed"
+             : seen->close_rc != 0u   ? "domain close failed"
+             : seen->after_rc == 0u   ? "closed domain object still answered"
+             : !copy_ok               ? "copied session failed"
+                                      : "copy outlived domain close",
+             (unsigned)seen->open_rc, (unsigned)seen->convert_rc, (unsigned)seen->object_id,
+             (unsigned)seen->copy_rc, seen->copy_handle ? "a handle" : "no handle",
+             (unsigned)seen->close_rc, (unsigned)seen->after_rc, (unsigned)seen->copy_ask_rc,
+             (unsigned long long)seen->copy_code);
+    return passed;
+}
+
+bool ServiceJudgeCopyNotDomain(uint32_t open_rc, uint32_t copy_rc, bool handed, char *out,
+                               size_t out_size) {
+    const bool passed = open_rc == 0u && copy_rc == SERVICE_HIPC_TARGET_NOT_DOMAIN && !handed;
+    snprintf(out, out_size, "%s: open 0x%x, CopyFromCurrentDomain 0x%x%s (expected 0x%x)",
+             open_rc != 0u ? "no session"
+             : passed      ? "TargetNotDomain"
+             : handed      ? "handed a session"
+                           : "answered otherwise",
+             (unsigned)open_rc, (unsigned)copy_rc, handed ? " with handle" : "",
+             (unsigned)SERVICE_HIPC_TARGET_NOT_DOMAIN);
+    return passed;
+}
+
+bool ServiceJudgeCopyMissingObject(uint32_t open_rc, uint32_t convert_rc, uint32_t copy_rc,
+                                   bool handed, char *out, size_t out_size) {
+    const bool passed = open_rc == 0u && convert_rc == 0u &&
+                        copy_rc == SERVICE_HIPC_OBJECT_NOT_FOUND && !handed;
+    snprintf(out, out_size,
+             "%s: open 0x%x, convert 0x%x, CopyFromCurrentDomain 0x%x%s (expected 0x%x)",
+             open_rc != 0u      ? "no session"
+             : convert_rc != 0u ? "convert refused"
+             : passed           ? "DomainObjectNotFound"
+             : handed           ? "handed a session"
+                                : "answered otherwise",
+             (unsigned)open_rc, (unsigned)convert_rc, (unsigned)copy_rc,
+             handed ? " with handle" : "", (unsigned)SERVICE_HIPC_OBJECT_NOT_FOUND);
+    return passed;
+}
+
+bool ServiceJudgeBadCmifHeader(uint32_t open_rc, uint32_t svc_rc, uint32_t reply_rc, char *out,
+                               size_t out_size) {
+    const bool closed = svc_rc == SERVICE_SESSION_CLOSED;
+    const bool invalid = svc_rc == 0u && reply_rc == SERVICE_SF_INVALID_IN_HEADER;
+    const bool passed = open_rc == 0u && (closed || invalid);
+    snprintf(out, out_size,
+             "%s: open 0x%x, svc 0x%x, reply 0x%x (expected SessionClosed 0x%x or "
+             "InvalidCmifInHeader 0x%x)",
+             open_rc != 0u ? "no session"
+             : closed      ? "refused with SessionClosed"
+             : invalid     ? "refused with InvalidCmifInHeader"
+             : svc_rc == 0u && reply_rc == 0u ? "accepted malformed header"
+                                              : "answered otherwise",
+             (unsigned)open_rc, (unsigned)svc_rc, (unsigned)reply_rc,
+             (unsigned)SERVICE_SESSION_CLOSED, (unsigned)SERVICE_SF_INVALID_IN_HEADER);
     return passed;
 }
 
