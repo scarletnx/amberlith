@@ -946,6 +946,21 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	cafeos: Espresso memory mirrors (MEM1, MEM0, locked cache) and bounds	judge	none	-	host
+reference	cafeos: coreinit OSSystemInfo, OSGetMemBound, thread-specific slots and ExpHeap alignment	judge	none	-	host
+reference	cafeos: Latte IPC mailbox ping/reply handshake and fault rejection	judge	none	-	host
+reference	orbis: direct memory non-fixed and MAP_FIXED aliasing, coherency and unmap isolation	judge	none	-	host
+reference	orbis: libSceUlt condvar two-phase wait preserves caller phase on mutex retake	judge	none	-	host
+reference	orbis: libkernel fcntl, cpuset_getaffinity and process counter contracts	judge	none	-	host
+reference	vitakern: thread wait-phase isolation across delay, vblank, pad and touch waits	judge	none	-	host
+reference	vitakern: lwmutex and lwcond two-phase wait, broadcast wake and ownership handoff	judge	none	-	host
+reference	xboxkern: Xenon 6-thread KPCR layout, physical window translation and TLS slots	judge	none	-	host
+reference	xboxkern: XEX2 header validation refuses encrypted, LZX-compressed and truncated images	judge	none	-	host
+reference	xboxkern: Xbox kernel DPC queue, interrupt count and HalReturnToFirmware contract	judge	none	-	host
+reference	oshost: Win32 NtAlertThreadByThreadId wake, invalid CID and NtYieldExecution	judge	none	-	host
+reference	oshost: Win32 VM page rights, guard/cross-page faults and PE section protection	judge	none	-	host
+reference	oshost: Win32 TEB layout and oversized TLS block out-of-band placement	judge	none	-	host
+reference	oshost: Android app folder fallback and AInput key/touch tap coalescing	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

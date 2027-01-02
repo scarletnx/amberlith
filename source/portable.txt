@@ -93,6 +93,11 @@ source/ndsbgref.c
 source/ndsblendref.c
 source/autotestsref.c
 source/spuref.c
+source/cafeosref.c
+source/orbisref.c
+source/vitakernref.c
+source/xboxkernref.c
+source/oshostref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -151,5 +156,10 @@ source/tests/t_ndsbgref.c
 source/tests/t_ndsblendref.c
 source/tests/t_autotestsref.c
 source/tests/t_spuref.c
+source/tests/t_cafeosref.c
+source/tests/t_orbisref.c
+source/tests/t_vitakernref.c
+source/tests/t_xboxkernref.c
+source/tests/t_oshostref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

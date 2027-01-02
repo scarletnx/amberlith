@@ -2569,4 +2569,9 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceCafeOs();
+    RunReferenceOrbis();
+    RunReferenceVitaKern();
+    RunReferenceXboxKern();
+    RunReferenceOsHost();
 }

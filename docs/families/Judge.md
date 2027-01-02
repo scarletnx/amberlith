@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| reference | 664 | 573 | 547 | 664 | 14 | 592 |
+| **All** | **952** | **833** | **800** | **951** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,16 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - fifteen on non-Horizon OS/HLE kernel judges: three on Wii U Cafe OS (`source/cafeosref.c`:
+    Espresso MEM1/MEM0/locked-cache mirrors, coreinit OSSystemInfo/OSGetMemBound/TLS/ExpHeap
+    alignment, and Latte IPC mailbox handshakes), three on PS4 Orbis (`source/orbisref.c`: direct
+    memory non-fixed and `MAP_FIXED` aliasing with unmap isolation, libSceUlt condvar two-phase
+    wait and mutex retake, and libkernel `fcntl`/`cpuset_getaffinity`/process counter), two on PS
+    Vita SceKernel (`source/vitakernref.c`: single-step wait-phase isolation across delay, vblank,
+    pad and touch, and `lwmutex`/`lwcond` two-phase wait and handoff), three on Xbox/X360/XOne
+    (`source/xboxkernref.c`: Xenon 6-thread KPCR layout, physical window translation and TLS slots,
+    XEX2 encryption/LZX header refusal, and Xbox DPC/IRQ/`HalReturnToFirmware`), and four on
+    Win32/Android (`source/oshostref.c`: `NtAlertThreadByThreadId` and `NtYieldExecution`, VM page
+    rights/guard/cross-page `#PF` and PE section protection, TEB self-pointers and oversized TLS
+    out-of-band placement, and Android app state folder fallback and AInput key/touch coalescing).
