@@ -2569,4 +2569,5 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceIsa();
 }

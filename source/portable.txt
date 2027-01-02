@@ -93,6 +93,7 @@ source/ndsbgref.c
 source/ndsblendref.c
 source/autotestsref.c
 source/spuref.c
+source/isaref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -151,5 +152,6 @@ source/tests/t_ndsbgref.c
 source/tests/t_ndsblendref.c
 source/tests/t_autotestsref.c
 source/tests/t_spuref.c
+source/tests/t_isaref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

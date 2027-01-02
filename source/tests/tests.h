@@ -655,6 +655,11 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// Portable CPU ISA, SIMD, floating-point, atomic, and edge-case reference models and judges
+/// across AArch64, x86-64, ARM32, PowerPC, MIPS/R5900, SH-4, and Motorola 68000 (source/isaref.c):
+/// part of the reference suite.
+void RunReferenceIsa(void);
+
 #ifdef __cplusplus
 }
 #endif
