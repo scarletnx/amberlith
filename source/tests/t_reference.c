@@ -2640,4 +2640,10 @@ void RunReference(void) {
     RunReferenceMdBus();
     RunReferenceOunceInfo();
     RunReferenceIsa();
+    RunReferenceSdhci();
+    RunReferenceUsbHid();
+    RunReferenceDmaTimer();
+    RunReferenceIrq();
+    RunReferenceStorageNet();
+    RunReferenceNvdecVic();
 }

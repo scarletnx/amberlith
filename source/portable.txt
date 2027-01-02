@@ -126,6 +126,12 @@ source/gbabiosref.c
 source/mdbusref.c
 source/ounceinforef.c
 source/isaref.c
+source/sdhciref.c
+source/usbhidref.c
+source/dmatimerref.c
+source/irqref.c
+source/storagenetref.c
+source/nvdecvicref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -217,5 +223,11 @@ source/tests/t_gbabiosref.c
 source/tests/t_mdbusref.c
 source/tests/t_ounceinforef.c
 source/tests/t_isaref.c
+source/tests/t_sdhciref.c
+source/tests/t_usbhidref.c
+source/tests/t_dmatimerref.c
+source/tests/t_irqref.c
+source/tests/t_storagenetref.c
+source/tests/t_nvdecvicref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c
