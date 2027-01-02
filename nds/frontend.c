@@ -50,6 +50,7 @@ static void RunReferenceSteps(void) {
     RunReferenceNdsSprites();
     RunReferenceNdsBg();
     RunReferenceNdsBlend();
+    RunReferenceNdsGxFifo();
 }
 
 // The judge first and always, as on every frontend; then the C library's cases, the DS's display

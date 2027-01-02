@@ -2571,4 +2571,9 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferencePs1Dma();
+    RunReferencePs2Dmac();
+    RunReferencePs3Lv2();
+    RunReferenceCtrY2r();
+    RunReferenceNdsGxFifo();
 }

@@ -663,6 +663,21 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// The PS1 DMA channel 6 (OTC) burst completion judge (source/ps1dmaref.c): part of the reference suite.
+void RunReferencePs1Dma(void);
+
+/// The PS2 EE DMAC CPCOND0 and D_ENABLEW.CPND judge (source/ps2dmacref.c): part of the reference suite.
+void RunReferencePs2Dmac(void);
+
+/// The PS3 LV2 user memory budget, error codes and timebase judge (source/ps3lv2ref.c): part of the reference suite.
+void RunReferencePs3Lv2(void);
+
+/// The 3DS Y2R BT.601 fixed-point conversion and 8x8 Morton layout judge (source/ctry2rref.c): part of the reference suite.
+void RunReferenceCtrY2r(void);
+
+/// The DS GXSTAT FIFO status/IRQ mode and POWCNT1 display-swap judge (source/ndsgxfiforef.c): part of the reference suite.
+void RunReferenceNdsGxFifo(void);
+
 #ifdef __cplusplus
 }
 #endif
