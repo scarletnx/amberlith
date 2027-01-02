@@ -946,6 +946,27 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	texfmt: BC7 Mode 6 constant blocks encode exact even, odd, and mixed endpoints	judge	none	-	host
+reference	texfmt: BC7 Mode 6 encodes 1D, diagonal, transparent, and 2D gradients within error bounds	judge	none	-	host
+reference	texfmt: BC7 Mode 6 direct weight mapping handles anchor flip and 4-bit quantization	judge	none	-	host
+reference	texfmt: BC7 Mode 6 decoder rejects non-mode-6 headers and out-of-range texels	judge	none	-	host
+reference	present: aspect-ratio fit rectangle centers pillars and bars with rounding	judge	none	-	host
+reference	present: unorm quantization rounds 8, 16, and 24-bit values to nearest across the sweep	judge	none	-	host
+reference	present: viewport transform and scissor clip map non-NDC coordinates and cut at edges	judge	none	-	host
+reference	present: masked colour clear writes only enabled channels inside the clear rectangle	judge	none	-	host
+reference	present: depth compare ops and Porter-Duff source-over blend match spec rules	judge	none	-	host
+reference	emummc: GPT header and partition entry CRC-32 validation accepts valid tables and rejects tampering	judge	none	-	host
+reference	emummc: calibration CRC-16 nibble table matches known vectors and catches corruption	judge	none	-	host
+reference	emummc: FAT12 and FAT32 boot sectors and FAT chain integrity validate partition geometry	judge	none	-	host
+reference	emummc: partition alignment and non-overlapping LBA range rules	judge	none	-	host
+reference	dos: VBE ModeInfoBlock RGB field parsing and pixel packing across 15, 16, 24, and 32 bpp	judge	none	-	host
+reference	dos: MZ executable header relocation and load-image size arithmetic	judge	none	-	host
+reference	dos: PSP command tail and FAT 8.3 filename canonicalization	judge	none	-	host
+reference	dos: freestanding memory and float helper rules match C11 semantics	judge	none	-	host
+reference	input: gameport one-shot axis calibration maps low, centre, high, and default pot bounds	judge	none	-	host
+reference	input: radial and axial stick deadzones rescale smoothly from threshold to full scale	judge	none	-	host
+reference	input: PS/2 set-1 scancode decoder tracks E0 extended prefix and break bit to HID usages	judge	none	-	host
+reference	input: button bitmask permutation and trigger-to-digital threshold mapping	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
