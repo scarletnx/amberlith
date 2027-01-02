@@ -623,6 +623,67 @@ static void *CondWaiter(void *argument) {
     return NULL;
 }
 
+/// What CondSteps found, and where it stands: in a thread of its own, since a wait that the library never
+/// ends would otherwise hold the whole run.
+static PosixCondSeen cond_seen;
+static struct timespec cond_start;
+static const char *volatile cond_step;
+static volatile bool cond_done;
+
+static void *CondSteps(void *argument) {
+    (void)argument;
+    struct timespec deadline = cond_start;
+    deadline.tv_nsec += 20000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        deadline.tv_sec += 1;
+        deadline.tv_nsec -= 1000000000L;
+    }
+    pthread_mutex_lock(&cond_shared.mutex);
+    int tw = 0;
+    do {
+        tw = pthread_cond_timedwait(&cond_shared.cond, &cond_shared.mutex, &deadline);
+    } while (tw == 0 && !cond_shared.go);
+    pthread_mutex_unlock(&cond_shared.mutex);
+    cond_seen.timedwait_etimedout = (tw == ETIMEDOUT);
+
+    cond_step = "a broadcast to two waiters";
+    pthread_t waiters[2];
+    int made = 0;
+    for (; made < 2; ++made) {
+        if (pthread_create(&waiters[made], NULL, CondWaiter, NULL) != 0) {
+            break;
+        }
+    }
+    if (made == 2) {
+        const struct timespec tick = { 0, 1000000L };
+        for (int ms = 0; ms < 2000; ++ms) {
+            pthread_mutex_lock(&cond_shared.mutex);
+            const uint32_t ready = cond_shared.waiting;
+            pthread_mutex_unlock(&cond_shared.mutex);
+            if (ready == 2u) {
+                break;
+            }
+            nanosleep(&tick, NULL);
+        }
+        pthread_mutex_lock(&cond_shared.mutex);
+        cond_shared.go = true;
+        cond_seen.broadcast_rc = pthread_cond_broadcast(&cond_shared.cond);
+        pthread_mutex_unlock(&cond_shared.mutex);
+    } else {
+        pthread_mutex_lock(&cond_shared.mutex);
+        cond_shared.go = true;
+        pthread_cond_broadcast(&cond_shared.cond);
+        pthread_mutex_unlock(&cond_shared.mutex);
+        cond_seen.broadcast_rc = -1;
+    }
+    for (int i = 0; i < made; ++i) {
+        pthread_join(waiters[i], NULL);
+    }
+    cond_seen.woken = cond_shared.woken;
+    cond_done = true;
+    return NULL;
+}
+
 static void CondWaitAndBroadcast(void) {
     static const char *const NAME =
         "pthread_cond_timedwait times out with ETIMEDOUT and broadcast wakes two waiters";
@@ -648,54 +709,26 @@ static void CondWaitAndBroadcast(void) {
     cond_shared.woken = 0u;
     cond_shared.go = false;
 
-    PosixCondSeen seen = { .expected_waiters = 2u };
-    struct timespec deadline = now;
-    deadline.tv_nsec += 20000000L;
-    if (deadline.tv_nsec >= 1000000000L) {
-        deadline.tv_sec += 1;
-        deadline.tv_nsec -= 1000000000L;
+    cond_seen = (PosixCondSeen){ .expected_waiters = 2u };
+    cond_start = now;
+    cond_step = "a timed wait of 20 ms";
+    cond_done = false;
+    pthread_t steps;
+    if (pthread_create(&steps, NULL, CondSteps, NULL) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pthread_create failed");
+        return;
     }
-    pthread_mutex_lock(&cond_shared.mutex);
-    int tw = 0;
-    do {
-        tw = pthread_cond_timedwait(&cond_shared.cond, &cond_shared.mutex, &deadline);
-    } while (tw == 0 && !cond_shared.go);
-    pthread_mutex_unlock(&cond_shared.mutex);
-    seen.timedwait_etimedout = (tw == ETIMEDOUT);
-
-    pthread_t waiters[2];
-    int made = 0;
-    for (; made < 2; ++made) {
-        if (pthread_create(&waiters[made], NULL, CondWaiter, NULL) != 0) {
-            break;
-        }
+    const struct timespec look = { 0, 5000000L };
+    for (unsigned looks = 0; looks < 1000u && !cond_done; ++looks) {
+        nanosleep(&look, NULL);
     }
-    if (made == 2) {
-        const struct timespec tick = { 0, 1000000L };
-        for (int ms = 0; ms < 2000; ++ms) {
-            pthread_mutex_lock(&cond_shared.mutex);
-            const uint32_t ready = cond_shared.waiting;
-            pthread_mutex_unlock(&cond_shared.mutex);
-            if (ready == 2u) {
-                break;
-            }
-            nanosleep(&tick, NULL);
-        }
-        pthread_mutex_lock(&cond_shared.mutex);
-        cond_shared.go = true;
-        seen.broadcast_rc = pthread_cond_broadcast(&cond_shared.cond);
-        pthread_mutex_unlock(&cond_shared.mutex);
-    } else {
-        pthread_mutex_lock(&cond_shared.mutex);
-        cond_shared.go = true;
-        pthread_cond_broadcast(&cond_shared.cond);
-        pthread_mutex_unlock(&cond_shared.mutex);
-        seen.broadcast_rc = -1;
+    if (!cond_done) {
+        // The thread stays where it waits, with what it waits on, until the program ends.
+        CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, false, "%s did not come back within 5 s", cond_step);
+        return;
     }
-    for (int i = 0; i < made; ++i) {
-        pthread_join(waiters[i], NULL);
-    }
-    seen.woken = cond_shared.woken;
+    pthread_join(steps, NULL);
+    const PosixCondSeen seen = cond_seen;
     pthread_cond_destroy(&cond_shared.cond);
     pthread_mutex_destroy(&cond_shared.mutex);
 
@@ -1241,6 +1274,15 @@ static struct {
     LitmusResult result;
 } litmus_state;
 
+/// Three threads that only spin stand still for ever on a system that runs two at once and never takes the
+/// processor from one (the PS3's lv2): after many turns of a wait, a short sleep lets the third run.
+static void LitmusGiveWay(uint32_t spins) {
+    if ((spins & 0x3FFFu) == 0u) {
+        const struct timespec moment = { 0, 1000L };
+        nanosleep(&moment, NULL);
+    }
+}
+
 static void LitmusSync(unsigned tid) {
     const uint32_t mine = litmus_state.phase[tid] ^ 1u;
     litmus_state.phase[tid] = mine;
@@ -1249,7 +1291,8 @@ static void LitmusSync(unsigned tid) {
         atomic_store_explicit(&litmus_state.arrive, 0u, memory_order_relaxed);
         atomic_store_explicit(&litmus_state.sense, mine, memory_order_seq_cst);
     } else {
-        while (atomic_load_explicit(&litmus_state.sense, memory_order_seq_cst) != mine) {
+        for (uint32_t spins = 1u; atomic_load_explicit(&litmus_state.sense, memory_order_seq_cst) != mine; ++spins) {
+            LitmusGiveWay(spins);
         }
     }
 }
@@ -1329,7 +1372,8 @@ static void LitmusBody(unsigned tid) {
                 atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
                 atomic_thread_fence(memory_order_seq_cst);
             } else {
-                while (atomic_load_explicit(&litmus_state.x, memory_order_relaxed) == 0u) {
+                for (uint32_t spins = 1u; atomic_load_explicit(&litmus_state.x, memory_order_relaxed) == 0u; ++spins) {
+                    LitmusGiveWay(spins);
                 }
                 litmus_state.seen[1][0] = 1u;
             }

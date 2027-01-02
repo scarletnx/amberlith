@@ -777,8 +777,9 @@ uint32_t IsaArmF16ToF32(uint16_t h) {
 }
 
 uint32_t IsaArmV7VrecpsF32(uint32_t a, uint32_t b) {
-    // ARMv7 VRECPS rounds the single-precision product before subtracting from 2.0f.
-    const float prod = BitsToF32(a) * BitsToF32(b);
+    // ARMv7 VRECPS rounds the single-precision product before subtracting from 2.0f: volatile, as GCC
+    // makes one fused operation of the two where the processor has one (the PS3's, ARM64), which rounds once.
+    const volatile float prod = BitsToF32(a) * BitsToF32(b);
     return F32ToBits(2.0f - prod);
 }
 

@@ -160,33 +160,44 @@ static void CheckVmxInteger(void) {
                CHECK_NONE, ok, "vmx integer mismatch");
 }
 
+/// Holds the lanes of `got` that `lanes` names (bit 0 the first) to `want`, and says the first that differs.
+static bool VmxLanes(const char *what, IsaVec128 got, IsaVec128 want, unsigned lanes, char *said, size_t size) {
+    for (unsigned i = 0; i < 4u; ++i) {
+        if ((lanes & (1u << i)) != 0u && got.w[i] != want.w[i]) {
+            snprintf(said, size, "%s: lane %u is 0x%08X, expected 0x%08X", what, i, (unsigned)got.w[i],
+                     (unsigned)want.w[i]);
+            return false;
+        }
+    }
+    return true;
+}
+
 static void CheckVmxFloat(void) {
     const IsaVec128 v3 = {{0x3F800000u, 0xC0200000u, 0x00000001u, 0xFF800001u}};
     const IsaVec128 v4 = {{0x40000000u, 0x3F000000u, 0x40400000u, 0x3F800000u}};
     const IsaVec128 v7 = {{0x40200000u, 0xC0200000u, 0x3F400000u, 0xBE800000u}};
     const IsaVec128 den = {{0x00400000u, 0x00400000u, 0x00400000u, 0x00400000u}};
-    bool ok = true;
-    const IsaVec128 add0 = IsaVmxAddFp(v3, v4, false);
-    ok = ok && add0.w[0] == F32Bits(3.0f) && add0.w[1] == F32Bits(-2.0f) &&
-         add0.w[2] == F32Bits(3.0f) && add0.w[3] == 0x7FC00000u;
-    const IsaVec128 mad0 = IsaVmxMaddFp(v3, v4, v4, false);
-    ok = ok && mad0.w[0] == F32Bits(4.0f) && mad0.w[1] == F32Bits(-0.75f);
-    // NJ=1 flushes denormal inputs to zero: 0x00000001 + 0x00000001 -> +0.0f
-    const IsaVec128 nj_add = IsaVmxAddFp(v3, v3, true);
-    ok = ok && nj_add.w[2] == 0u;
-    const IsaVec128 nj_mad = IsaVmxMaddFp(v3, den, den, true);
-    ok = ok && nj_mad.w[0] == 0u && nj_mad.w[2] == 0u;
-    // Rounding modes on [2.5, -2.5, 0.75, -0.25]
-    ok = ok && Vec128Eq(IsaVmxRoundFp(v7, 0u),
-                        (IsaVec128){{F32Bits(2.0f), F32Bits(-2.0f), F32Bits(1.0f), F32Bits(0.0f)}});
-    ok = ok && Vec128Eq(IsaVmxRoundFp(v7, 1u),
-                        (IsaVec128){{F32Bits(2.0f), F32Bits(-2.0f), F32Bits(0.0f), F32Bits(-0.0f)}});
-    ok = ok && Vec128Eq(IsaVmxRoundFp(v7, 2u),
-                        (IsaVec128){{F32Bits(3.0f), F32Bits(-2.0f), F32Bits(1.0f), F32Bits(-0.0f)}});
-    ok = ok && Vec128Eq(IsaVmxRoundFp(v7, 3u),
-                        (IsaVec128){{F32Bits(2.0f), F32Bits(-3.0f), F32Bits(0.0f), F32Bits(-1.0f)}});
+    const IsaVec128 zero = {{0u, 0u, 0u, 0u}};
+    char said[128] = "every lane as expected";
+    const bool ok =
+        VmxLanes("vaddfp", IsaVmxAddFp(v3, v4, false),
+                 (IsaVec128){{F32Bits(3.0f), F32Bits(-2.0f), F32Bits(3.0f), 0x7FC00000u}}, 0xFu, said, sizeof(said)) &&
+        VmxLanes("vmaddfp", IsaVmxMaddFp(v3, v4, v4, false),
+                 (IsaVec128){{F32Bits(4.0f), F32Bits(-0.75f), 0u, 0u}}, 0x3u, said, sizeof(said)) &&
+        // NJ=1 flushes denormal inputs to zero: 0x00000001 + 0x00000001 -> +0.0f
+        VmxLanes("vaddfp with NJ", IsaVmxAddFp(v3, v3, true), zero, 0x4u, said, sizeof(said)) &&
+        VmxLanes("vmaddfp with NJ", IsaVmxMaddFp(v3, den, den, true), zero, 0x5u, said, sizeof(said)) &&
+        // Rounding modes on [2.5, -2.5, 0.75, -0.25]
+        VmxLanes("vrfin", IsaVmxRoundFp(v7, 0u),
+                 (IsaVec128){{F32Bits(2.0f), F32Bits(-2.0f), F32Bits(1.0f), F32Bits(0.0f)}}, 0xFu, said, sizeof(said)) &&
+        VmxLanes("vrfiz", IsaVmxRoundFp(v7, 1u),
+                 (IsaVec128){{F32Bits(2.0f), F32Bits(-2.0f), F32Bits(0.0f), F32Bits(-0.0f)}}, 0xFu, said, sizeof(said)) &&
+        VmxLanes("vrfip", IsaVmxRoundFp(v7, 2u),
+                 (IsaVec128){{F32Bits(3.0f), F32Bits(-2.0f), F32Bits(1.0f), F32Bits(-0.0f)}}, 0xFu, said, sizeof(said)) &&
+        VmxLanes("vrfim", IsaVmxRoundFp(v7, 3u),
+                 (IsaVec128){{F32Bits(2.0f), F32Bits(-3.0f), F32Bits(0.0f), F32Bits(-1.0f)}}, 0xFu, said, sizeof(said));
     CHECK_TRUE(SUITE, "isawave2: ppc altivec float lanes, rounding, and non-Java denormal flush",
-               CHECK_NONE, ok, "vmx float mismatch");
+               CHECK_NONE, ok, "%s", said);
 }
 
 static void CheckSpuAlu(void) {
