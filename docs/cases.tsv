@@ -946,6 +946,24 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	sdhci: CMD53 argument packs direction, block mode, rising bit, address and count	judge	none	-	host
+reference	sdhci: SDIO init and CMD52 judge accepts spec responses and refuses missing function error	judge	none	-	host
+reference	sdhci: CMD53 PIO, SDMA, ADMA refusal and power-cycle judge catches upper-lane clobber and missing errors	judge	none	-	host
+reference	usbhid: SETUP packet decode and OHCI/xHCI port stride indexing match USB specs	judge	none	-	host
+reference	usbhid: xHCI reset judge and Command Completion Event TRB encoding match xHCI 1.2	judge	none	-	host
+reference	usbhid: HID boot keyboard enumeration and serial rail CRC-8 match captured frames	judge	none	-	host
+reference	dmatimer: APBDMA AHB_ADDR_WRAP ring windows, CSR.HOLD and DATA_SWAP XOR match TRM	judge	none	-	host
+reference	dmatimer: 8237 ISA DMA wraps byte channels at 64 KiB and word channels at 128 KiB	judge	none	-	host
+reference	dmatimer: HPET judge accepts 32-bit periodic, 64-bit one-shot and wrap, refusing stale high half	judge	none	-	host
+reference	dmatimer: 8254 PIT judge verifies GATE hold/resume, BCD decade countdown and mode 1 one-shot	judge	none	-	host
+reference	irq: GICv2 routing judge verifies TYPER, NS priority scaling and IAR 1022/1023	judge	none	-	host
+reference	irq: GICv2 preemption judge verifies SGI source IDs, nested RPR and EOImodeS DIR	judge	none	-	host
+reference	irq: 8259A PIC judge verifies vectoring, in-service blocking, special mask mode and withdraw	judge	none	-	host
+reference	storagenet: NVMe SQE/CQE layout, PRP1 page-boundary split and CQ phase wrap match NVMe 1.4	judge	none	-	host
+reference	storagenet: E1000 judge verifies 93C46 EECD==EERD parity and DTYP=1 VLE vs TSE	judge	none	-	host
+reference	storagenet: ICH AC97 judge verifies CAS semaphore and LVI advance after halt at CELV	judge	none	-	host
+reference	nvdecvic: Host1x opcodes, 32-bit syncpoint wrap and 256-byte IOVA shift match hardware	judge	none	-	host
+reference	nvdecvic: display controller RGB565 expansion, src-over/K1 blend and FNV-1a pixel hash match	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

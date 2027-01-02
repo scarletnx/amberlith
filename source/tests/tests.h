@@ -655,6 +655,30 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// The SDHCI / SDIO card init, CMD52 and CMD53 transfer judge (source/sdhciref.c): part of the
+/// reference suite.
+void RunReferenceSdhci(void);
+
+/// The USB core, xHCI 1.2 reset/TRB, HID boot keyboard and serial rail CRC-8 judge
+/// (source/usbhidref.c): part of the reference suite.
+void RunReferenceUsbHid(void);
+
+/// The APBDMA wrap/swap, 8237 ISA DMA, HPET and 8254 PIT judge (source/dmatimerref.c): part of
+/// the reference suite.
+void RunReferenceDmaTimer(void);
+
+/// The GICv2 routing/preemption/EOImodeS and 8259A PIC judge (source/irqref.c): part of the
+/// reference suite.
+void RunReferenceIrq(void);
+
+/// The NVMe 1.4, E1000 EEPROM/TSO and ICH AC97 judge (source/storagenetref.c): part of the
+/// reference suite.
+void RunReferenceStorageNet(void);
+
+/// The Host1x/NVDEC/VIC command framing and display controller blend/hash judge
+/// (source/nvdecvicref.c): part of the reference suite.
+void RunReferenceNvdecVic(void);
+
 #ifdef __cplusplus
 }
 #endif
