@@ -2569,4 +2569,9 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceCrypto();
+    RunReferenceComp();
+    RunReferenceCodec();
+    RunReferencePatch();
+    RunReferenceArchive();
 }

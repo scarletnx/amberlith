@@ -7,9 +7,9 @@ family reports can be believed without them.
 | Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF | On the PS3's SELF |
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
-| support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| support | 270 | 244 | 237 | 269 | 39 | 252 |
+| reference | 673 | 573 | 547 | 673 | 14 | 592 |
+| **All** | **959** | **833** | **800** | **958** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,12 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - twenty-four on portable library algorithms: eight in `source/cryptoref.c` (FIPS 180-4 SHA-256,
+    NIST SP 800-38A AES-128-CTR, IEEE 1619 AES-128-XTS, NIST SP 800-38D AES-128/256-GCM with tamper
+    rejection, parametric CRC-8/16/32 and XXH64), seven in `source/compref.c` (Adler-32, zlib
+    DEFLATE/inflate with guard checks, LZ4, Yaz0, RFC 8878 Zstandard and LZMA1), four in
+    `source/codecref.c` (Opus framing, Vorbis IMDCT and Ogg page CRC, FLAC stereo frame decode and
+    BMP/PNM still-image decoding), two in `source/patchref.c` (IPS, IPS32 and PCHTXT with atomic
+    bounds checks) and three in `source/archiveref.c` (XDVDFS, ISO 9660, ECMA-130 Mode 1 P/Q ECC and
+    CHD header validation).
