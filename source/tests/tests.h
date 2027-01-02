@@ -677,6 +677,13 @@ void RunReferenceCtrY2r(void);
 
 /// The DS GXSTAT FIFO status/IRQ mode and POWCNT1 display-swap judge (source/ndsgxfiforef.c): part of the reference suite.
 void RunReferenceNdsGxFifo(void);
+/// The shading rate image (VRS) palette encoding, resampling and judge rules (source/vrsref.c):
+/// part of the reference suite.
+void RunReferenceVrs(void);
+
+/// The Vita GPU (SGX543 / sceGxm) YUV420, Morton swizzle, 32x32 tile, 24-bit RGB and picture
+/// layout rules (source/vitagxmref.c): part of the reference suite.
+void RunReferenceVitaGxm(void);
 
 #ifdef __cplusplus
 }

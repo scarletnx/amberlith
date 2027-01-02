@@ -100,6 +100,8 @@ source/ps2dmacref.c
 source/ps3lv2ref.c
 source/ctry2rref.c
 source/ndsgxfiforef.c
+source/vrsref.c
+source/vitagxmref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -165,5 +167,7 @@ source/tests/t_ps2dmacref.c
 source/tests/t_ps3lv2ref.c
 source/tests/t_ctry2rref.c
 source/tests/t_ndsgxfiforef.c
+source/tests/t_vrsref.c
+source/tests/t_vitagxmref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

@@ -83,6 +83,40 @@ uint32_t CohBlockLinearOffset(uint32_t x_bytes, uint32_t y, uint32_t width_bytes
     return block * GOB_BYTES * block_height_gobs + gob_in_block * GOB_BYTES + inside;
 }
 
+uint64_t CohBlockLinear3dSize(uint32_t width_bytes, uint32_t height, uint32_t depth,
+                              uint32_t block_height_gobs, uint32_t block_depth) {
+    const uint64_t gobs_x = (width_bytes + GOB_WIDTH_BYTES - 1u) / GOB_WIDTH_BYTES;
+    const uint64_t gobs_y = (height + GOB_HEIGHT_ROWS - 1u) / GOB_HEIGHT_ROWS;
+    const uint64_t blocks_y = (gobs_y + block_height_gobs - 1u) / block_height_gobs;
+    const uint64_t blocks_z = (depth + block_depth - 1u) / block_depth;
+    const uint64_t block_bytes = (uint64_t)GOB_BYTES * block_height_gobs * block_depth;
+    return blocks_z * blocks_y * gobs_x * block_bytes;
+}
+
+uint64_t CohBlockLinear3dOffset(uint32_t x_bytes, uint32_t y, uint32_t z, uint32_t width_bytes,
+                                uint32_t height, uint32_t block_height_gobs, uint32_t block_depth,
+                                bool ounce_gob) {
+    const uint64_t gobs_x = (width_bytes + GOB_WIDTH_BYTES - 1u) / GOB_WIDTH_BYTES;
+    const uint64_t gobs_y = (height + GOB_HEIGHT_ROWS - 1u) / GOB_HEIGHT_ROWS;
+    const uint64_t blocks_y = (gobs_y + block_height_gobs - 1u) / block_height_gobs;
+    const uint64_t block_bytes = (uint64_t)GOB_BYTES * block_height_gobs * block_depth;
+    const uint64_t gy = y / GOB_HEIGHT_ROWS;
+    const uint64_t block_z = z / block_depth;
+    const uint64_t block_y = gy / block_height_gobs;
+    const uint64_t block_x = x_bytes / GOB_WIDTH_BYTES;
+    const uint64_t in_block =
+        ((uint64_t)(z % block_depth) * block_height_gobs + (gy % block_height_gobs)) * GOB_BYTES;
+    const uint32_t gx = x_bytes % GOB_WIDTH_BYTES;
+    const uint32_t gyo = y % GOB_HEIGHT_ROWS;
+    const uint32_t inside =
+        ounce_gob
+            ? ((gx & 32u) << 3) + ((gx & 16u) << 2) + ((gyo & 4u) << 5) + ((gyo & 2u) << 4) +
+                  ((gyo & 1u) << 4) + (gx & 15u)
+            : ((gx & 32u) << 3) + ((gx & 16u) << 1) + ((gyo & 6u) << 5) + ((gyo & 1u) << 4) +
+                  (gx & 15u);
+    return ((block_z * blocks_y + block_y) * gobs_x + block_x) * block_bytes + in_block + inside;
+}
+
 const uint8_t COH_SENTINEL[4] = { 0xFF, 0x00, 0xFF, 0x00 };
 
 bool CohImageInit(CohImage *image, uint32_t width, uint32_t height) {
