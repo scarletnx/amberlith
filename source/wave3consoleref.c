@@ -10,19 +10,19 @@
 bool DcJudgeHollyIds(uint32_t sbrev, uint32_t pvr_id, uint32_t spg_vblank, uint32_t spg_load,
                      char *out, size_t out_size) {
     if (sbrev != DC_HOLLY_SBREV) {
-        snprintf(out, out_size, "Holly SB_SBREV was 0x%08X, expected 0x%08X", sbrev, DC_HOLLY_SBREV);
+        snprintf(out, out_size, "Holly SB_SBREV was 0x%08X, expected 0x%08X", (unsigned)sbrev, (unsigned)DC_HOLLY_SBREV);
         return false;
     }
     if (pvr_id != DC_PVR_ID) {
-        snprintf(out, out_size, "PVR_ID was 0x%08X, expected 0x%08X", pvr_id, DC_PVR_ID);
+        snprintf(out, out_size, "PVR_ID was 0x%08X, expected 0x%08X", (unsigned)pvr_id, (unsigned)DC_PVR_ID);
         return false;
     }
     if (spg_vblank != DC_SPG_VBLANK_INT || spg_load != DC_SPG_LOAD) {
-        snprintf(out, out_size, "SPG timings were 0x%08X/0x%08X, expected 0x%08X/0x%08X", spg_vblank,
-                 spg_load, DC_SPG_VBLANK_INT, DC_SPG_LOAD);
+        snprintf(out, out_size, "SPG timings were 0x%08X/0x%08X, expected 0x%08X/0x%08X", (unsigned)spg_vblank,
+                 (unsigned)spg_load, (unsigned)DC_SPG_VBLANK_INT, (unsigned)DC_SPG_LOAD);
         return false;
     }
-    snprintf(out, out_size, "Holly rev 0x%02X, PVR2 ID and SPG timings matched", sbrev);
+    snprintf(out, out_size, "Holly rev 0x%02X, PVR2 ID and SPG timings matched", (unsigned)sbrev);
     return true;
 }
 
@@ -84,20 +84,20 @@ bool NesJudgeBusAndApu(uint16_t ram_alias, uint16_t ppu_alias, uint8_t open_bus_
                        uint8_t pad_byte, bool irq_at_29827, bool irq_at_29828, char *out,
                        size_t out_size) {
     if (ram_alias != 0x0001u) {
-        snprintf(out, out_size, "NES RAM alias resolved to 0x%04X, expected 0x0001", ram_alias);
+        snprintf(out, out_size, "NES RAM alias resolved to 0x%04X, expected 0x0001", (unsigned)ram_alias);
         return false;
     }
     if (ppu_alias != 0x2003u) {
-        snprintf(out, out_size, "NES PPU alias resolved to 0x%04X, expected 0x2003", ppu_alias);
+        snprintf(out, out_size, "NES PPU alias resolved to 0x%04X, expected 0x2003", (unsigned)ppu_alias);
         return false;
     }
     if (open_bus_after_4015 != 0xC3u) {
         snprintf(out, out_size, "$4015 read clobbered open bus to 0x%02X, expected 0xC3",
-                 open_bus_after_4015);
+                 (unsigned)open_bus_after_4015);
         return false;
     }
     if (pad_byte != 0x09u) {
-        snprintf(out, out_size, "controller shift gave 0x%02X, expected 0x09", pad_byte);
+        snprintf(out, out_size, "controller shift gave 0x%02X, expected 0x09", (unsigned)pad_byte);
         return false;
     }
     if (irq_at_29827 || !irq_at_29828) {
@@ -191,11 +191,11 @@ void GbTimerWriteTac(GbTimerState *st, uint8_t val) {
 bool GbJudgeDmgTimer(const GbTimerState *st, uint8_t want_tima, uint8_t want_if, char *out,
                      size_t out_size) {
     if (st->tima != want_tima || st->if_reg != want_if) {
-        snprintf(out, out_size, "DMG timer TIMA=0x%02X IF=0x%02X, expected 0x%02X/0x%02X", st->tima,
-                 st->if_reg, want_tima, want_if);
+        snprintf(out, out_size, "DMG timer TIMA=0x%02X IF=0x%02X, expected 0x%02X/0x%02X", (unsigned)st->tima,
+                 (unsigned)st->if_reg, (unsigned)want_tima, (unsigned)want_if);
         return false;
     }
-    snprintf(out, out_size, "DMG timer TIMA=0x%02X IF=0x%02X matched", st->tima, st->if_reg);
+    snprintf(out, out_size, "DMG timer TIMA=0x%02X IF=0x%02X matched", (unsigned)st->tima, (unsigned)st->if_reg);
     return true;
 }
 
@@ -279,12 +279,12 @@ uint16_t Sg1000MirrorRam(uint16_t addr) {
 bool SmsJudgeMode4AndMapper(uint32_t blue, uint32_t yellow, uint32_t red, uint32_t green,
                             uint8_t spr_winner, bool sram_active, char *out, size_t out_size) {
     if (blue != 0x0000FFu || yellow != 0xFFFF00u || red != 0xFF0000u || green != 0x00FF00u) {
-        snprintf(out, out_size, "SMS CRAM decoded 0x%06X/0x%06X/0x%06X/0x%06X", blue, yellow, red,
-                 green);
+        snprintf(out, out_size, "SMS CRAM decoded 0x%06X/0x%06X/0x%06X/0x%06X", (unsigned)blue, (unsigned)yellow, (unsigned)red,
+                 (unsigned)green);
         return false;
     }
     if (spr_winner != 0u) {
-        snprintf(out, out_size, "SMS sprite priority picked entry %u, expected 0", spr_winner);
+        snprintf(out, out_size, "SMS sprite priority picked entry %u, expected 0", (unsigned)spr_winner);
         return false;
     }
     if (!sram_active) {
@@ -337,14 +337,14 @@ bool ThreeDoJudgeOperaHeader(const uint8_t *buf, size_t len, char *out, size_t o
     for (size_t i = 1; i <= 5u; ++i) {
         if (buf[i] != 0x5Au) {
             snprintf(out, out_size, "Opera sync byte %u was 0x%02X, expected 0x5A", (unsigned)i,
-                     buf[i]);
+                     (unsigned)buf[i]);
             return false;
         }
     }
     const uint32_t block_size = ((uint32_t)buf[76] << 24) | ((uint32_t)buf[77] << 16) |
                                 ((uint32_t)buf[78] << 8) | (uint32_t)buf[79];
     if (block_size != 2048u) {
-        snprintf(out, out_size, "Opera block size was %u, expected 2048", block_size);
+        snprintf(out, out_size, "Opera block size was %u, expected 2048", (unsigned)block_size);
         return false;
     }
     snprintf(out, out_size, "Opera volume header sync and 2048-byte block size matched");
@@ -375,7 +375,7 @@ void CdiDmaStart(CdiDmaChan *ch, uint32_t ccr_addr, uint8_t src_byte) {
 bool CdiJudgeDmaNonRecursive(const CdiDmaChan *ch, char *out, size_t out_size) {
     if (ch->xfers != 1u || ch->mtc != 0u || ch->ccr != 0u || (ch->csr & 0x80u) == 0u) {
         snprintf(out, out_size, "CD-i SCC68070 DMA state wrong (xfers=%u mtc=%u ccr=%02X csr=%02X)",
-                 ch->xfers, ch->mtc, ch->ccr, ch->csr);
+                 (unsigned)ch->xfers, (unsigned)ch->mtc, (unsigned)ch->ccr, (unsigned)ch->csr);
         return false;
     }
     snprintf(out, out_size, "CD-i SCC68070 DMA completed once with CSR done bit set");
@@ -445,22 +445,22 @@ bool PcfxJudgeSubsystems(uint32_t yuv_grey, uint32_t comp_overlap, uint8_t icu_p
                          uint8_t icu_after_ack, uint8_t bram_locked_val, char *out,
                          size_t out_size) {
     if (yuv_grey != 0x808080u) {
-        snprintf(out, out_size, "HuC6261 YUV grey was 0x%06X, expected 0x808080", yuv_grey);
+        snprintf(out, out_size, "HuC6261 YUV grey was 0x%06X, expected 0x808080", (unsigned)yuv_grey);
         return false;
     }
     if (comp_overlap != 0x00FF00u) {
         snprintf(out, out_size, "HuC6261 compositor picked 0x%06X, expected VDC-B 0x00FF00",
-                 comp_overlap);
+                 (unsigned)comp_overlap);
         return false;
     }
     if (icu_preempt != 14u || icu_after_ack != 9u) {
-        snprintf(out, out_size, "PC-FX ICU levels were %u/%u, expected 14/9", icu_preempt,
-                 icu_after_ack);
+        snprintf(out, out_size, "PC-FX ICU levels were %u/%u, expected 14/9", (unsigned)icu_preempt,
+                 (unsigned)icu_after_ack);
         return false;
     }
     if (bram_locked_val != 0x77u) {
         snprintf(out, out_size, "PC-FX Backup RAM was not write-gated (got 0x%02X)",
-                 bram_locked_val);
+                 (unsigned)bram_locked_val);
         return false;
     }
     snprintf(out, out_size, "PC-FX YUV844, dual-VDC priority, ICU and BRAM gate matched");
@@ -497,12 +497,12 @@ uint32_t VbVsuNoiseExpectedShifts(uint32_t samples, uint32_t freq) {
 bool VbJudgeStereoAndNoise(uint32_t left_px, uint32_t mid_px, uint32_t right_px,
                            uint32_t lfsr_mismatches, char *out, size_t out_size) {
     if (left_px != 0xFF0000u || mid_px != 0xFFFFFFu || right_px != 0x00FFFFu) {
-        snprintf(out, out_size, "VIP anaglyph pixels 0x%06X/0x%06X/0x%06X wrong", left_px, mid_px,
-                 right_px);
+        snprintf(out, out_size, "VIP anaglyph pixels 0x%06X/0x%06X/0x%06X wrong", (unsigned)left_px, (unsigned)mid_px,
+                 (unsigned)right_px);
         return false;
     }
     if (lfsr_mismatches != 0u) {
-        snprintf(out, out_size, "VSU noise LFSR had %u mismatches across 8 taps", lfsr_mismatches);
+        snprintf(out, out_size, "VSU noise LFSR had %u mismatches across 8 taps", (unsigned)lfsr_mismatches);
         return false;
     }
     snprintf(out, out_size, "VIP stereo parallax and VSU 8-tap LFSR matched");
@@ -549,13 +549,13 @@ bool NeoGeoJudgePaletteAndStatus(uint32_t red, uint32_t green, uint32_t shadow_g
                                  uint8_t mvs_status, uint8_t aes_status, char *out,
                                  size_t out_size) {
     if (red != 0xFF0000u || green != 0x00FF00u || shadow_green != 0x007D00u) {
-        snprintf(out, out_size, "Neo Geo palette gave 0x%06X/0x%06X/0x%06X", red, green,
-                 shadow_green);
+        snprintf(out, out_size, "Neo Geo palette gave 0x%06X/0x%06X/0x%06X", (unsigned)red, (unsigned)green,
+                 (unsigned)shadow_green);
         return false;
     }
     if ((mvs_status & 0x80u) == 0u || (aes_status & 0x80u) != 0u) {
-        snprintf(out, out_size, "Neo Geo STATUS_B MVS/AES bit 7 wrong (0x%02X/0x%02X)", mvs_status,
-                 aes_status);
+        snprintf(out, out_size, "Neo Geo STATUS_B MVS/AES bit 7 wrong (0x%02X/0x%02X)", (unsigned)mvs_status,
+                 (unsigned)aes_status);
         return false;
     }
     snprintf(out, out_size, "Neo Geo RGB666 shadow palette and MVS/AES status matched");
@@ -582,15 +582,15 @@ uint32_t PceVdcDmaWordCount(uint16_t lenr) {
 bool PceJudgeMmuAndVce(uint32_t phys_addr, uint32_t blue, uint32_t red, uint32_t green,
                        uint32_t dma_words, char *out, size_t out_size) {
     if (phys_addr != 0x1F0010u) {
-        snprintf(out, out_size, "HuC6280 MPR translated to 0x%06X, expected 0x1F0010", phys_addr);
+        snprintf(out, out_size, "HuC6280 MPR translated to 0x%06X, expected 0x1F0010", (unsigned)phys_addr);
         return false;
     }
     if (blue != 0x0000FFu || red != 0xFF0000u || green != 0x00FF00u) {
-        snprintf(out, out_size, "HuC6260 GRB333 gave 0x%06X/0x%06X/0x%06X", blue, red, green);
+        snprintf(out, out_size, "HuC6260 GRB333 gave 0x%06X/0x%06X/0x%06X", (unsigned)blue, (unsigned)red, (unsigned)green);
         return false;
     }
     if (dma_words != 1u) {
-        snprintf(out, out_size, "HuC6270 LENR=0 copied %u words, expected 1", dma_words);
+        snprintf(out, out_size, "HuC6270 LENR=0 copied %u words, expected 1", (unsigned)dma_words);
         return false;
     }
     snprintf(out, out_size, "HuC6280 MPR, HuC6260 GRB333 and HuC6270 DMA count matched");
@@ -638,17 +638,17 @@ uint32_t PippinReadBe32(const uint8_t bytes[4]) {
 bool Wave3JudgeHandhelds(uint32_t suzy_prod, uint32_t lynx_green, uint32_t ws_phys, bool ws_irq,
                          uint32_t pippin_word, char *out, size_t out_size) {
     if (suzy_prod != 2000000u || lynx_green != 0x00FF00u) {
-        snprintf(out, out_size, "Lynx Suzy/Mikey wrong (prod=%u green=0x%06X)", suzy_prod,
-                 lynx_green);
+        snprintf(out, out_size, "Lynx Suzy/Mikey wrong (prod=%u green=0x%06X)", (unsigned)suzy_prod,
+                 (unsigned)lynx_green);
         return false;
     }
     if (ws_phys != 0x041234u || !ws_irq) {
-        snprintf(out, out_size, "WonderSwan bank/LINE_CMP wrong (phys=0x%06X irq=%d)", ws_phys,
+        snprintf(out, out_size, "WonderSwan bank/LINE_CMP wrong (phys=0x%06X irq=%d)", (unsigned)ws_phys,
                  ws_irq ? 1 : 0);
         return false;
     }
     if (pippin_word != 0x11223344u) {
-        snprintf(out, out_size, "Pippin BE32 word was 0x%08X, expected 0x11223344", pippin_word);
+        snprintf(out, out_size, "Pippin BE32 word was 0x%08X, expected 0x11223344", (unsigned)pippin_word);
         return false;
     }
     snprintf(out, out_size, "Lynx, WonderSwan and Pippin hardware rules matched");

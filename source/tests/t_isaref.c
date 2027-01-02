@@ -89,7 +89,7 @@ static void CheckA64Fcmp(void) {
         IsaRefA64Fcmp64(0x7FF8000000000001ull, 0x0000000000000000ull, 0u, false, &f[0]) == 0x3u;
     CHECK_TRUE(SUITE,
                "isa a64: FCMP and FCMPE NZCV flags handle signed zeros, NaNs, and FZ denormals",
-               CHECK_NONE, ok, "f1=%u f2=%u f3=%u f5=%u", f[1], f[2], f[3], f[5]);
+               CHECK_NONE, ok, "f1=%u f2=%u f3=%u f5=%u", (unsigned)f[1], (unsigned)f[2], (unsigned)f[3], (unsigned)f[5]);
 }
 
 static void CheckA64FrintAndFcvtz(void) {
@@ -480,7 +480,7 @@ static void CheckM68kAsl(void) {
     CHECK_TRUE(SUITE,
                "isa m68k: ASL.{B,W,L} CCR (X N Z V C) matches exhaustive 8-bit and 16/32-bit edge rules",
                CHECK_NONE, mismatches == 0u && b16_1 && b16_2 && b32_1 && b32_2 && b32_0,
-               "8-bit mismatches=%u, 16/32=%d%d%d%d%d", mismatches, (int)b16_1, (int)b16_2,
+               "8-bit mismatches=%u, 16/32=%d%d%d%d%d", (unsigned)mismatches, (int)b16_1, (int)b16_2,
                (int)b32_1, (int)b32_2, (int)b32_0);
 }
 

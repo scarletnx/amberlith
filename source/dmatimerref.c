@@ -61,20 +61,20 @@ bool HpetJudge(const HpetObserved *obs, char *out, size_t out_size) {
     if (obs->cfg_after_32bit != 0x13Cu || obs->cmp_lo_initial != 1000000u ||
         obs->cmp_hi_32bit != 0u) {
         snprintf(out, out_size, "HPET 32-bit setup cfg=0x%x lo=%u hi=0x%x",
-                 obs->cfg_after_32bit, obs->cmp_lo_initial, obs->cmp_hi_32bit);
+                 (unsigned)obs->cfg_after_32bit, (unsigned)obs->cmp_lo_initial, (unsigned)obs->cmp_hi_32bit);
         return false;
     }
     if (obs->fired_before_period != 0u || obs->fired_at_period != 1u ||
         obs->cmp_lo_next != 2000000u || obs->next_event_ticks != 1000000u) {
         snprintf(out, out_size, "HPET periodic fire/advance before=%u at=%u next=%u delta=%llu",
-                 obs->fired_before_period, obs->fired_at_period,
-                 obs->cmp_lo_next, (unsigned long long)obs->next_event_ticks);
+                 (unsigned)obs->fired_before_period, (unsigned)obs->fired_at_period,
+                 (unsigned)obs->cmp_lo_next, (unsigned long long)obs->next_event_ticks);
         return false;
     }
     if (obs->cmp_hi_64bit_default != 0xFFFFFFFFu ||
         obs->oneshot_fired_first != 1u || obs->oneshot_fired_again != 0u) {
         snprintf(out, out_size, "HPET 64-bit one-shot hi=0x%08x first=%u again=%u",
-                 obs->cmp_hi_64bit_default, obs->oneshot_fired_first, obs->oneshot_fired_again);
+                 (unsigned)obs->cmp_hi_64bit_default, (unsigned)obs->oneshot_fired_first, (unsigned)obs->oneshot_fired_again);
         return false;
     }
     if (obs->wrap_ticks != 0x110u) {
@@ -90,18 +90,18 @@ bool Pit8254Judge(const Pit8254Observed *obs, char *out, size_t out_size) {
     if (obs->held_low_count != 0x1000u || obs->run_count != 0x0C00u ||
         obs->reheld_count != 0x0C00u || obs->resumed_count != 0x0BF0u) {
         snprintf(out, out_size, "8254 GATE counts 0x%04x/0x%04x/0x%04x/0x%04x",
-                 obs->held_low_count, obs->run_count, obs->reheld_count, obs->resumed_count);
+                 (unsigned)obs->held_low_count, (unsigned)obs->run_count, (unsigned)obs->reheld_count, (unsigned)obs->resumed_count);
         return false;
     }
     if (obs->bcd_after_one != 0x0999u) {
         snprintf(out, out_size, "8254 BCD decrement 0x%04x, expected 0x0999",
-                 obs->bcd_after_one);
+                 (unsigned)obs->bcd_after_one);
         return false;
     }
     if (obs->oneshot_before_gate != 1u || obs->oneshot_during_count != 0u ||
         obs->oneshot_after_count != 1u) {
         snprintf(out, out_size, "8254 mode 1 OUT %u/%u/%u, expected 1/0/1",
-                 obs->oneshot_before_gate, obs->oneshot_during_count, obs->oneshot_after_count);
+                 (unsigned)obs->oneshot_before_gate, (unsigned)obs->oneshot_during_count, (unsigned)obs->oneshot_after_count);
         return false;
     }
     snprintf(out, out_size, "8254 PIT ok: GATE hold/resume, BCD decade, and mode 1 one-shot verified");

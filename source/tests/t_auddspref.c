@@ -122,7 +122,7 @@ void RunReferenceAudDsp(void) {
         CHECK_TRUE(SUITE, "auddsp: lag-compensated SNR judge recovers exact delay and refuses phase inversion",
                    CHECK_NONE, ok_shift && ok_inv,
                    "lag=%d diff=%d snr=%.1f inv_snr=%.1f",
-                   r_shift.best_lag, r_shift.max_diff, r_shift.snr_db, r_inv.snr_db);
+                   (int)r_shift.best_lag, (int)r_shift.max_diff, r_shift.snr_db, r_inv.snr_db);
     }
 
     // 3. Saturating stereo mixer with Q15 per-channel gains and channel isolation.
@@ -209,7 +209,7 @@ void RunReferenceAudDsp(void) {
                    CHECK_NONE, ok_unity && ok_slow && ok_stall,
                    "unity=%d slow=%d (splices=%u rms=%.0f) stall=%d (gain=%d)",
                    (int)ok_unity, (int)ok_slow, (unsigned)st.splices, rms,
-                   (int)ok_stall, st.gain_q15);
+                   (int)ok_stall, (int)st.gain_q15);
     }
 
     // 6. IMA ADPCM stateful codec round-trip SNR & step-index/predictor clamping.

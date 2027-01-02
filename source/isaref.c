@@ -602,7 +602,7 @@ void IsaRefA64LseCasp(unsigned lane_bits, uint64_t mem_lo, uint64_t mem_hi, uint
 bool IsaRefJudgeAtomicPair(uint64_t final_lo, uint64_t final_hi, uint64_t expected_updates,
                            uint32_t torn_count, char *out, size_t out_size) {
     if (torn_count != 0u) {
-        snprintf(out, out_size, "observed %u torn 128-bit pair reads (hi != ~lo)", torn_count);
+        snprintf(out, out_size, "observed %u torn 128-bit pair reads (hi != ~lo)", (unsigned)torn_count);
         return false;
     }
     if (final_hi != ~final_lo) {

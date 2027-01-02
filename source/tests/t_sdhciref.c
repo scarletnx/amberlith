@@ -24,7 +24,7 @@ void RunReferenceSdhci(void) {
                CHECK_NONE,
                rd_arg == 0x14004006u && wr_blk_arg == 0x9C00C002u && fixed_arg == 0x90010004u,
                "CMD53 args rd=0x%08x wr_blk=0x%08x fixed=0x%08x",
-               rd_arg, wr_blk_arg, fixed_arg);
+               (unsigned)rd_arg, (unsigned)wr_blk_arg, (unsigned)fixed_arg);
 
     const SdhciInitObserved good_init = {
         .cmd5_r4 = 0x90300000u,

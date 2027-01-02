@@ -28,7 +28,8 @@
 #endif
 
 // C11 atomics for the memory-ordering litmus cases in the system suite.
-#if !defined(__STDC_NO_ATOMICS__) && __has_include(<stdatomic.h>)
+// A processor with no atomic add of its own (the DS's ARM9) would need a library for them, and has one core.
+#if !defined(__STDC_NO_ATOMICS__) && __has_include(<stdatomic.h>) && __GCC_ATOMIC_INT_LOCK_FREE == 2
 #define LIBC_ATOMICS 1
 #include <stdatomic.h>
 #else
@@ -42,6 +43,11 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/stat.h>
+#ifdef AMBERLITH_PS4
+// OpenOrbis's sa_sigaction names a member that its union does not have.
+#undef sa_sigaction
+#define sa_sigaction __sa_handler.__sa_sigaction
+#endif
 #if defined(SIGUSR1) && defined(SIGUSR2) && defined(SA_SIGINFO) && defined(SA_RESTART) && \
     defined(SA_RESETHAND)
 #define LIBC_POSIX_SIGNALS 1
@@ -1042,13 +1048,13 @@ static void PosixRestart(void) {
             nanosleep(&tick, NULL);
         }
         const char payload = 'x';
-        (void)write(posix_restart_fds[1], &payload, 1u);
+        const bool sent = write(posix_restart_fds[1], &payload, 1u) == 1;
         for (int ms = 0; ms < 2000 && posix_restart_rc[0] == -99; ++ms) {
             nanosleep(&tick, NULL);
         }
         seen.restart_handled = (uint32_t)posix_restart_handled;
         seen.restart_read_rc = posix_restart_rc[0];
-        seen.restart_byte_ok = (posix_restart_byte == 'x');
+        seen.restart_byte_ok = sent && posix_restart_byte == 'x';
 
         // Phase 2: without SA_RESTART, read returns -1 with EINTR.
         posix_restart_phase = 0;

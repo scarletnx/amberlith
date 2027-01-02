@@ -129,16 +129,16 @@ bool CafeOsJudgeIpcReply(const CafeOsIpcMailbox *ipc, uint32_t sent_msg, char *w
                          size_t why_size) {
     const uint32_t want_reply = 0xCAFE0000u | (sent_msg & 0xFFFFu);
     if (ipc->arm_msg != want_reply) {
-        snprintf(why, why_size, "IPC reply was 0x%08X, expected 0x%08X", ipc->arm_msg, want_reply);
+        snprintf(why, why_size, "IPC reply was 0x%08X, expected 0x%08X", (unsigned)ipc->arm_msg, (unsigned)want_reply);
         return false;
     }
     if ((ipc->ppc_ctrl & (CAFEOS_IPC_CTRL_Y1 | CAFEOS_IPC_CTRL_Y2)) !=
         (CAFEOS_IPC_CTRL_Y1 | CAFEOS_IPC_CTRL_Y2)) {
-        snprintf(why, why_size, "IPC ctrl flags 0x%02X missing Y1|Y2 (0x06)", ipc->ppc_ctrl);
+        snprintf(why, why_size, "IPC ctrl flags 0x%02X missing Y1|Y2 (0x06)", (unsigned)ipc->ppc_ctrl);
         return false;
     }
     if ((ipc->intsr & CAFEOS_IPC_INTSR_BIT) == 0u) {
-        snprintf(why, why_size, "IPC INTSR 0x%08X missing bit 30", ipc->intsr);
+        snprintf(why, why_size, "IPC INTSR 0x%08X missing bit 30", (unsigned)ipc->intsr);
         return false;
     }
     return true;

@@ -34,7 +34,7 @@ void RunReferenceDmaTimer(void) {
                w1_u == 0x80001000u && w2 == 0x80002000u && w7 == 0x80004000u &&
                held == 0x80001040u && swap_ok,
                "lin=0x%08x w1=0x%08x/0x%08x/0x%08x w2=0x%08x w7=0x%08x held=0x%08x swap=%d",
-               lin, w1_a, w1_b, w1_u, w2, w7, held, (int)swap_ok);
+               (unsigned)lin, (unsigned)w1_a, (unsigned)w1_b, (unsigned)w1_u, (unsigned)w2, (unsigned)w7, (unsigned)held, (int)swap_ok);
 
     const uint32_t b_start = IsaDmaAddr(0x01u, 0xFFFEu, false);
     const uint32_t b_wrap = IsaDmaAdvanceAddr(0x01u, 0xFFFEu, 2u, false);
@@ -44,7 +44,7 @@ void RunReferenceDmaTimer(void) {
                CHECK_NONE,
                b_start == 0x0001FFFEu && b_wrap == 0x00010000u &&
                w_start == 0x0003FFFEu && w_wrap == 0x00020000u,
-               "b=0x%08x->0x%08x w=0x%08x->0x%08x", b_start, b_wrap, w_start, w_wrap);
+               "b=0x%08x->0x%08x w=0x%08x->0x%08x", (unsigned)b_start, (unsigned)b_wrap, (unsigned)w_start, (unsigned)w_wrap);
 
     const uint64_t wrap_delta = HpetWrapDelta32(0x1FFFFFF00ull, 0x10u);
     const HpetObserved good_hpet = {
@@ -91,5 +91,5 @@ void RunReferenceDmaTimer(void) {
                              StartsWith(said, "8254 BCD decrement");
     CHECK_TRUE(SUITE, "dmatimer: 8254 PIT judge verifies GATE hold/resume, BCD decade countdown and mode 1 one-shot",
                CHECK_NONE, bcd_step == 0x0999u && pit_ok && bcd_refused,
-               "bcd=0x%04x pit_ok=%d bcd_refused=%d", bcd_step, (int)pit_ok, (int)bcd_refused);
+               "bcd=0x%04x pit_ok=%d bcd_refused=%d", (unsigned)bcd_step, (int)pit_ok, (int)bcd_refused);
 }

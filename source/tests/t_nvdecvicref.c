@@ -28,7 +28,7 @@ void RunReferenceNvdecVic(void) {
                incr_exec == 0x10C00001u && imm_sync == 0x40000112u &&
                aligned_ok && unaligned_refused && sync_ok,
                "vic=0x%08x nvdec=0x%08x incr=0x%08x imm=0x%08x aligned=%d unaligned=%d sync=%d",
-               set_vic, set_nvdec, incr_exec, imm_sync,
+               (unsigned)set_vic, (unsigned)set_nvdec, (unsigned)incr_exec, (unsigned)imm_sync,
                (int)aligned_ok, (int)unaligned_refused, (int)sync_ok);
 
     const uint32_t rgb565_red = DcRgb565ToRgba(0xF800u);
@@ -48,5 +48,5 @@ void RunReferenceNvdecVic(void) {
                over_straight == 0x80007F80u && over_premult == 0x80007F80u &&
                k1_blend == 0x80007F80u && h1 != h2,
                "rgb565=0x%08x/0x%08x/0x%08x over=0x%08x/0x%08x k1=0x%08x h=0x%08x/0x%08x",
-               rgb565_red, rgb565_grn, rgb565_blu, over_straight, over_premult, k1_blend, h1, h2);
+               (unsigned)rgb565_red, (unsigned)rgb565_grn, (unsigned)rgb565_blu, (unsigned)over_straight, (unsigned)over_premult, (unsigned)k1_blend, (unsigned)h1, (unsigned)h2);
 }

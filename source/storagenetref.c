@@ -43,12 +43,12 @@ bool E1000DcmdRequestsTso(uint32_t tx_dw2) {
 bool E1000Judge(const E1000Observed *obs, char *out, size_t out_size) {
     if (obs->eecd_word0 != obs->eerd_word0 || obs->eecd_word3f != obs->eerd_word3f) {
         snprintf(out, out_size, "E1000 EEPROM mismatch w0=0x%04x/0x%04x w3f=0x%04x/0x%04x",
-                 obs->eecd_word0, obs->eerd_word0, obs->eecd_word3f, obs->eerd_word3f);
+                 (unsigned)obs->eecd_word0, (unsigned)obs->eerd_word0, (unsigned)obs->eecd_word3f, (unsigned)obs->eerd_word3f);
         return false;
     }
     if (obs->vle_tso_refused || obs->vle_tx_frames != 1u) {
         snprintf(out, out_size, "E1000 DTYP=1 VLE refused=%d frames=%u, expected 0/1",
-                 (int)obs->vle_tso_refused, obs->vle_tx_frames);
+                 (int)obs->vle_tso_refused, (unsigned)obs->vle_tx_frames);
         return false;
     }
     if (!obs->tse_tso_refused) {
@@ -63,24 +63,24 @@ bool Ac97Judge(const Ac97Observed *obs, char *out, size_t out_size) {
     if (obs->cas_first != 0u || obs->cas_second != 1u ||
         obs->cas_after_nam_write != 0u || obs->cas_after_nam_read != 0u) {
         snprintf(out, out_size, "AC97 CAS sequence %u/%u/%u/%u, expected 0/1/0/0",
-                 obs->cas_first, obs->cas_second,
-                 obs->cas_after_nam_write, obs->cas_after_nam_read);
+                 (unsigned)obs->cas_first, (unsigned)obs->cas_second,
+                 (unsigned)obs->cas_after_nam_write, (unsigned)obs->cas_after_nam_read);
         return false;
     }
     if (obs->civ_at_halt != 0u || (obs->sr_at_halt & 0x0003u) != 0x0003u ||
         obs->last_l_buf0 != 999) {
         snprintf(out, out_size, "AC97 halt state CIV=%u SR=0x%04x L=%d",
-                 obs->civ_at_halt, obs->sr_at_halt, (int)obs->last_l_buf0);
+                 (unsigned)obs->civ_at_halt, (unsigned)obs->sr_at_halt, (int)obs->last_l_buf0);
         return false;
     }
     if (obs->civ_after_lvi1 != 1u || (obs->sr_after_lvi1 & 0x0003u) != 0u) {
         snprintf(out, out_size, "AC97 LVI=1 resume CIV=%u SR=0x%04x, expected 1/0",
-                 obs->civ_after_lvi1, obs->sr_after_lvi1);
+                 (unsigned)obs->civ_after_lvi1, (unsigned)obs->sr_after_lvi1);
         return false;
     }
     if (obs->last_l_buf1 != 1999 || obs->last_r_buf1 != 2000 || obs->frames_played != 4u) {
         snprintf(out, out_size, "AC97 buffer 1 playback L=%d R=%d frames=%u",
-                 (int)obs->last_l_buf1, (int)obs->last_r_buf1, obs->frames_played);
+                 (int)obs->last_l_buf1, (int)obs->last_r_buf1, (unsigned)obs->frames_played);
         return false;
     }
     snprintf(out, out_size, "AC97 ok: CAS semaphore and LVI resume-after-halt verified");

@@ -53,7 +53,7 @@ void RunReferenceUsbHid(void) {
                CHECK_NONE,
                xhci_ok && dcbaap_refused && dw2 == 0x01000000u && dw3 == 0x03008400u,
                "xhci_ok=%d dcbaap_refused=%d dw2=0x%08x dw3=0x%08x",
-               (int)xhci_ok, (int)dcbaap_refused, dw2, dw3);
+               (int)xhci_ok, (int)dcbaap_refused, (unsigned)dw2, (unsigned)dw3);
 
     const UsbHidKbdObserved good_kbd = {
         .addr_before_status = 0u,
@@ -85,5 +85,5 @@ void RunReferenceUsbHid(void) {
                CHECK_NONE,
                kbd_ok && addr_refused && crc_body == 0xE9u && crc_hdr == 0x2Eu,
                "kbd=%d addr_refused=%d crc_body=0x%02x crc_hdr=0x%02x",
-               (int)kbd_ok, (int)addr_refused, crc_body, crc_hdr);
+               (int)kbd_ok, (int)addr_refused, (unsigned)crc_body, (unsigned)crc_hdr);
 }

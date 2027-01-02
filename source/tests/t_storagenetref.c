@@ -33,7 +33,7 @@ void RunReferenceStorageNet(void) {
                NvmeCqeStatus(cqe_err) == 2u && !NvmeCqePhase(cqe_err) &&
                span_mid == 2048u && span_small == 512u && head == 0u && !phase,
                "cdw0=0x%08x span=%u/%u head=%u phase=%d",
-               cdw0, span_mid, span_small, head, (int)phase);
+               (unsigned)cdw0, (unsigned)span_mid, (unsigned)span_small, (unsigned)head, (int)phase);
 
     const uint32_t dw2_vle = 64u | (1u << 20) | (0x69u << 24);
     const uint32_t dw2_tse = 64u | (1u << 20) | (0x2Du << 24);

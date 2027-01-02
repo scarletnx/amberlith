@@ -98,7 +98,7 @@ bool LitmusJudge(const LitmusResult *result, char *out, size_t out_size) {
     for (unsigned b = outcomes; b < LITMUS_MAX_OUTCOMES; ++b) {
         if (result->histogram[b] != 0u) {
             snprintf(out, out_size, "%s has %u count(s) in out-of-range outcome 0x%x", spec.name,
-                     (unsigned)result->histogram[b], b);
+                     (unsigned)result->histogram[b], (unsigned)b);
             return false;
         }
     }
@@ -114,7 +114,7 @@ bool LitmusJudge(const LitmusResult *result, char *out, size_t out_size) {
     for (unsigned b = 0u; b < outcomes; ++b) {
         if ((spec.forbidden_mask & (1u << b)) != 0u && result->histogram[b] != 0u) {
             snprintf(out, out_size, "%s observed forbidden outcome 0x%x %u time(s) in %u attempts",
-                     spec.name, b, (unsigned)result->histogram[b], (unsigned)result->attempts);
+                     spec.name, (unsigned)b, (unsigned)result->histogram[b], (unsigned)result->attempts);
             return false;
         }
     }
@@ -125,7 +125,7 @@ bool LitmusJudge(const LitmusResult *result, char *out, size_t out_size) {
         if (result->histogram[b] == 0u) {
             continue;
         }
-        at += snprintf(out + at, out_size - (size_t)at, "%s0x%x:%u", first ? "" : ", ", b,
+        at += snprintf(out + at, out_size - (size_t)at, "%s0x%x:%u", first ? "" : ", ", (unsigned)b,
                        (unsigned)result->histogram[b]);
         first = false;
     }

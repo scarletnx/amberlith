@@ -59,7 +59,7 @@ bool PosixJudgeSigSuspend(const PosixSigSuspendSeen *seen, char *out, size_t out
     if (seen->poll_rc != 0 || seen->poll_revents != 0) {
         snprintf(out, out_size,
                  "poll after sigsuspend wrong: rc=%d revents=0x%x (expected 0 and 0)",
-                 seen->poll_rc, seen->poll_revents);
+                 seen->poll_rc, (unsigned)seen->poll_revents);
         return false;
     }
     snprintf(out, out_size,

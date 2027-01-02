@@ -35,7 +35,7 @@ SOURCES := $(shell grep -v '^\#' source/portable.txt) ps4/platform_ps4.c ps4/fro
 OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(SOURCES))
 # OpenOrbis's headers (its musl) as the system's: C23 holds this program's code, not theirs. Each
 # function and object in a section of its own, so the link keeps only what the PS4's steps reach.
-CFLAGS  := -std=c23 -O2 -g -Wall -Wextra -Werror -Wno-unused-parameter -MMD -MP $(ARCH) \
+CFLAGS  := -std=c23 -O2 -g -DAMBERLITH_PS4 -Wall -Wextra -Werror -Wno-unused-parameter -MMD -MP $(ARCH) \
            -ffunction-sections -fdata-sections \
            -Isource -Ips4 -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include \
            -DAMBERLITH_VERSION='"$(APP_VERSION)"' -DAMBERLITH_BUILD='"$(APP_BUILD)"' \

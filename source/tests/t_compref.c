@@ -57,7 +57,7 @@ static void CheckAdler32(void) {
                CHECK_NONE,
                a0 == 0x00000001u && aw == 0x11E60398u && a9 == 0x091E01DEu && a9_split == a9 &&
                    a_ff == 0x8E299C8Bu,
-               "a0=%08x aw=%08x a9=%08x ff=%08x", a0, aw, a9, a_ff);
+               "a0=%08x aw=%08x a9=%08x ff=%08x", (unsigned)a0, (unsigned)aw, (unsigned)a9, (unsigned)a_ff);
 }
 
 static void CheckZlib(void) {
@@ -110,7 +110,9 @@ static void CheckZlib(void) {
             }
         }
     }
-    g_comp.zbuf[zs - 1u] ^= 0x01u;
+    if (zs > 0u) {
+        g_comp.zbuf[zs - 1u] ^= 0x01u;
+    }
     const bool bad_chk = CompZlibInflate(g_comp.zbuf, zs, g_comp.dst, 8000u) == COMP_E_CHECK;
     CHECK_TRUE(SUITE, "comp: zlib short-room guard preservation and bad Adler-32 refusal",
                CHECK_NONE, guard_ok && bad_chk, "guard=%d bad_chk=%d", (int)guard_ok, (int)bad_chk);

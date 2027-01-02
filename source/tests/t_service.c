@@ -32,8 +32,8 @@ static void Report(ServiceCaseId id, CheckTier tier, bool passed, const char *de
     ReportCase(ServiceCaseSuite(id), ServiceCaseName(id), tier, passed, detail);
 }
 
-static void ReportFrom(ServiceCaseId id, CheckTier tier, ReportFrom from, bool passed,
-                       const char *detail) {
+static void ReportOrigin(ServiceCaseId id, CheckTier tier, ReportFrom from, bool passed,
+                         const char *detail) {
     ReportCaseFrom(ServiceCaseSuite(id), ServiceCaseName(id), tier, from, passed, detail);
 }
 
@@ -2926,7 +2926,7 @@ static void RunIpc(void) {
             }
         }
         const bool passed = ServiceJudgeDomainConvert(&seen, detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_DOMAIN_CONVERT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_DOMAIN_CONVERT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
     if (Start(SERVICE_IPC_DOMAIN_COPY)) {
         ServiceDomainCopy seen;
@@ -2960,7 +2960,7 @@ static void RunIpc(void) {
             svcCloseHandle(h);
         }
         const bool passed = ServiceJudgeDomainCopy(&seen, detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_DOMAIN_COPY, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_DOMAIN_COPY, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
     if (Start(SERVICE_IPC_DOMAIN_NOT_DOMAIN)) {
         Handle h;
@@ -2978,7 +2978,7 @@ static void RunIpc(void) {
         }
         const bool passed =
             ServiceJudgeCopyNotDomain(open_rc, copy_rc, handed, detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_DOMAIN_NOT_DOMAIN, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_DOMAIN_NOT_DOMAIN, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
     if (Start(SERVICE_IPC_DOMAIN_BAD_OBJECT)) {
         Handle h;
@@ -3000,7 +3000,7 @@ static void RunIpc(void) {
         }
         const bool passed = ServiceJudgeCopyMissingObject(open_rc, convert_rc, copy_rc, handed,
                                                           detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_DOMAIN_BAD_OBJECT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_DOMAIN_BAD_OBJECT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
     if (Start(SERVICE_IPC_BAD_MAGIC)) {
         Handle h;
@@ -3012,7 +3012,7 @@ static void RunIpc(void) {
         }
         const bool passed =
             ServiceJudgeBadCmifHeader(open_rc, svc_rc, reply_rc, detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_BAD_MAGIC, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_BAD_MAGIC, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
     if (Start(SERVICE_IPC_BAD_VERSION)) {
         Handle h;
@@ -3024,7 +3024,7 @@ static void RunIpc(void) {
         }
         const bool passed =
             ServiceJudgeBadCmifHeader(open_rc, svc_rc, reply_rc, detail, sizeof(detail));
-        ReportFrom(SERVICE_IPC_BAD_VERSION, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+        ReportOrigin(SERVICE_IPC_BAD_VERSION, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
 }
 

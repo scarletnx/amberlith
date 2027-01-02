@@ -75,7 +75,7 @@ static void CheckTexfmt(void) {
         }
     }
     CHECK_TRUE(SUITE, "texfmt: BC7 Mode 6 constant blocks encode exact even, odd, and mixed endpoints",
-               CHECK_NONE, ok, "worst %u, alpha %u", worst, worst_a);
+               CHECK_NONE, ok, "worst %u, alpha %u", (unsigned)worst, (unsigned)worst_a);
 
     // 1D opaque RGB, diagonal RGBA, transparent RGB, 2D RGB plane, and endpoint collapse.
     uint32_t g1[16], g2[16], g3[16], g4[16], g5[16];
@@ -97,7 +97,7 @@ static void CheckTexfmt(void) {
                Bc7CheckBlock(g4, 68u, true, &w4, &a4) &&
                Bc7CheckBlock(g5, 1u, true, &w5, &a5);
     CHECK_TRUE(SUITE, "texfmt: BC7 Mode 6 encodes 1D, diagonal, transparent, and 2D gradients within error bounds",
-               CHECK_NONE, gok, "errs %u %u %u %u %u", w1, w2, w3, w4, w5);
+               CHECK_NONE, gok, "errs %u %u %u %u %u", (unsigned)w1, (unsigned)w2, (unsigned)w3, (unsigned)w4, (unsigned)w5);
 
     // Direct weight mapping (no flip, anchor flip, equal endpoints).
     static const uint8_t W_ASC[16] = {
@@ -198,7 +198,7 @@ static void CheckPresent(void) {
         }
     }
     CHECK_TRUE(SUITE, "present: unorm quantization rounds 8, 16, and 24-bit values to nearest across the sweep",
-               CHECK_NONE, unorm_bad == 0u, "%u values wrong", unorm_bad);
+               CHECK_NONE, unorm_bad == 0u, "%u values wrong", (unsigned)unorm_bad);
 
     // Viewport transform and scissor clip.
     PmClipRect sc = { 0, 0, 64, 32 };
@@ -223,7 +223,7 @@ static void CheckPresent(void) {
                surf[31u * 64u + 31u] == 0x11203380u &&
                surf[8u * 64u + 40u] == 0xFF204080u;
     CHECK_TRUE(SUITE, "present: masked colour clear writes only enabled channels inside the clear rectangle",
-               CHECK_NONE, cok, "got 0x%08x and 0x%08x", surf[8u * 64u + 8u], surf[8u * 64u + 40u]);
+               CHECK_NONE, cok, "got 0x%08x and 0x%08x", (unsigned)(surf[8u * 64u + 8u]), (unsigned)(surf[8u * 64u + 40u]));
 
     // Depth compare ops and Porter-Duff source-over blend.
     bool dok = !PmDepthCompare(PM_CMP_NEVER, 10u, 20u) &&
@@ -241,7 +241,7 @@ static void CheckPresent(void) {
           over_opaque == PackRgba(10u, 20u, 30u, 255u) &&
           over_clear == PackRgba(99u, 88u, 77u, 255u);
     CHECK_TRUE(SUITE, "present: depth compare ops and Porter-Duff source-over blend match spec rules",
-               CHECK_NONE, dok, "over_half=0x%08x", over_half);
+               CHECK_NONE, dok, "over_half=0x%08x", (unsigned)over_half);
 }
 
 static void CheckEmummc(void) {
@@ -276,7 +276,7 @@ static void CheckEmummc(void) {
     bool cok = empty_crc == 0x55AAu && hdr_crc != bad_crc &&
                PmCrc16Nibbles((const uint8_t *)"CAL0", 4u) == 0x8C40u;
     CHECK_TRUE(SUITE, "emummc: calibration CRC-16 nibble table matches known vectors and catches corruption",
-               CHECK_NONE, cok, "cal0 crc=0x%04x", PmCrc16Nibbles((const uint8_t *)"CAL0", 4u));
+               CHECK_NONE, cok, "cal0 crc=0x%04x", (unsigned)(PmCrc16Nibbles((const uint8_t *)"CAL0", 4u)));
 
     uint8_t boot[512] = { 0u };
     uint8_t fat0[512] = { 0u };
@@ -377,7 +377,7 @@ static void CheckDos(void) {
     mz[0] = 'Z';
     mok = mok && !PmMzImageSize(mz, 2048u, &img);
     CHECK_TRUE(SUITE, "dos: MZ executable header relocation and load-image size arithmetic",
-               CHECK_NONE, mok, "MZ image=%u", img);
+               CHECK_NONE, mok, "MZ image=%u", (unsigned)img);
 
     // PSP command tail and FAT 8.3 canonicalization.
     uint8_t psp[256] = { 0u };
@@ -478,7 +478,7 @@ static void CheckInput(void) {
                !PmTriggerDigital(8191, 8192) && PmTriggerDigital(8192, 8192) &&
                PmDigitalTrigger(false) == 0 && PmDigitalTrigger(true) == 32767;
     CHECK_TRUE(SUITE, "input: button bitmask permutation and trigger-to-digital threshold mapping",
-               CHECK_NONE, bok, "mapped=0x%04x back=0x%04x", mapped, back);
+               CHECK_NONE, bok, "mapped=0x%04x back=0x%04x", (unsigned)mapped, (unsigned)back);
 }
 
 void RunReferencePresentMisc(void) {

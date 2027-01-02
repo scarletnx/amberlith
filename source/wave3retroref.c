@@ -104,12 +104,12 @@ bool AtariJudgeFamily(A2600Device stack_tia, uint8_t modef_fg, uint32_t jag_red,
         return false;
     }
     if (modef_fg != 0x1Au) {
-        snprintf(out, out_size, "ANTIC Mode F fg color was 0x%02X, expected 0x1A", modef_fg);
+        snprintf(out, out_size, "ANTIC Mode F fg color was 0x%02X, expected 0x1A", (unsigned)modef_fg);
         return false;
     }
     if (jag_red != 0xFF0000u || jag_olp != 0x00020000u || jag_mut_h != 1u) {
-        snprintf(out, out_size, "Jaguar Tom check wrong (red=0x%06X olp=0x%08X h=%u)", jag_red,
-                 jag_olp, jag_mut_h);
+        snprintf(out, out_size, "Jaguar Tom check wrong (red=0x%06X olp=0x%08X h=%u)", (unsigned)jag_red,
+                 (unsigned)jag_olp, (unsigned)jag_mut_h);
         return false;
     }
     snprintf(out, out_size, "Atari 2600, 800/5200/7800 and Jaguar hardware rules matched");
@@ -162,11 +162,11 @@ bool C64JudgePlaAndDevices(C64Region r37_basic, C64Region r35_ram, C64Region r33
         return false;
     }
     if (colram != 0xFAu) {
-        snprintf(out, out_size, "C64 Color RAM read 0x%02X, expected 0xFA", colram);
+        snprintf(out, out_size, "C64 Color RAM read 0x%02X, expected 0xFA", (unsigned)colram);
         return false;
     }
     if (vic_bank1 != 0x4000u) {
-        snprintf(out, out_size, "C64 CIA2 VIC bank 1 was 0x%04X, expected 0x4000", vic_bank1);
+        snprintf(out, out_size, "C64 CIA2 VIC bank 1 was 0x%04X, expected 0x4000", (unsigned)vic_bank1);
         return false;
     }
     snprintf(out, out_size, "C64 PLA, Color RAM nibble and CIA2 VIC bank matched");
@@ -248,20 +248,20 @@ uint32_t AmigaDeniseRgb444To888(uint16_t col12) {
 bool AmigaJudgeCustomChips(uint16_t dmacon, uint8_t ipl_vertb, uint16_t blit_cookie,
                            uint32_t denise_white, char *out, size_t out_size) {
     if (dmacon != 0x0380u) {
-        snprintf(out, out_size, "Amiga DMACON was 0x%04X, expected 0x0380", dmacon);
+        snprintf(out, out_size, "Amiga DMACON was 0x%04X, expected 0x0380", (unsigned)dmacon);
         return false;
     }
     if (ipl_vertb != 3u) {
-        snprintf(out, out_size, "Paula VERTB gave IPL %u, expected 3", ipl_vertb);
+        snprintf(out, out_size, "Paula VERTB gave IPL %u, expected 3", (unsigned)ipl_vertb);
         return false;
     }
     if (blit_cookie != 0x5F5Fu) {
         snprintf(out, out_size, "Agnus Blitter cookie-cut gave 0x%04X, expected 0x5F5F",
-                 blit_cookie);
+                 (unsigned)blit_cookie);
         return false;
     }
     if (denise_white != 0xFFFFFFu) {
-        snprintf(out, out_size, "Denise RGB444 white was 0x%06X, expected 0xFFFFFF", denise_white);
+        snprintf(out, out_size, "Denise RGB444 white was 0x%06X, expected 0xFFFFFF", (unsigned)denise_white);
         return false;
     }
     snprintf(out, out_size, "Amiga Paula, Agnus Blitter and Denise RGB444 matched");
@@ -334,19 +334,19 @@ bool Q35JudgeBoundaryCrossings(uint32_t read_9ffff_closed, uint32_t read_9ffff_o
     const uint32_t want_ff_ram =
         (uint32_t)Q35TestRamByte(0xFFFFFu) | ((uint32_t)Q35TestRamByte(0x100000u) << 8);
     if (read_9ffff_closed != want_9f_closed || read_9ffff_open != want_9f_open) {
-        snprintf(out, out_size, "Q35 0x9FFFF cross read 0x%04X/0x%04X wrong", read_9ffff_closed,
-                 read_9ffff_open);
+        snprintf(out, out_size, "Q35 0x9FFFF cross read 0x%04X/0x%04X wrong", (unsigned)read_9ffff_closed,
+                 (unsigned)read_9ffff_open);
         return false;
     }
     if (read_fffff_rom != want_ff_rom || read_fffff_ram != want_ff_ram) {
-        snprintf(out, out_size, "Q35 0xFFFFF cross read 0x%04X/0x%04X wrong", read_fffff_rom,
-                 read_fffff_ram);
+        snprintf(out, out_size, "Q35 0xFFFFF cross read 0x%04X/0x%04X wrong", (unsigned)read_fffff_rom,
+                 (unsigned)read_fffff_ram);
         return false;
     }
     if (st->vga_writes != 1u || st->mmio_writes != 0u || st->code_ver_9f != 1u ||
         st->code_ver_100 != 1u) {
         snprintf(out, out_size, "Q35 write counters wrong (vga=%u mmio=%u ver=%u/%u)",
-                 st->vga_writes, st->mmio_writes, st->code_ver_9f, st->code_ver_100);
+                 (unsigned)st->vga_writes, (unsigned)st->mmio_writes, (unsigned)st->code_ver_9f, (unsigned)st->code_ver_100);
         return false;
     }
     snprintf(out, out_size, "Q35 unaligned A0000/100000 boundary reads, writes and cache matched");
@@ -437,11 +437,11 @@ bool ArcadeJudgeBoards(uint32_t cps_prod, uint8_t cps_jamma, uint32_t s16_blue,
                        int32_t cave_reject, uint8_t midway_shifted, uint8_t williams_px, char *out,
                        size_t out_size) {
     if (cps_prod != 2000000u || cps_jamma != 0xE7u) {
-        snprintf(out, out_size, "CPS-1 mul/JAMMA wrong (%u / 0x%02X)", cps_prod, cps_jamma);
+        snprintf(out, out_size, "CPS-1 mul/JAMMA wrong (%u / 0x%02X)", (unsigned)cps_prod, (unsigned)cps_jamma);
         return false;
     }
     if (s16_blue != 0x0000FFu) {
-        snprintf(out, out_size, "System 16B palette blue was 0x%06X", s16_blue);
+        snprintf(out, out_size, "System 16B palette blue was 0x%06X", (unsigned)s16_blue);
         return false;
     }
     if (cave_reject != -1) {
@@ -449,8 +449,8 @@ bool ArcadeJudgeBoards(uint32_t cps_prod, uint8_t cps_jamma, uint32_t s16_blue,
         return false;
     }
     if (midway_shifted != 0x3Cu || williams_px != 0x05u) {
-        snprintf(out, out_size, "Midway/Williams hardware wrong (0x%02X / 0x%02X)", midway_shifted,
-                 williams_px);
+        snprintf(out, out_size, "Midway/Williams hardware wrong (0x%02X / 0x%02X)", (unsigned)midway_shifted,
+                 (unsigned)williams_px);
         return false;
     }
     snprintf(out, out_size, "CPS-1, System 16B, CAVE, Midway 8080 and Williams rules matched");

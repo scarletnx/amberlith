@@ -31,41 +31,41 @@ uint32_t UsbPortIndex(uint32_t offset, uint32_t base, uint32_t count,
 bool XhciJudgeReset(const XhciResetObserved *obs, char *out, size_t out_size) {
     if (obs->caplength_hciversion != 0x01000040u) {
         snprintf(out, out_size, "CAPLENGTH/HCIVERSION 0x%08x, expected 0x01000040",
-                 obs->caplength_hciversion);
+                 (unsigned)obs->caplength_hciversion);
         return false;
     }
     if (obs->hcsparams1 != 0x04000120u) {
         snprintf(out, out_size, "HCSPARAMS1 0x%08x, expected 0x04000120",
-                 obs->hcsparams1);
+                 (unsigned)obs->hcsparams1);
         return false;
     }
     if (obs->hccparams1 != 0x00080001u) {
         snprintf(out, out_size, "HCCPARAMS1 0x%08x, expected 0x00080001",
-                 obs->hccparams1);
+                 (unsigned)obs->hccparams1);
         return false;
     }
     if (obs->usbcmd_reset != 0u || obs->usbsts_reset != 1u) {
         snprintf(out, out_size, "USBCMD/USBSTS reset 0x%x/0x%x, expected 0/1 (HCHalted)",
-                 obs->usbcmd_reset, obs->usbsts_reset);
+                 (unsigned)obs->usbcmd_reset, (unsigned)obs->usbsts_reset);
         return false;
     }
     if (obs->portsc_reset != 0x2A0u) {
         snprintf(out, out_size, "PORTSC reset 0x%x, expected 0x2a0 (PP|RxDetect)",
-                 obs->portsc_reset);
+                 (unsigned)obs->portsc_reset);
         return false;
     }
     if (obs->imod_reset != 4000u) {
-        snprintf(out, out_size, "IMOD reset %u, expected 4000", obs->imod_reset);
+        snprintf(out, out_size, "IMOD reset %u, expected 4000", (unsigned)obs->imod_reset);
         return false;
     }
     if (obs->usbcmd_allones_mask != 0xC0Cu) {
         snprintf(out, out_size, "USBCMD writable mask 0x%x, expected 0xc0c",
-                 obs->usbcmd_allones_mask);
+                 (unsigned)obs->usbcmd_allones_mask);
         return false;
     }
     if (obs->dcbaap_lo_allones != 0xFFFFFFC0u) {
         snprintf(out, out_size, "DCBAAP_LO mask 0x%08x, expected 0xffffffc0",
-                 obs->dcbaap_lo_allones);
+                 (unsigned)obs->dcbaap_lo_allones);
         return false;
     }
     snprintf(out, out_size, "xHCI reset ok: 4 ports, HCHalted, IMOD=4000, aligned DCBAAP");
@@ -81,21 +81,21 @@ void XhciCompletionTrbWords(uint8_t completion_code, uint8_t slot_id,
 bool UsbHidJudgeKbd(const UsbHidKbdObserved *obs, char *out, size_t out_size) {
     if (obs->addr_before_status != 0u || obs->addr_after_status != 2u) {
         snprintf(out, out_size, "SET_ADDRESS timing before=%u after=%u, expected 0 then 2",
-                 obs->addr_before_status, obs->addr_after_status);
+                 (unsigned)obs->addr_before_status, (unsigned)obs->addr_after_status);
         return false;
     }
     if (obs->dev_desc_len != 18u || obs->dev_desc_b0 != 0x12u || obs->dev_desc_b1 != 0x01u) {
         snprintf(out, out_size, "device descriptor len=%u b0=0x%02x b1=0x%02x, expected 18/0x12/0x01",
-                 obs->dev_desc_len, obs->dev_desc_b0, obs->dev_desc_b1);
+                 (unsigned)obs->dev_desc_len, (unsigned)obs->dev_desc_b0, (unsigned)obs->dev_desc_b1);
         return false;
     }
     if (obs->active_cfg != 1u) {
-        snprintf(out, out_size, "active configuration %u, expected 1", obs->active_cfg);
+        snprintf(out, out_size, "active configuration %u, expected 1", (unsigned)obs->active_cfg);
         return false;
     }
     if (obs->keycode_up != 0x52u || obs->keycode_enter != 0x28u) {
         snprintf(out, out_size, "HID keycodes up=0x%02x enter=0x%02x, expected 0x52/0x28",
-                 obs->keycode_up, obs->keycode_enter);
+                 (unsigned)obs->keycode_up, (unsigned)obs->keycode_enter);
         return false;
     }
     snprintf(out, out_size, "USB HID kbd ok: addr deferred to status, desc=18B, keys=0x52/0x28");

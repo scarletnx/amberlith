@@ -249,7 +249,7 @@ void RunReferenceMedia(void) {
 
         CHECK_TRUE(SUITE, "media: H.264 scaling list Rule B and POC type 0 wraparound match ITU-T spec",
                    CHECK_NONE, ok_scale && poc_wrap_up == 18 && poc_wrap_dn == 14,
-                   "ok_scale=%d up=%d dn=%d", (int)ok_scale, poc_wrap_up, poc_wrap_dn);
+                   "ok_scale=%d up=%d dn=%d", (int)ok_scale, (int)poc_wrap_up, (int)poc_wrap_dn);
     }
 
     // 4. HEVC NAL header, RBSP unescape, profile guard, and scaling list derivation.
@@ -341,7 +341,7 @@ void RunReferenceMedia(void) {
         CHECK_TRUE(SUITE, "media: HEVC POC, short-term RPS sets and B-frame DPB reorder match H.265",
                    CHECK_NONE, ok_p4 && ok_b2 && ok_disp,
                    "p4=%d b2=%d disp=%d,%d,%d,%d,%d", (int)ok_p4, (int)ok_b2,
-                   out_order[0], out_order[1], out_order[2], out_order[3], out_order[4]);
+                   (int)out_order[0], (int)out_order[1], (int)out_order[2], (int)out_order[3], (int)out_order[4]);
     }
 
     // 6. AV1 OBU framing, prefix-truncation safety, 66x66 sequence header & profile guard.
