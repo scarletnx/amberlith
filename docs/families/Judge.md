@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| reference | 660 | 573 | 547 | 660 | 14 | 592 |
+| **All** | **948** | **833** | **800** | **947** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,12 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - eleven on portable CPU ISA, SIMD, floating-point, atomic, and edge-case rules,
+    `source/isaref.c`: AArch64 FZ/FZ16 before-rounding underflow, FCMP/FCMPE NZCV flags,
+    FRINTX/FRINTI and FCVTZS/FCVTZU 64-bit fixed-point flags, LSE atomics (LDADD to CASP), and the
+    128-bit atomic pair invariant judge; x86-64 SSE MIN/MAX NaN/signed-zero asymmetry,
+    COMISD/UCOMISD flags, and CVTTSD2SI integer indefinite; ARM32 ARMv6 DSP saturating ops and
+    sticky Q flag; PowerPC 64-bit overflow, 128-bit carry chains, rlwinm wrapping masks, and
+    sraw/srad XER[CA]; MIPS/R5900 128-bit MMI SIMD; SH-4 FSRRA/DN and FIPR; and Motorola 68000
+    ASL.{B,W,L} CCR across all 8-bit values and 16/32-bit edges.
