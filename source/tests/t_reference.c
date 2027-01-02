@@ -2651,4 +2651,5 @@ void RunReference(void) {
     RunReferenceWave3Retro();
     RunReferenceMedia();
     RunReferenceAudDsp();
+    RunReferenceIsaWave2();
 }

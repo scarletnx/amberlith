@@ -659,6 +659,11 @@ extern uint16_t g_nds_bank[NDSCAPTURE_BANK_DOTS];
 /// the reference suite.
 void RunReferenceSpu(void);
 
+/// Wave-2 CPU and GPU shader ISA reference judges (source/isawave2ref.c): RISC-V RV64,
+/// PowerPC AltiVec/VMX, SPU ALU, x86-64 AVX/FMA, ARMv7/Thumb-2, Z80, 6502/65C02/65C816,
+/// MC6809, and SM53/SM86, GCN, RDNA, R700, PICA200, RSX, and GX shader/FIFO rules.
+void RunReferenceIsaWave2(void);
+
 /// The pace family's arithmetic: its samples' summary, its line's number and sentence, and what
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
