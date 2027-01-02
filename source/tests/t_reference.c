@@ -2626,4 +2626,17 @@ void RunReference(void) {
     RunReferenceVitaKern();
     RunReferenceXboxKern();
     RunReferenceOsHost();
+    RunReferenceWiiU();
+    RunReferenceGcCpFifo();
+    RunReferenceWiiIpc();
+    RunReferencePspGeHle();
+    RunReferencePs4Kernel();
+    RunReferencePs5Mle();
+    RunReferenceXboxKrnl();
+    RunReferenceX360Krnl();
+    RunReferenceN64Bus();
+    RunReferenceSaturnScuDsp();
+    RunReferenceGbaBios();
+    RunReferenceMdBus();
+    RunReferenceOunceInfo();
 }
