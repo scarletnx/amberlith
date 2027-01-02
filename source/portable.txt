@@ -102,6 +102,11 @@ source/ctry2rref.c
 source/ndsgxfiforef.c
 source/vrsref.c
 source/vitagxmref.c
+source/cryptoref.c
+source/compref.c
+source/codecref.c
+source/patchref.c
+source/archiveref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -169,5 +174,10 @@ source/tests/t_ctry2rref.c
 source/tests/t_ndsgxfiforef.c
 source/tests/t_vrsref.c
 source/tests/t_vitagxmref.c
+source/tests/t_cryptoref.c
+source/tests/t_compref.c
+source/tests/t_codecref.c
+source/tests/t_patchref.c
+source/tests/t_archiveref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

@@ -2616,4 +2616,9 @@ void RunReference(void) {
     RunReferenceNdsGxFifo();
     RunReferenceVrs();
     RunReferenceVitaGxm();
+    RunReferenceCrypto();
+    RunReferenceComp();
+    RunReferenceCodec();
+    RunReferencePatch();
+    RunReferenceArchive();
 }
