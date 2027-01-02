@@ -2569,4 +2569,6 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceWave3Consoles();
+    RunReferenceWave3Retro();
 }
