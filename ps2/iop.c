@@ -21,6 +21,7 @@
 #include "iop.h"
 #include "iop_protocol.h"
 #include "iopload.h"
+#include "ps2dmacref.h"
 #include "report.h"
 
 static const char *const SUITE = "iop";
@@ -308,10 +309,93 @@ static void CheckRoundtrip(void) {
     }
 }
 
+// EE DMAC CPCOND0 (D_PCR / D_STAT CIS) and D_ENABLEW.CPND hold/release over VIF0 (channel 0)
+// with a 1-qword NOP transfer (EE User's Manual, "DMAC").
+static uint32_t ReadCpcond0(void) {
+    uint32_t cond = 0u;
+    __asm__ volatile(
+        ".set noreorder\n"
+        "bc0t 1f\n"
+        "nop\n"
+        "b 2f\n"
+        "move %0, $zero\n"
+        "1:\n"
+        "li %0, 1\n"
+        "2:\n"
+        ".set reorder\n"
+        : "=r"(cond));
+    return cond;
+}
+
+static void CheckDmacCpcond(void) {
+    static const char NAME[] =
+        "dmac.cpcond0: D_PCR/D_STAT CIS drive CPCOND0 and D_ENABLEW.CPND holds and releases VIF0 DMA";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    static alignas(16) uint32_t vif0_nops[4] = { 0u, 0u, 0u, 0u };
+    volatile uint32_t *const d_ctrl = (volatile uint32_t *)(uintptr_t)0x1000e000u;
+    volatile uint32_t *const d_stat = (volatile uint32_t *)(uintptr_t)0x1000e010u;
+    volatile uint32_t *const d_pcr = (volatile uint32_t *)(uintptr_t)0x1000e020u;
+    volatile uint32_t *const d_enablew = (volatile uint32_t *)(uintptr_t)0x1000f590u;
+    volatile uint32_t *const ch0_chcr = (volatile uint32_t *)(uintptr_t)0x10008000u;
+    volatile uint32_t *const ch0_madr = (volatile uint32_t *)(uintptr_t)0x10008010u;
+    volatile uint32_t *const ch0_qwc = (volatile uint32_t *)(uintptr_t)0x10008020u;
+
+    SyncDCache(vif0_nops, (void *)(vif0_nops + 4));
+    const uint32_t saved_pcr = *d_pcr;
+    Ps2DmacCpcondObserved obs = { 0 };
+    obs.d_ctrl_dmae = *d_ctrl & 1u;
+    *d_pcr = 0u;
+    obs.cpcond_none = ReadCpcond0();
+
+    // Clear VIF0 (channel 0) CIS and select channel 0 in D_PCR.
+    *d_stat = 1u;
+    *d_pcr = 1u;
+    obs.cpcond_selected_clear = ReadCpcond0();
+
+    // Transfer 1 qword of VIF0 NOPs and wait for CHCR.STR to clear.
+    *ch0_madr = (uint32_t)(uintptr_t)vif0_nops & 0x1fffffffu;
+    *ch0_qwc = 1u;
+    *ch0_chcr = 0x101u;
+    for (uint32_t spin = 0u; spin < 100000u && (*ch0_chcr & 0x100u) != 0u; ++spin) {
+    }
+    obs.cpcond_selected_done = ReadCpcond0();
+
+    // Select both VIF0 and VIF1 while VIF1 CIS is clear.
+    *d_stat = 2u;
+    *d_pcr = 3u;
+    obs.cpcond_both_one_clear = ReadCpcond0();
+
+    // Hold DMA with D_ENABLEW.CPND (bit 16), start channel 0, verify held, then release.
+    *d_pcr = 1u;
+    *d_stat = 1u;
+    *d_enablew = 0x10000u;
+    *ch0_madr = (uint32_t)(uintptr_t)vif0_nops & 0x1fffffffu;
+    *ch0_qwc = 1u;
+    *ch0_chcr = 0x101u;
+    obs.chcr_str_held = (*ch0_chcr >> 8) & 1u;
+    obs.cpcond_held = ReadCpcond0();
+
+    *d_enablew = 0u;
+    for (uint32_t spin = 0u; spin < 100000u && (*ch0_chcr & 0x100u) != 0u; ++spin) {
+    }
+    obs.chcr_str_released = (*ch0_chcr >> 8) & 1u;
+    obs.cpcond_released = ReadCpcond0();
+
+    *d_stat = 1u;
+    *d_pcr = saved_pcr;
+
+    char said[160];
+    const bool ok = Ps2JudgeDmacCpcond(&obs, said, sizeof(said));
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, ok, "%s", said);
+}
+
 void RunPs2Iop(void) {
     IopWaitsBegin();
     SifInitRpc(0);
     CheckSifInit();
+    CheckDmacCpcond();
     CheckLoadStart();
     CheckLoadMissing();
     CheckRoundtrip();

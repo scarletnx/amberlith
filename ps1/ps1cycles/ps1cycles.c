@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "check.h"
+#include "ps1dmaref.h"
 #include "report.h"
 
 static const char *const SUITE = "ps1cycles";
@@ -350,5 +352,44 @@ void RunPs1Cycles(void) {
                  "12287",
                  (unsigned long)cycles);
         ReportCase(SUITE, DMA, CHECK_BOUND, cycles >= OTC_WORDS && cycles < OTC_WORDS + 2048u, detail);
+    }
+    // psx-spx's "DMA Channels" and "Interrupts": starting a channel 6 (OTC) reverse burst clears
+    // CHCR.24/28 by the very next read, writes the 24-bit reverse chain ending in 0x00FFFFFF,
+    // raises DICR bits 30-31 and sets I_STAT bit 3 (DMA IRQ).
+    static const char *const OTC_DONE =
+        "an OTC burst completes by the next CHCR read with 24-bit chain, 0x00FFFFFF end, DICR flags and IRQ3";
+    if (ReportStart(SUITE, OTC_DONE)) {
+        volatile uint32_t *const dicr_reg = (volatile uint32_t *)(uintptr_t)0x1f8010f4u;
+        volatile uint32_t *const istat_reg = (volatile uint32_t *)(uintptr_t)0x1f801070u;
+        volatile uint32_t *const dma6_madr = (volatile uint32_t *)(uintptr_t)0x1f8010e0u;
+        volatile uint32_t *const dma6_bcr = (volatile uint32_t *)(uintptr_t)0x1f8010e4u;
+        volatile uint32_t *const dma6_chcr = (volatile uint32_t *)(uintptr_t)0x1f8010e8u;
+        const uint32_t madr = (uint32_t)(uintptr_t)&g_ordering_table[OTC_WORDS - 1u] & 0x00ffffffu;
+        g_ordering_table[0] = 0x11111111u;
+        g_ordering_table[OTC_WORDS - 1u] = 0x22222222u;
+        Ps1CyclesQuiet();
+        const uint32_t saved_dpcr = *PS1_DPCR;
+        const uint32_t saved_dicr = *dicr_reg;
+        *PS1_DPCR = saved_dpcr | DPCR_OTC_ON;
+        *dicr_reg = 0x00c00000u | (1u << 30);
+        *istat_reg = ~PS1_ISTAT_DMA;
+        *dma6_madr = madr;
+        *dma6_bcr = OTC_WORDS;
+        *dma6_chcr = 0x11000002u;
+        const Ps1OtcBurstObserved obs = {
+            .madr = madr,
+            .chcr_after = *dma6_chcr,
+            .first_entry = g_ordering_table[OTC_WORDS - 1u],
+            .last_entry = g_ordering_table[0],
+            .dicr_after = *dicr_reg,
+            .istat_after = *istat_reg,
+        };
+        *dicr_reg = (saved_dicr & 0x00ffffffu) | (1u << 30);
+        *istat_reg = ~PS1_ISTAT_DMA;
+        *PS1_DPCR = saved_dpcr;
+        Ps1CyclesLoud();
+        char said[160];
+        const bool ok = Ps1JudgeOtcBurst(&obs, said, sizeof(said));
+        CHECK_TRUE(SUITE, OTC_DONE, CHECK_EXACT, ok, "%s", said);
     }
 }

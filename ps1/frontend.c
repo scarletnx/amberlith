@@ -36,6 +36,7 @@ static void RunReferenceSteps(void) {
     RunReferenceLibc();
     RunReferenceClocks();
     RunReferenceAutotests();
+    RunReferencePs1Dma();
 }
 
 // A console's own suite, ps1-tests, its ported programs (docs/Autotests.md, "The port")

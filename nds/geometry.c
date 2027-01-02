@@ -14,6 +14,7 @@
 
 #include "check.h"
 #include "ndsgeomref.h"
+#include "ndsgxfiforef.h"
 #include "report.h"
 #include "shot.h"
 
@@ -261,6 +262,40 @@ static void Case(uint32_t first, uint32_t end) {
     CHECK_TRUE(SUITE, name, CHECK_EXACT, passed, "%s", detail);
 }
 
+static void FifoStatusAndDisplaySwap(void) {
+    static const char *const NAME =
+        "GXSTAT IRQ mode bits 30-31 and empty/under-half flags read back on an idle FIFO, and POWCNT1 bit 15 toggles";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    if (g_geometry.stuck || !Idle()) {
+        ReportSkip(SUITE, NAME, REPORT_REASON_DEPENDS,
+                   "the geometry engine never went idle before the FIFO status probe");
+        return;
+    }
+    const uint32_t saved_irq = GEOM_STATUS & GEOM_STATUS_INTERRUPT;
+    const uint16_t saved_pow = GEOM_POWCNT1;
+    NdsGxFifoObserved obs = { 0 };
+
+    GEOM_STATUS = 0u << NDS_GXSTAT_IRQ_SHIFT;
+    obs.gxstat_irq_never = GEOM_STATUS;
+    GEOM_STATUS = 1u << NDS_GXSTAT_IRQ_SHIFT;
+    obs.gxstat_irq_under_half = GEOM_STATUS;
+    GEOM_STATUS = 2u << NDS_GXSTAT_IRQ_SHIFT;
+    obs.gxstat_irq_empty = GEOM_STATUS;
+    GEOM_STATUS = saved_irq;
+
+    GEOM_POWCNT1 = (uint16_t)(saved_pow | NDS_POWCNT1_DISPLAY_SWAP);
+    obs.powcnt1_a_top = GEOM_POWCNT1;
+    GEOM_POWCNT1 = (uint16_t)(saved_pow & (uint16_t)~NDS_POWCNT1_DISPLAY_SWAP);
+    obs.powcnt1_a_bottom = GEOM_POWCNT1;
+    GEOM_POWCNT1 = saved_pow;
+
+    char said[160];
+    const bool ok = NdsJudgeGxFifoStatus(&obs, said, sizeof(said));
+    CHECK_TRUE(SUITE, NAME, CHECK_EXACT, ok, "%s", said);
+}
+
 void RunNdsGeometry(void) {
     g_geometry.stuck = false;
     g_geometry.power = GEOM_POWCNT1;
@@ -276,6 +311,7 @@ void RunNdsGeometry(void) {
         Case(first, end);
         first = end;
     }
+    FifoStatusAndDisplaySwap();
     // The matrices and stacks as at a start, and no polygon in either buffer; what they were before
     // cannot be read
     if (Reset()) {
