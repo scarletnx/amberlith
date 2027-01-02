@@ -7,8 +7,8 @@ family reports can be believed without them.
 | Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF | On the PS3's SELF |
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
-| support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
+| support | 270 | 244 | 237 | 269 | 39 | 252 |
+| reference | 651 | 573 | 547 | 651 | 14 | 592 |
 | **All** | **937** | **833** | **800** | **936** | **69** | **860** |
 <!-- /counts -->
 
