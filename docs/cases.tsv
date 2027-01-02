@@ -893,6 +893,17 @@ reference	spu: the reference gives each instruction's answer worked out by hand 
 reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host,ps3
 reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host,ps3
 reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host,ps3
+reference	lv2: error codes, sign extension, and syscall ABI table match the console's kernel	judge	none	-	host
+reference	lv2: mutex lock, recursion, deadlock, permission, and busy rules hold	judge	none	-	host
+reference	lv2: cond wait releases the mutex, times out holding it, and orders handoffs	judge	none	-	host
+reference	lv2: lwmutex sentinels, ownership, and lwcond wait and signal rules hold	judge	none	-	host
+reference	lv2: semaphore counts, bounds, trywait, and destroy checks hold	judge	none	-	host
+reference	lv2: rwlock shared readers, exclusive writers, deadlock, and unlock rules hold	judge	none	-	host
+reference	lv2: event queue order, full send, port connection, and force destroy hold	judge	none	-	host
+reference	lv2: event flag AND/OR matching and clear modes hold	judge	none	-	host
+reference	lv2: mmapper page-fault notification matches the 96-row console table and fault recovery	judge	none	-	host
+reference	lv2: SPU group lifecycle, raw SPU limits, and chain and ring exit statuses hold	judge	none	-	host
+reference	lv2: PPU thread limits, joinable flags, TLS isolation, and 79.8 MHz timebase rules hold	judge	none	-	host
 reference	ndscapture: the control register's bits and the four sizes are GBATEK's	judge	none	-	host
 reference	ndscapture: a blend is the sum by sixteenths of the dots that have alpha	judge	none	-	host
 reference	ndscapture: the bank judge takes a capture where its size and offset put it and refuses seven that are not	judge	none	-	host
