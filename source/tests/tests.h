@@ -704,6 +704,13 @@ void RunReferencePatch(void);
 /// Portable disc and archive reference checks (source/archiveref.c): XDVDFS, ISO 9660, ECMA-130
 /// Mode 1 P/Q ECC and CHD v3/v4/v5 headers: part of the reference suite.
 void RunReferenceArchive(void);
+/// Non-Horizon OS/HLE kernel judges (Cafe OS, Orbis, Vita SceKernel, Xbox/X360/XOne, and
+/// Win32/Android): part of the reference suite.
+void RunReferenceCafeOs(void);
+void RunReferenceOrbis(void);
+void RunReferenceVitaKern(void);
+void RunReferenceXboxKern(void);
+void RunReferenceOsHost(void);
 
 #ifdef __cplusplus
 }

@@ -107,6 +107,11 @@ source/compref.c
 source/codecref.c
 source/patchref.c
 source/archiveref.c
+source/cafeosref.c
+source/orbisref.c
+source/vitakernref.c
+source/xboxkernref.c
+source/oshostref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -179,5 +184,10 @@ source/tests/t_compref.c
 source/tests/t_codecref.c
 source/tests/t_patchref.c
 source/tests/t_archiveref.c
+source/tests/t_cafeosref.c
+source/tests/t_orbisref.c
+source/tests/t_vitakernref.c
+source/tests/t_xboxkernref.c
+source/tests/t_oshostref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

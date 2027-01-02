@@ -2621,4 +2621,9 @@ void RunReference(void) {
     RunReferenceCodec();
     RunReferencePatch();
     RunReferenceArchive();
+    RunReferenceCafeOs();
+    RunReferenceOrbis();
+    RunReferenceVitaKern();
+    RunReferenceXboxKern();
+    RunReferenceOsHost();
 }
