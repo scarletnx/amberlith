@@ -26,6 +26,7 @@
 #include "check.h"
 #include "cores.h"
 #include "lv2.h"
+#include "ps3lv2ref.h"
 #include "report.h"
 #include "reservation.h"
 
@@ -406,9 +407,49 @@ static void EventQueue(void) {
                Refusals(said, sizeof(said)));
 }
 
+static void MemoryBudgetAndErrors(void) {
+    static const char *const NAME =
+        "sys_memory_allocate enforces page alignment and flags, tracks user memory budget, and refuses double free";
+    if (!ReportStart(SUITE, NAME)) {
+        return;
+    }
+    struct {
+        u32 total;
+        u32 available;
+    } info_before = { 0 }, info_after_alloc = { 0 }, info_after_free = { 0 };
+    u32 addr_1m = 0u;
+    u32 addr_64k = 0u;
+    u32 addr_err = 0u;
+    Ps3Lv2MemObserved obs = { 0 };
+
+    lv2syscall1(352, (u64)(uintptr_t)&info_before);
+    obs.avail_before = info_before.available;
+    obs.alloc_1m_res = (uint32_t)lv2syscall3(348, PS3_LV2_ALLOC_1M, 0x400u, (u64)(uintptr_t)&addr_1m);
+    obs.alloc_64k_res = (uint32_t)lv2syscall3(348, PS3_LV2_ALLOC_64K, 0x200u, (u64)(uintptr_t)&addr_64k);
+    obs.alloc_misaligned_res =
+        (uint32_t)lv2syscall3(348, PS3_LV2_ALLOC_64K, 0x400u, (u64)(uintptr_t)&addr_err);
+    obs.alloc_bad_flags_res =
+        (uint32_t)lv2syscall3(348, PS3_LV2_ALLOC_1M, 0x800u, (u64)(uintptr_t)&addr_err);
+    lv2syscall1(352, (u64)(uintptr_t)&info_after_alloc);
+    obs.avail_after_alloc = info_after_alloc.available;
+
+    obs.free_1m_res = obs.alloc_1m_res == PS3_LV2_OK ? (uint32_t)lv2syscall1(349, addr_1m) : PS3_LV2_EINVAL;
+    obs.double_free_res =
+        obs.alloc_1m_res == PS3_LV2_OK ? (uint32_t)lv2syscall1(349, addr_1m) : PS3_LV2_OK;
+    obs.free_64k_res = obs.alloc_64k_res == PS3_LV2_OK ? (uint32_t)lv2syscall1(349, addr_64k) : PS3_LV2_EINVAL;
+    lv2syscall1(352, (u64)(uintptr_t)&info_after_free);
+    obs.avail_after_free = info_after_free.available;
+    obs.timebase_hz = (uint64_t)lv2syscall0(147);
+
+    char said[160];
+    const bool ok = Ps3JudgeLv2Mem(&obs, said, sizeof(said));
+    CHECK_TRUE_FROM(SUITE, NAME, CHECK_EXACT, REPORT_FROM_SPEC, ok, "%s", said);
+}
+
 void RunPs3Lv2(void) {
     Mutex();
     Condition();
     Semaphore();
     EventQueue();
+    MemoryBudgetAndErrors();
 }

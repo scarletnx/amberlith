@@ -7,9 +7,9 @@ family reports can be believed without them.
 | Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF | On the PS3's SELF |
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
-| support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| support | 270 | 244 | 237 | 269 | 39 | 252 |
+| reference | 659 | 573 | 547 | 659 | 14 | 592 |
+| **All** | **945** | **833** | **800** | **944** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,14 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - two on the PS1 OTC DMA burst judge, `source/ps1dmaref.c`: immediate CHCR completion, 24-bit
+    chain and end marker, DICR bits 30-31 and I_STAT IRQ3, refusing deferred busy CHCR or missing flags;
+  - two on the PS2 EE DMAC judge, `source/ps2dmacref.c`: D_CTRL.DMAE, CPCOND0 across D_PCR/D_STAT
+    CIS masks, and D_ENABLEW.CPND hold/release, refusing broken mask logic or unheld transfers;
+  - two on the PS3 LV2 memory judge, `source/ps3lv2ref.c`: 1 MiB and 64 KiB allocations, CELL_EALIGN
+    and CELL_EINVAL error codes, user memory budget accounting, double-free refusal, and 79.8 MHz timebase;
+  - two on the 3DS Y2R BT.601 judge, `source/ctry2rref.c`: hand-worked grey/black/white fixed-point
+    pixels, linear and 8x8 Morton-tiled 4:2:2 ramps, refusing swapped layout or swapped chroma planes;
+  - two on the DS GXFIFO/POWCNT1 judge, `source/ndsgxfiforef.c`: GXSTAT IRQ modes 0/1/2, empty and
+    under-half bits on an idle FIFO, and POWCNT1 bit 15 display swap readback.

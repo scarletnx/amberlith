@@ -93,6 +93,11 @@ source/ndsbgref.c
 source/ndsblendref.c
 source/autotestsref.c
 source/spuref.c
+source/ps1dmaref.c
+source/ps2dmacref.c
+source/ps3lv2ref.c
+source/ctry2rref.c
+source/ndsgxfiforef.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -151,5 +156,10 @@ source/tests/t_ndsbgref.c
 source/tests/t_ndsblendref.c
 source/tests/t_autotestsref.c
 source/tests/t_spuref.c
+source/tests/t_ps1dmaref.c
+source/tests/t_ps2dmacref.c
+source/tests/t_ps3lv2ref.c
+source/tests/t_ctry2rref.c
+source/tests/t_ndsgxfiforef.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

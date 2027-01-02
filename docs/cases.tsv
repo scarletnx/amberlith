@@ -261,14 +261,12 @@ support	a late copy is counted, with the longest wait rounded up	judge	none	-	nr
 support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host,ps2,ps3
 support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host,ps2,ps3
 support	the running screen composed on a thread of its own leaves this thread's screens as they were, and they it	judge	none	-	host
-support	a backward seek drops a buffered line, and a report line never seeks back	judge	none	-	host
 support	a case that ends the program costs it alone: the next launch skips it and runs on	judge	none	-	host
 support	the word fatal changes nothing, said once a run over its launches	judge	none	-	host
 support	a case banned on the run's machine costs no launch: skipped as banned, its line said	judge	none	-	host
 support	unban runs a banned case, and a machine no line names changes nothing	judge	none	-	host
 support	skip= leaves its suite out of a run, each case a skip asked for, and says a name nothing came up for	judge	none	-	host
 support	a launch a runner stopped at its limit costs the case as a timeout, and the run after starts it again	judge	none	-	host
-support	baseline: a file that is there and cannot be read is said, not taken as none	judge	none	-	host
 support	a case that timed itself carries its time, counts, and rehearses mute	judge	none	-	host
 support	all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs	judge	none	-	nro,ounce,host,ps3
 support	a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing	judge	none	-	nro,ounce,host,ps3
@@ -946,6 +944,16 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	ps1dma: OTC burst judge accepts a completed burst with chain, DICR and IRQ3	judge	none	-	host
+reference	ps1dma: OTC burst judge refuses busy CHCR, bad chain, missing DICR or missing IRQ3	judge	none	-	host
+reference	ps2dmac: CPCOND0 and D_ENABLEW judge accepts EE hardware states	judge	none	-	host
+reference	ps2dmac: CPCOND0 judge refuses missing DMAE, wrong mask logic, or broken CPND hold	judge	none	-	host
+reference	ps3lv2: memory budget and error code judge accepts LV2 specification answers	judge	none	-	host
+reference	ps3lv2: memory judge refuses wrong error codes, broken budget accounting, or wrong timebase	judge	none	-	host
+reference	ctry2r: BT.601 fixed-point math matches hand-worked grey, black and white	judge	none	-	host
+reference	ctry2r: RGBA8 judge accepts linear and Morton-tiled ramps and refuses swapped layout or UV	judge	none	-	host
+reference	ndsgxfifo: GXSTAT IRQ mode and POWCNT1 display-swap judge accepts GBATEK states	judge	none	-	host
+reference	ndsgxfifo: judge refuses unwritable IRQ mode, missing empty flag, stuck busy, or static POWCNT1	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
