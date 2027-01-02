@@ -946,6 +946,22 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	dc: Holly IDs, SPG timings, IML6 IRQ, Store Queue, RGB565 and AICA PCM match	judge	none	-	host
+reference	nes: 2A03 RAM/PPU mirrors, open bus, controller shift and cycle 29828 IRQ match	judge	none	-	host
+reference	gb: DMG timer obscure overflow (cycles A/B, DIV/TAC glitch) and CGB registers match	judge	none	-	host
+reference	sms: Sega 3-slot mapper, Mode 4 CRAM/planar tiles, SAT priority and SG-1000 mirror	judge	none	-	host
+reference	threedo: MADAM SPORT mask, CLIO IRQ/FIQ, VDL CLUT/LRFORM and Opera header match	judge	none	-	host
+reference	cdi: SCC68070 DMA non-recursive self-write and RGB555 decode match	judge	none	-	host
+reference	pcfx: HuC6261 YUV844, dual-VDC priority, KING KRAM inc and ICU preemption	judge	none	-	host
+reference	vb: VIP stereo parallax anaglyph, VSU 8-tap LFSR and noise divider match	judge	none	-	host
+reference	neogeo: RGB666 dark/shadow palette, MVS/AES status, active-low IO, Z80 bank	judge	none	-	host
+reference	pce: HuC6280 MPR MMU, HuC6260 GRB333 palette and HuC6270 DMA count match	judge	none	-	host
+reference	wave3-handhelds: Lynx Suzy/Mikey, WonderSwan bank/LINE_CMP and Pippin BE32	judge	none	-	host
+reference	atari: A2600 TIA alias/WSYNC, 800/7800 ANTIC/MARIA and Jaguar Tom/CRY16/OP match	judge	none	-	host
+reference	c64: 6510 PLA banking, Color RAM nibble, CIA2 VIC bank and SID period match	judge	none	-	host
+reference	amiga: Paula SET/CLR & IPL, Agnus Blitter minterms and Denise RGB444 match	judge	none	-	host
+reference	pcq35: unaligned A0000/100000 SMRAM and PAM boundary reads, writes and cache match	judge	none	-	host
+reference	arcade: CPS-1, System 16B, CAVE, Midway 8080, Williams, Taito F2, Galaxian, Namco	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
