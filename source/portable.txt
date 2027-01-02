@@ -80,6 +80,8 @@ source/svcref.c
 source/pacecoderef.c
 source/paceref.c
 source/libcref.c
+source/litmusref.c
+source/posixref.c
 source/clocksref.c
 source/clocks.c
 source/costexport.c
@@ -141,6 +143,8 @@ source/tests/t_svcref.c
 source/tests/t_cpufpref.c
 source/tests/t_paceref.c
 source/tests/t_libcref.c
+source/tests/t_litmusref.c
+source/tests/t_posixref.c
 source/tests/t_clocksref.c
 source/tests/t_gbavideoref.c
 source/tests/t_ndscaptureref.c

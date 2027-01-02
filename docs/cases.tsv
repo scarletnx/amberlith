@@ -261,14 +261,12 @@ support	a late copy is counted, with the longest wait rounded up	judge	none	-	nr
 support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host,ps2,ps3
 support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host,ps2,ps3
 support	the running screen composed on a thread of its own leaves this thread's screens as they were, and they it	judge	none	-	host
-support	a backward seek drops a buffered line, and a report line never seeks back	judge	none	-	host
 support	a case that ends the program costs it alone: the next launch skips it and runs on	judge	none	-	host
 support	the word fatal changes nothing, said once a run over its launches	judge	none	-	host
 support	a case banned on the run's machine costs no launch: skipped as banned, its line said	judge	none	-	host
 support	unban runs a banned case, and a machine no line names changes nothing	judge	none	-	host
 support	skip= leaves its suite out of a run, each case a skip asked for, and says a name nothing came up for	judge	none	-	host
 support	a launch a runner stopped at its limit costs the case as a timeout, and the run after starts it again	judge	none	-	host
-support	baseline: a file that is there and cannot be read is said, not taken as none	judge	none	-	host
 support	a case that timed itself carries its time, counts, and rehearses mute	judge	none	-	host
 support	all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs	judge	none	-	nro,ounce,host,ps3
 support	a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing	judge	none	-	nro,ounce,host,ps3
@@ -946,6 +944,12 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	litmus: specs name the six tests, their reader counts and forbidden masks	judge	none	-	host
+reference	litmus: judge accepts allowed histograms and refuses each test's forbidden outcome	judge	none	-	host
+reference	litmus: judge refuses bad reads, zero attempts, count mismatches and out-of-range outcomes	judge	none	-	host
+reference	posix: signals judge accepts valid delivery and refuses wrong siginfo, mask, resethand or target thread	judge	none	-	host
+reference	posix: sigsuspend and SA_RESTART judges accept POSIX outcomes and refuse mask, poll, EINTR or nanosleep defects	judge	none	-	host
+reference	posix: filesystem and condition variable judges accept valid results and refuse stat, device or wake defects	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
@@ -2242,6 +2246,17 @@ libc	libm is within 1 ulp of the correctly rounded results	libc	ulp	spec	nro,hos
 libc	qsort sorts three-byte records by a key four share, each record whole and kept once	libc	exact	spec	nro,host,ps2,ps3
 system	four threads add under one mutex, a key's destructor runs for each, each keeps its own thread-local	libc	exact	spec	nro,host,ps2,ps3
 system	the monotonic clock moves forward over a 20 ms sleep	libc	exact	spec	nro,host,ps2,ps3
+system	pthread_cond_timedwait times out with ETIMEDOUT and broadcast wakes two waiters	libc	exact	spec	host
+system	POSIX signals deliver SA_SIGINFO, queue under sigprocmask, reset on SA_RESETHAND and target a thread via pthread_kill	libc	exact	spec	host
+system	sigsuspend returns EINTR with the signal mask restored and leaves subsequent poll clean	libc	exact	spec	host
+system	SA_RESTART restarts a blocked pipe read, a plain handler yields EINTR, and nanosleep always returns EINTR with time remaining	libc	exact	spec	host
+system	POSIX file I/O (open, write, lseek, read, fstat, stat, unlink), /dev/zero and /dev/null behave as specified	libc	exact	spec	host
+system	memory model: store buffering (SB) forbids both threads reading zero across seq_cst fences	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload across seq_cst fences	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload with release-acquire atomics	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload across release and acquire fences	libc	exact	spec	host
+system	memory model: weak read coherence (WRC) forbids non-multi-copy-atomic observation across three threads	libc	exact	spec	host
+system	memory model: a relaxed spin load observes a concurrent flag store	libc	exact	spec	host
 socket	a TCP socket listens on loopback, connects and echoes	libc	exact	spec	nro,host,ps3
 socket	a UDP datagram goes over loopback and comes back	libc	exact	spec	nro,host,ps3
 socket	a connection to a closed loopback port is refused	libc	exact	spec	nro,host,ps3
