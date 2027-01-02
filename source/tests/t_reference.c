@@ -1413,6 +1413,44 @@ static void CheckCoherenceRules(void) {
                "%u bytes claimed twice and %u texels outside the eight gobs or off a word",
                (unsigned)collisions, (unsigned)outside);
 
+    // 3D block linear volume and native GOB (bits 5 and 6 swapped): agrees with 2D when z=0,
+    // bd=1; bijective over a 3D volume with block_depth=2 and partial-run width 17; native GOB
+    // swaps (16,0)->64 and (0,2)->32 and stays bijective over all 512 bytes.
+    uint32_t bl3d_bad = 0;
+    for (uint32_t y = 0; y < 16u; ++y) {
+        for (uint32_t x = 0; x < 68u; ++x) {
+            if (CohBlockLinear3dOffset(x, y, 0u, 68u, 16u, 2u, 1u, false) !=
+                (uint64_t)CohBlockLinearOffset(x, y, 68u, 2u)) {
+                ++bl3d_bad;
+            }
+        }
+    }
+    const bool native_swap =
+        CohBlockLinear3dOffset(16u, 0u, 0u, 64u, 8u, 1u, 1u, true) == 64u &&
+        CohBlockLinear3dOffset(0u, 2u, 0u, 64u, 8u, 1u, 1u, true) == 32u &&
+        CohBlockLinear3dOffset(16u, 2u, 0u, 64u, 8u, 1u, 1u, true) == 96u &&
+        CohBlockLinear3dOffset(0u, 4u, 0u, 64u, 8u, 1u, 1u, true) == 128u;
+    static uint8_t vol_seen[8192];
+    const uint64_t vol_size = CohBlockLinear3dSize(17u, 9u, 3u, 2u, 2u);
+    memset(vol_seen, 0, sizeof(vol_seen));
+    uint32_t vol_bad = vol_size > sizeof(vol_seen) ? 1u : 0u;
+    for (uint32_t z = 0; z < 3u && vol_size <= sizeof(vol_seen); ++z) {
+        for (uint32_t y = 0; y < 9u; ++y) {
+            for (uint32_t x = 0; x < 17u; ++x) {
+                const uint64_t off = CohBlockLinear3dOffset(x, y, z, 17u, 9u, 2u, 2u, true);
+                if (off >= vol_size || vol_seen[off]++ != 0u) {
+                    ++vol_bad;
+                }
+            }
+        }
+    }
+    CHECK_TRUE(SUITE,
+               "3D block linear and native GOB offsets agree with 2D, swap bits 5 and 6, and "
+               "stay bijective",
+               CHECK_NONE, bl3d_bad == 0u && native_swap && vol_bad == 0u,
+               "2D mismatch %u, native swap %d, volume bad %u", (unsigned)bl3d_bad, native_swap,
+               (unsigned)vol_bad);
+
     const CohRect region = { 32, 16, 32, 32 };
     uint32_t tx = 99;
     uint32_t ty = 99;
@@ -2559,6 +2597,8 @@ void RunReference(void) {
     RunReferenceCpuFp();
     RunReferencePace();
     RunReferenceLibc();
+    RunReferenceLitmus();
+    RunReferencePosix();
     RunReferenceClocks();
     RunReferenceGbaVideo();
     RunReferenceNdsCapture();
@@ -2569,4 +2609,48 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferencePs1Dma();
+    RunReferencePs2Dmac();
+    RunReferencePs3Lv2();
+    RunReferenceCtrY2r();
+    RunReferenceNdsGxFifo();
+    RunReferenceVrs();
+    RunReferenceVitaGxm();
+    RunReferenceCrypto();
+    RunReferenceComp();
+    RunReferenceCodec();
+    RunReferencePatch();
+    RunReferenceArchive();
+    RunReferenceCafeOs();
+    RunReferenceOrbis();
+    RunReferenceVitaKern();
+    RunReferenceXboxKern();
+    RunReferenceOsHost();
+    RunReferenceWiiU();
+    RunReferenceGcCpFifo();
+    RunReferenceWiiIpc();
+    RunReferencePspGeHle();
+    RunReferencePs4Kernel();
+    RunReferencePs5Mle();
+    RunReferenceXboxKrnl();
+    RunReferenceX360Krnl();
+    RunReferenceN64Bus();
+    RunReferenceSaturnScuDsp();
+    RunReferenceGbaBios();
+    RunReferenceMdBus();
+    RunReferenceOunceInfo();
+    RunReferenceIsa();
+    RunReferenceSdhci();
+    RunReferenceUsbHid();
+    RunReferenceDmaTimer();
+    RunReferenceIrq();
+    RunReferenceStorageNet();
+    RunReferenceNvdecVic();
+    RunReferencePresentMisc();
+    RunReferenceWave3Consoles();
+    RunReferenceWave3Retro();
+    RunReferenceMedia();
+    RunReferenceAudDsp();
+    RunReferenceIsaWave2();
+    RunReferenceLv2();
 }

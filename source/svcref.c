@@ -20,6 +20,8 @@ static const struct {
     { SVC_INVALID_ADDRESS, "InvalidAddress" },
     { SVC_OUT_OF_MEMORY, "OutOfMemory" },
     { SVC_INVALID_CURRENT_MEMORY, "InvalidCurrentMemory" },
+    { SVC_INVALID_PRIORITY, "InvalidPriority" },
+    { SVC_INVALID_CORE_ID, "InvalidCoreId" },
     { SVC_INVALID_HANDLE, "InvalidHandle" },
     { SVC_INVALID_POINTER, "InvalidPointer" },
     { SVC_INVALID_COMBINATION, "InvalidCombination" },
@@ -27,6 +29,8 @@ static const struct {
     { SVC_CANCELLED, "Cancelled" },
     { SVC_OUT_OF_RANGE, "OutOfRange" },
     { SVC_INVALID_ENUM_VALUE, "InvalidEnumValue" },
+    { SVC_NOT_FOUND, "NotFound" },
+    { SVC_SESSION_CLOSED, "SessionClosed" },
     { SVC_INVALID_STATE, "InvalidState" },
     { SVC_LIMIT_REACHED, "LimitReached" },
 };

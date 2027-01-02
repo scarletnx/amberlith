@@ -604,6 +604,14 @@ void RunReferenceCpuFp(void);
 /// the ties, against answers worked out by hand: part of the reference suite.
 void RunReferenceLibc(void);
 
+/// The memory-ordering litmus judges (source/litmusref.c) against histograms worked out by hand
+/// from the memory model's forbidden outcome masks: part of the reference suite.
+void RunReferenceLitmus(void);
+
+/// The POSIX system judges (source/posixref.c) against observations worked out by hand from
+/// POSIX.1-2008: part of the reference suite.
+void RunReferencePosix(void);
+
 /// The clocks family's judges (source/clocksref.c) against reads, stretches, sleeps and dates
 /// worked out by hand, a machine's right answers and the timer defects the family is there for:
 /// part of the reference suite.
@@ -651,9 +659,152 @@ extern uint16_t g_nds_bank[NDSCAPTURE_BANK_DOTS];
 /// the reference suite.
 void RunReferenceSpu(void);
 
+/// Wave-2 CPU and GPU shader ISA reference judges (source/isawave2ref.c): RISC-V RV64,
+/// PowerPC AltiVec/VMX, SPU ALU, x86-64 AVX/FMA, ARMv7/Thumb-2, Z80, 6502/65C02/65C816,
+/// MC6809, and SM53/SM86, GCN, RDNA, R700, PICA200, RSX, and GX shader/FIFO rules.
+void RunReferenceIsaWave2(void);
+/// The PS3 LV2 kernel specification reference and judges (source/lv2ref.c): error codes, syscall
+/// ABI, synchronization primitives, the 96-row mmapper page-fault notification table, SPU group
+/// lifecycle and chain/ring exit statuses, and PPU thread/TLS/timebase rules.
+void RunReferenceLv2(void);
+
 /// The pace family's arithmetic: its samples' summary, its line's number and sentence, and what
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
+
+/// The PS1 DMA channel 6 (OTC) burst completion judge (source/ps1dmaref.c): part of the reference suite.
+void RunReferencePs1Dma(void);
+
+/// The PS2 EE DMAC CPCOND0 and D_ENABLEW.CPND judge (source/ps2dmacref.c): part of the reference suite.
+void RunReferencePs2Dmac(void);
+
+/// The PS3 LV2 user memory budget, error codes and timebase judge (source/ps3lv2ref.c): part of the reference suite.
+void RunReferencePs3Lv2(void);
+
+/// The 3DS Y2R BT.601 fixed-point conversion and 8x8 Morton layout judge (source/ctry2rref.c): part of the reference suite.
+void RunReferenceCtrY2r(void);
+
+/// The DS GXSTAT FIFO status/IRQ mode and POWCNT1 display-swap judge (source/ndsgxfiforef.c): part of the reference suite.
+void RunReferenceNdsGxFifo(void);
+/// The shading rate image (VRS) palette encoding, resampling and judge rules (source/vrsref.c):
+/// part of the reference suite.
+void RunReferenceVrs(void);
+
+/// The Vita GPU (SGX543 / sceGxm) YUV420, Morton swizzle, 32x32 tile, 24-bit RGB and picture
+/// layout rules (source/vitagxmref.c): part of the reference suite.
+void RunReferenceVitaGxm(void);
+/// Portable cryptographic and checksum reference checks (source/cryptoref.c): SHA-256, AES-128-CTR,
+/// AES-128-XTS, AES-128/256-GCM, parametric CRC-8/16/32 and XXH64: part of the reference suite.
+void RunReferenceCrypto(void);
+
+/// Portable compression reference checks (source/compref.c): Adler-32, zlib DEFLATE/inflate, LZ4,
+/// Yaz0, Zstandard and LZMA1: part of the reference suite.
+void RunReferenceComp(void);
+
+/// Portable audio and still-image codec reference checks (source/codecref.c): Opus packet framing,
+/// Vorbis IMDCT, Ogg page CRC/lacing, FLAC frame decode and BMP/PNM decoding: part of the reference
+/// suite.
+void RunReferenceCodec(void);
+
+/// Portable binary and text patcher reference checks (source/patchref.c): IPS, IPS32 and PCHTXT:
+/// part of the reference suite.
+void RunReferencePatch(void);
+
+/// Portable disc and archive reference checks (source/archiveref.c): XDVDFS, ISO 9660, ECMA-130
+/// Mode 1 P/Q ECC and CHD v3/v4/v5 headers: part of the reference suite.
+void RunReferenceArchive(void);
+/// Non-Horizon OS/HLE kernel judges (Cafe OS, Orbis, Vita SceKernel, Xbox/X360/XOne, and
+/// Win32/Android): part of the reference suite.
+void RunReferenceCafeOs(void);
+void RunReferenceOrbis(void);
+void RunReferenceVitaKern(void);
+void RunReferenceXboxKern(void);
+void RunReferenceOsHost(void);
+/// The Wii U Espresso tri-core, memory mirror and Latte HW_VERSION judge (source/wiiuref.c).
+void RunReferenceWiiU(void);
+
+/// The GameCube Flipper GX CP FIFO register and PI INT_CP judge (source/gccpfiforef.c).
+void RunReferenceGcCpFifo(void);
+
+/// The Wii Hollywood HW_RESETS and Starlet/Broadway IPC doorbell judge (source/wiiipcref.c).
+void RunReferenceWiiIpc(void);
+
+/// The PSP sceGe_user eDRAM, alignment, sync and error judge (source/pspgehleref.c).
+void RunReferencePspGeHle(void);
+
+/// The PS4 Orbis libkernel POSIX/cpuset/time-counter judge (source/ps4kernelref.c).
+void RunReferencePs4Kernel(void);
+
+/// The PS5 Prospero raw SYSCALL carry-flag ABI judge (source/ps5mleref.c).
+void RunReferencePs5Mle(void);
+
+/// The original Xbox XBEH, TLS, LockCount and NV2A DMA judge (source/xboxkrnlref.c).
+void RunReferenceXboxKrnl(void);
+
+/// The Xbox 360 Xenon KPCR, 512 MiB translate and XEX2 policy judge (source/x360krnlref.c).
+void RunReferenceX360Krnl(void);
+
+/// The N64 RDRAM lane, SP DMEM latch, MI_MASK and DP IRQ judge (source/n64busref.c).
+void RunReferenceN64Bus(void);
+
+/// The Saturn SCU DSP port, Q16.16 MAC and ENDI IRQ judge (source/saturnscudspref.c).
+void RunReferenceSaturnScuDsp(void);
+
+/// The GBA HLE BIOS immediate SWI judge (source/gbabiosref.c).
+void RunReferenceGbaBios(void);
+
+/// The Mega Drive bus mirror, Z80 BUSREQ, SRAM WP, 6-button pad and YM2612 judge (source/mdbusref.c).
+void RunReferenceMdBus(void);
+
+/// The Switch 2 (ounce) 31.25 MHz counter and Horizon GetInfo layout judge (source/ounceinforef.c).
+void RunReferenceOunceInfo(void);
+/// Portable CPU ISA, SIMD, floating-point, atomic, and edge-case reference models and judges
+/// across AArch64, x86-64, ARM32, PowerPC, MIPS/R5900, SH-4, and Motorola 68000 (source/isaref.c):
+/// part of the reference suite.
+void RunReferenceIsa(void);
+/// The SDHCI / SDIO card init, CMD52 and CMD53 transfer judge (source/sdhciref.c): part of the
+/// reference suite.
+void RunReferenceSdhci(void);
+
+/// The USB core, xHCI 1.2 reset/TRB, HID boot keyboard and serial rail CRC-8 judge
+/// (source/usbhidref.c): part of the reference suite.
+void RunReferenceUsbHid(void);
+
+/// The APBDMA wrap/swap, 8237 ISA DMA, HPET and 8254 PIT judge (source/dmatimerref.c): part of
+/// the reference suite.
+void RunReferenceDmaTimer(void);
+
+/// The GICv2 routing/preemption/EOImodeS and 8259A PIC judge (source/irqref.c): part of the
+/// reference suite.
+void RunReferenceIrq(void);
+
+/// The NVMe 1.4, E1000 EEPROM/TSO and ICH AC97 judge (source/storagenetref.c): part of the
+/// reference suite.
+void RunReferenceStorageNet(void);
+
+/// The Host1x/NVDEC/VIC command framing and display controller blend/hash judge
+/// (source/nvdecvicref.c): part of the reference suite.
+void RunReferenceNvdecVic(void);
+/// Portable spec judges for texfmt (BC7 Mode 6), present (fit/unorm/viewport/clearmask/depth/blend),
+/// emummc (GPT/CRC-16/FAT12/FAT32/alignment), dos (VBE/MZ/PSP/FAT8.3/freestanding), and input
+/// (gameport/deadzone/set-1 HID/buttons): part of the reference suite.
+void RunReferencePresentMisc(void);
+/// Wave-3 console hardware and HLE reference judges (source/wave3consoleref.c): Dreamcast, NES,
+/// GB/GBC, SMS/SG-1000, 3DO, CD-i, PC-FX, Virtual Boy, Neo Geo, PC Engine, Lynx, WonderSwan,
+/// and Pippin: part of the reference suite.
+void RunReferenceWave3Consoles(void);
+
+/// Wave-3 retro computer, Atari family, PC/Q35 and arcade board reference judges
+/// (source/wave3retroref.c): Atari 2600/800/5200/7800/Jaguar, C64, Amiga, PC/Q35 and arcade
+/// boards: part of the reference suite.
+void RunReferenceWave3Retro(void);
+/// Portable video codec bitstream, header, scaling-list, DPB/POC/RPS, and packet-packing
+/// reference judges (H.264, HEVC, AV1, VP8, VP9): part of the reference suite.
+void RunReferenceMedia(void);
+
+/// Portable audio DSP, resampling, lag/SNR comparator, WSOLA time-stretcher, wire formats,
+/// IMA ADPCM, and playback-ring stall/latency accounting judges: part of the reference suite.
+void RunReferenceAudDsp(void);
 
 #ifdef __cplusplus
 }

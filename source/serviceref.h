@@ -282,6 +282,12 @@ typedef enum {
     SERVICE_IPC_CLOSE,   ///< ipc: a Close is answered SessionClosed, and so is what follows
     SERVICE_IPC_SM_EMPTY, ///< ipc: sm refuses an empty name as InvalidServiceName
     SERVICE_IPC_SM_NUL,   ///< ipc: sm refuses a name with a byte past its NUL the same way
+    SERVICE_IPC_DOMAIN_CONVERT,    ///< ipc: a session converted to a domain serves GetLanguageCode
+    SERVICE_IPC_DOMAIN_COPY,       ///< ipc: CopyFromCurrentDomain outlives domain Close
+    SERVICE_IPC_DOMAIN_NOT_DOMAIN, ///< ipc: CopyFromCurrentDomain on a plain session is refused
+    SERVICE_IPC_DOMAIN_BAD_OBJECT, ///< ipc: CopyFromCurrentDomain of an absent object is refused
+    SERVICE_IPC_BAD_MAGIC,         ///< ipc: a CMIF request without SFCI magic is refused
+    SERVICE_IPC_BAD_VERSION,       ///< ipc: a CMIF request with version 2 is refused
     SERVICE_HID_SAMPLING, ///< hid: npad LIFO entries number twice their state, states one apart
     SERVICE_SNAP_COHERENT, ///< time-snap: a snapshot holds the user clock and the location
     SERVICE_SNAP_SPAN,     ///< time-snap: the span between snapshots is their steady difference
@@ -1075,12 +1081,51 @@ bool ServiceJudgeSessionClose(uint32_t open_rc, uint32_t close_rc, uint32_t afte
 /// sm's InvalidServiceName, module 21 description 6.
 #define SERVICE_SM_INVALID_NAME 0xC15u
 
+/// sf / HIPC result codes from Switchbrew's Error codes page (modules 10 and 11).
+#define SERVICE_SF_INVALID_IN_HEADER SERVICE_RESULT(10, 211)
+#define SERVICE_HIPC_TARGET_NOT_DOMAIN SERVICE_RESULT(11, 491)
+#define SERVICE_HIPC_OBJECT_NOT_FOUND SERVICE_RESULT(11, 492)
+
 /// GetServiceHandle (sm 1) of a name sm must refuse, @p rc what it answered and @p handed whether a
 /// session came back: InvalidServiceName and no session. A name is one to eight bytes padded with
 /// NULs; empty, or a byte past the first NUL, is no name (Atmosphere's sm, ValidateServiceName,
 /// the sm the consoles Amberlith runs on carry; reden keeps only the printable bytes and so takes
 /// "se\0t" for "set").
 bool ServiceJudgeBadName(uint32_t rc, bool handed, char *out, size_t out_size);
+
+/// ConvertCurrentObjectToDomain (control 0) on a session of set, then GetLanguageCode (0) on the
+/// resulting domain object id: all succeed, object_id is non-zero, and code is non-zero.
+typedef struct {
+    uint32_t open_rc, convert_rc, object_id, ask_rc;
+    uint64_t code;
+} ServiceDomainConvert;
+bool ServiceJudgeDomainConvert(const ServiceDomainConvert *seen, char *out, size_t out_size);
+
+/// ConvertCurrentObjectToDomain, CopyFromCurrentDomain of its object id, domain Close of that
+/// object id, then GetLanguageCode on the closed domain object (must fail) and on the copied plain
+/// session (must succeed with a non-zero language code).
+typedef struct {
+    uint32_t open_rc, convert_rc, object_id, copy_rc, close_rc, after_rc, copy_ask_rc;
+    bool copy_handle;
+    uint64_t copy_code;
+} ServiceDomainCopy;
+bool ServiceJudgeDomainCopy(const ServiceDomainCopy *seen, char *out, size_t out_size);
+
+/// CopyFromCurrentDomain (control 1) on a plain (non-domain) session: TargetNotDomain (0x3D60B)
+/// and no handle returned.
+bool ServiceJudgeCopyNotDomain(uint32_t open_rc, uint32_t copy_rc, bool handed, char *out,
+                               size_t out_size);
+
+/// CopyFromCurrentDomain (control 1) of an absent object id on a domain session:
+/// DomainObjectNotFound (0x3D80B) and no handle returned.
+bool ServiceJudgeCopyMissingObject(uint32_t open_rc, uint32_t convert_rc, uint32_t copy_rc,
+                                   bool handed, char *out, size_t out_size);
+
+/// A malformed CMIF in-header (wrong magic or unsupported version) sent to a session of set:
+/// Horizon's sf closes the session (SessionClosed, 0xF601) or answers InvalidCmifInHeader
+/// (0x1A60A) in the reply header; accepting it with success fails.
+bool ServiceJudgeBadCmifHeader(uint32_t open_rc, uint32_t svc_rc, uint32_t reply_rc, char *out,
+                               size_t out_size);
 
 /// The npad LIFOs of hid's shared memory (ten npads, seven LIFOs each) that hold two entries or
 /// more: how many there are, in how many the newest entry's storage number is twice its state's

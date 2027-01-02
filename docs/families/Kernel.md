@@ -206,6 +206,20 @@ whose readable end it closes (none tier); if it fails, the rest do not run.
 | the heap's step | `svcSetHeapSize` to the heap plus a page | InvalidSize: the heap goes in steps of 2 MiB |
 | `svcMapMemory` | two heap pages onto a place `virtmemFindStack` gives | the source heap with no permission and locked (libnx's borrowed), the view stack memory (0xb) to read and write, reading the source's words |
 | what the view wrote | every word written through the view, then `svcUnmapMemory` | every word in the source, which reads and writes again with no attribute |
+| `svcWaitForAddress` misaligned | `&word + 2`, `WaitIfLessThan`, 0, 0 | InvalidAddress |
+| `svcWaitForAddress` bad type | `&word`, type 7, 0, 0 | InvalidEnumValue |
+| `svcWaitForAddress` mismatch | `word == 0`, `WaitIfEqual`, 5, -1 | InvalidState |
+| `svcWaitForAddress` timeout 0 | `word == 0`, `WaitIfLessThan`, 1, 0 | TimedOut |
+| `svcSignalToAddress` bad type | `&word`, type 9, 0, 1 | InvalidEnumValue |
+| `svcSignalToAddress` mismatch | `word == 0`, `SignalAndIncrementIfEqual`, 7, 1 | InvalidState, `word` kept at 0 |
+| `svcSignalToAddress` increment | `word == 7`, `SignalAndIncrementIfEqual`, 7, 1 | success, `word` incremented to 8 |
+| `svcConnectToNamedPort` long name | `"twelve-chars"` (12 non-NUL bytes) | OutOfRange |
+| `svcConnectToNamedPort` absent port | `"nosuch"` | NotFound |
+| `svcSendSyncRequest` closed handle | a handle closed before | InvalidHandle |
+| `svcSetThreadPriority` out of range | current thread, priority 70 | InvalidPriority |
+| `svcSetThreadCoreMask` empty mask | current thread, ideal -3, mask 0 | InvalidCombination |
+| `svcSetThreadCoreMask` ideal outside mask | current thread, ideal 2, mask 0x3 | InvalidCombination |
+| `svcStartThread` closed handle | a handle closed before | InvalidHandle |
 
 The code and data cases check the permission alone: the console's loader maps a homebrew program as
 a module (types 8 and 9) and an emulator as the program (3), and both are right. The heap step case

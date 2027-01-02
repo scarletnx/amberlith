@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| reference | 858 | 573 | 547 | 858 | 14 | 592 |
+| **All** | **1146** | **833** | **800** | **1145** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -138,6 +138,14 @@ family reports can be believed without them.
     its judge on a stable order and on one with the ties reversed, which both pass, and on a
     record torn between two, an id that is none of them, one lost to its neighbour copied twice
     and the records left as they came, each refused with its sentence;
+  - three on the memory-ordering litmus judges, `source/litmusref.c`: the six test specs (`sb`,
+    `mp`, `mp_rel_acq`, `mp_half`, `wrc`, `spin`) with their reader counts and forbidden outcome
+    masks, allowed histograms accepted and each test's forbidden outcome refused, and bad reads,
+    zero attempts, count mismatches, out-of-range outcomes and unknown test ids refused;
+  - three on the POSIX system judges, `source/posixref.c`: signals (`SA_SIGINFO`,
+    `sigprocmask`/`sigpending`, `SA_RESETHAND`, `pthread_kill`), `sigsuspend` plus `SA_RESTART` /
+    `EINTR` / `nanosleep`, and file I/O (`/dev/zero`, `/dev/null`, `fstat`/`stat`) plus condition
+    variable `ETIMEDOUT` and broadcast wake counts;
   - nine on the clocks family, `source/clocksref.c`: a rate written whole or to four places; a 16-bit
     counter read across its wrap, and a step back; the step judge on a counter read faster and slower
     than it counts (the system tick, libnx's 52 ns clock_gettime, a counter at the processor's clock,

@@ -39,6 +39,7 @@ static void RunReferenceSteps(void) {
     RunReferenceLibc();
     RunReferenceClocks();
     RunReferenceAutotests();
+    RunReferencePs2Dmac();
 }
 
 // The console's own suite, ps2autotests, its cpu area ported (docs/Autotests.md, "The port"): the

@@ -893,6 +893,17 @@ reference	spu: the reference gives each instruction's answer worked out by hand 
 reference	spu: the rows judge takes the instruction set's answers and refuses five wrong rules, each at its first row	judge	none	-	host,ps3
 reference	spu: the branches judge takes the SPU's landings, links and conditions and refuses six wrong ones	judge	none	-	host,ps3
 reference	spu: the halts judge takes an SPU that went past every halt and names the one a stopped SPU was at	judge	none	-	host,ps3
+reference	lv2: error codes, sign extension, and syscall ABI table match the console's kernel	judge	none	-	host
+reference	lv2: mutex lock, recursion, deadlock, permission, and busy rules hold	judge	none	-	host
+reference	lv2: cond wait releases the mutex, times out holding it, and orders handoffs	judge	none	-	host
+reference	lv2: lwmutex sentinels, ownership, and lwcond wait and signal rules hold	judge	none	-	host
+reference	lv2: semaphore counts, bounds, trywait, and destroy checks hold	judge	none	-	host
+reference	lv2: rwlock shared readers, exclusive writers, deadlock, and unlock rules hold	judge	none	-	host
+reference	lv2: event queue order, full send, port connection, and force destroy hold	judge	none	-	host
+reference	lv2: event flag AND/OR matching and clear modes hold	judge	none	-	host
+reference	lv2: mmapper page-fault notification matches the 96-row console table and fault recovery	judge	none	-	host
+reference	lv2: SPU group lifecycle, raw SPU limits, and chain and ring exit statuses hold	judge	none	-	host
+reference	lv2: PPU thread limits, joinable flags, TLS isolation, and 79.8 MHz timebase rules hold	judge	none	-	host
 reference	ndscapture: the control register's bits and the four sizes are GBATEK's	judge	none	-	host
 reference	ndscapture: a blend is the sum by sixteenths of the dots that have alpha	judge	none	-	host
 reference	ndscapture: the bank judge takes a capture where its size and offset put it and refuses seven that are not	judge	none	-	host
@@ -946,6 +957,204 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	litmus: specs name the six tests, their reader counts and forbidden masks	judge	none	-	host
+reference	litmus: judge accepts allowed histograms and refuses each test's forbidden outcome	judge	none	-	host
+reference	litmus: judge refuses bad reads, zero attempts, count mismatches and out-of-range outcomes	judge	none	-	host
+reference	posix: signals judge accepts valid delivery and refuses wrong siginfo, mask, resethand or target thread	judge	none	-	host
+reference	posix: sigsuspend and SA_RESTART judges accept POSIX outcomes and refuse mask, poll, EINTR or nanosleep defects	judge	none	-	host
+reference	posix: filesystem and condition variable judges accept valid results and refuse stat, device or wake defects	judge	none	-	host
+reference	service: ipc passes domain convert, copy, close and refusal rules	judge	none	-	host
+reference	service: ipc refuses malformed CMIF in-headers as SessionClosed or InvalidCmifInHeader	judge	none	-	host
+reference	ps1dma: OTC burst judge accepts a completed burst with chain, DICR and IRQ3	judge	none	-	host
+reference	ps1dma: OTC burst judge refuses busy CHCR, bad chain, missing DICR or missing IRQ3	judge	none	-	host
+reference	ps2dmac: CPCOND0 and D_ENABLEW judge accepts EE hardware states	judge	none	-	host
+reference	ps2dmac: CPCOND0 judge refuses missing DMAE, wrong mask logic, or broken CPND hold	judge	none	-	host
+reference	ps3lv2: memory budget and error code judge accepts LV2 specification answers	judge	none	-	host
+reference	ps3lv2: memory judge refuses wrong error codes, broken budget accounting, or wrong timebase	judge	none	-	host
+reference	ctry2r: BT.601 fixed-point math matches hand-worked grey, black and white	judge	none	-	host
+reference	ctry2r: RGBA8 judge accepts linear and Morton-tiled ramps and refuses swapped layout or UV	judge	none	-	host
+reference	ndsgxfifo: GXSTAT IRQ mode and POWCNT1 display-swap judge accepts GBATEK states	judge	none	-	host
+reference	ndsgxfifo: judge refuses unwritable IRQ mode, missing empty flag, stuck busy, or static POWCNT1	judge	none	-	host
+reference	3D block linear and native GOB offsets agree with 2D, swap bits 5 and 6, and stay bijective	judge	none	-	host
+reference	the copy suite's normalized conversions round rationals and floats to nearest even and pack RGB10A2, BGR5A1 and RGBA16	judge	none	-	host
+reference	vrs: every palette entry encodes its KHR rate and packs into four bits	judge	none	-	host
+reference	vrs: shading rate resampling picks the finest covered rate at 8x8, 16x16 and 32x32 texels	judge	none	-	host
+reference	vrs: the judge passes an exact rate image and refuses a coarse or stale texel	judge	none	-	host
+reference	vitagxm: YUV420 BT.601 and BT.709 convert colour bars across P2 and P3 chroma layouts	judge	none	-	host
+reference	vitagxm: Morton swizzle and 32x32 tile layouts round-trip square, wide and tall textures	judge	none	-	host
+reference	vitagxm: 24-bit RGB and BGR unpack and pack at any byte offset and stride without touching neighbours	judge	none	-	host
+reference	vitagxm: decoded picture layout places luma and chroma planes at pitch and zeroes row tails	judge	none	-	host
+reference	vitagxm: the RGBA judge passes within tolerance and refuses swapped chroma or off-by-one when exact	judge	none	-	host
+reference	crypto: SHA-256 FIPS 180-4 vectors whole and chunked	judge	none	-	host
+reference	crypto: AES-128-CTR SP 800-38A F.5.1 encrypt and decrypt	judge	none	-	host
+reference	crypto: AES-128-XTS IEEE 1619 vector 2 little-endian tweak	judge	none	-	host
+reference	crypto: AES-128-XTS big-endian sector tweak sectors 5 and 6	judge	none	-	host
+reference	crypto: AES-128/256-GCM NIST SP 800-38D TC1..TC5 and TC14..TC16	judge	none	-	host
+reference	crypto: AES-GCM 1-bit tamper rejected and output zeroed	judge	none	-	host
+reference	crypto: CRC-8/16/32 check values, splits, empty, MODBUS and X-25 residual	judge	none	-	host
+reference	crypto: XXH64 of 0, 3 and 100 bytes	judge	none	-	host
+reference	comp: Adler-32 RFC 1950 vectors, split and 5553-byte 0xFF boundary	judge	none	-	host
+reference	comp: zlib DEFLATE/inflate round-trips (0B, 1B, mod-7, 20000B distance)	judge	none	-	host
+reference	comp: zlib short-room guard preservation and bad Adler-32 refusal	judge	none	-	host
+reference	comp: LZ4 block and Yaz0 overlapping matches and refusals	judge	none	-	host
+reference	comp: Zstandard frames (raw, predefined, RLE, repeat, skippable) match SHA-256	judge	none	-	host
+reference	comp: Zstandard refusals (bad log, OOB match, checksum, dict, truncated)	judge	none	-	host
+reference	comp: LZMA1 standalone and raw decode against xz vector and bad-header refusal	judge	none	-	host
+reference	codec: Opus 32 TOC configs, RFC 6716/8251 framing, self-delimited and R1..R7	judge	none	-	host
+reference	codec: Vorbis IMDCT symmetry and Ogg page CRC-32/lacing validation	judge	none	-	host
+reference	codec: FLAC stereo 588-sample frame (BE/LE CRC-32) and CRC-16 refusal	judge	none	-	host
+reference	codec: BMP-24 and PNM (P6/P3) RGBA8888 decode, stride guards and refusals	judge	none	-	host
+reference	patch: IPS and IPS32 standard, RLE, header-skip straddle and OOB atomicity	judge	none	-	host
+reference	patch: PCHTXT build ID, flags, endianness, strings, @stop and OOB atomicity	judge	none	-	host
+reference	archive: XDVDFS tree lookup, separators, cross-sector read and refusals	judge	none	-	host
+reference	archive: ISO 9660 PVD, version-suffix stripping, subdir read and refusals	judge	none	-	host
+reference	archive: ECMA-130 Mode 1 P/Q ECC parity and CHD v5 header validation	judge	none	-	host
+reference	cafeos: Espresso memory mirrors (MEM1, MEM0, locked cache) and bounds	judge	none	-	host
+reference	cafeos: coreinit OSSystemInfo, OSGetMemBound, thread-specific slots and ExpHeap alignment	judge	none	-	host
+reference	cafeos: Latte IPC mailbox ping/reply handshake and fault rejection	judge	none	-	host
+reference	orbis: direct memory non-fixed and MAP_FIXED aliasing, coherency and unmap isolation	judge	none	-	host
+reference	orbis: libSceUlt condvar two-phase wait preserves caller phase on mutex retake	judge	none	-	host
+reference	orbis: libkernel fcntl, cpuset_getaffinity and process counter contracts	judge	none	-	host
+reference	vitakern: thread wait-phase isolation across delay, vblank, pad and touch waits	judge	none	-	host
+reference	vitakern: lwmutex and lwcond two-phase wait, broadcast wake and ownership handoff	judge	none	-	host
+reference	xboxkern: Xenon 6-thread KPCR layout, physical window translation and TLS slots	judge	none	-	host
+reference	xboxkern: XEX2 header validation refuses encrypted, LZX-compressed and truncated images	judge	none	-	host
+reference	xboxkern: Xbox kernel DPC queue, interrupt count and HalReturnToFirmware contract	judge	none	-	host
+reference	oshost: Win32 NtAlertThreadByThreadId wake, invalid CID and NtYieldExecution	judge	none	-	host
+reference	oshost: Win32 VM page rights, guard/cross-page faults and PE section protection	judge	none	-	host
+reference	oshost: Win32 TEB layout and oversized TLS block out-of-band placement	judge	none	-	host
+reference	oshost: Android app folder fallback and AInput key/touch tap coalescing	judge	none	-	host
+reference	wiiu: Espresso/Latte judge accepts tri-core PIR, mirrors and HW_VERSION	judge	none	-	host
+reference	wiiu: Espresso/Latte judge refuses bad PIR, HID2, mirrors or HW_VERSION	judge	none	-	host
+reference	gccpfifo: CP FIFO judge accepts lo/hi registers, RO CP_SR and INT_CP masking	judge	none	-	host
+reference	gccpfifo: CP FIFO judge refuses bad base, writable CP_SR or broken IRQ/clear	judge	none	-	host
+reference	wiiipc: Hollywood IPC judge accepts HW_RESETS, IOS reply and INT_ACR hold/ack	judge	none	-	host
+reference	wiiipc: Hollywood IPC judge refuses bad reset, reply, premature drop or stuck IRQ	judge	none	-	host
+reference	pspgehle: sceGe_user judge accepts eDRAM geometry, stall/done/paused sync and errors	judge	none	-	host
+reference	pspgehle: sceGe_user judge refuses bad eDRAM, alignment, sync or queue errors	judge	none	-	host
+reference	ps4kernel: Orbis libkernel judge accepts fcntl EBADF, cpuset and time counter	judge	none	-	host
+reference	ps4kernel: Orbis libkernel judge refuses bad errno, empty cpuset or flat clock	judge	none	-	host
+reference	ps5mle: Prospero syscall judge accepts 16 KiB page, ppoll CF ABI and NUMA checks	judge	none	-	host
+reference	ps5mle: Prospero syscall judge refuses 4 KiB page, missing CF, bad cap or zero NUMA	judge	none	-	host
+reference	xboxkrnl: Xbox kernel judge accepts XBEH, TLS layout, LockCount and NV2A DMA	judge	none	-	host
+reference	xboxkrnl: Xbox kernel judge refuses bad XBEH, TLS, LockCount, contig or NV2A DMA	judge	none	-	host
+reference	x360krnl: Xenon kernel judge accepts 6-thread KPCR, 512 MiB xlate and XEX2 checks	judge	none	-	host
+reference	x360krnl: Xenon kernel judge refuses bad KPCR, xlate, CPU count or XEX2 policy	judge	none	-	host
+reference	n64bus: N64 bus/MI judge accepts lane writes, DMEM latch, MI_MASK and DP ack	judge	none	-	host
+reference	n64bus: N64 bus/MI judge refuses unlatched DMEM, bad MI_VERSION/MASK, stuck DP or swapped ROM	judge	none	-	host
+reference	saturnscudsp: SCU DSP judge accepts bank wrap, busy PDD, Q16.16 MAC and ENDI IRQ	judge	none	-	host
+reference	saturnscudsp: SCU DSP judge refuses readable WO ports, unblocked PDD, bad MAC or stuck PPAF.E	judge	none	-	host
+reference	gbabios: GBA BIOS judge accepts Div, Sqrt, ArcTan2, checksum, BitUnPack and MidiKey2Freq	judge	none	-	host
+reference	gbabios: GBA BIOS judge refuses wrong Div, checksum, BitUnPack, CpuFastSet or MidiKey2Freq	judge	none	-	host
+reference	mdbus: Mega Drive judge accepts RAM mirror, Z80 BUSREQ, SRAM WP, 6-btn pad and YM2612	judge	none	-	host
+reference	mdbus: Mega Drive judge refuses bad Z80 BUSREQ, SRAM WP bypass, pad phase or YM2612 timing	judge	none	-	host
+reference	ounceinfo: Switch 2 judge accepts 31.25 MHz counter, 128 GiB alias, 12 GiB heap and pool	judge	none	-	host
+reference	ounceinfo: Switch 2 judge refuses 19.2 MHz counter, flat tick, 64 GiB alias or bad pool	judge	none	-	host
+reference	isa a64: FZ/FZ16 before-rounding underflow flushes tiny-to-min-normal to signed zero	judge	none	-	host
+reference	isa a64: FCMP and FCMPE NZCV flags handle signed zeros, NaNs, and FZ denormals	judge	none	-	host
+reference	isa a64: FRINTX/FRINTI modes and FCVTZS/FCVTZU 64-bit fixed-point flags match spec	judge	none	-	host
+reference	isa a64: LSE atomics (LDADD/LDSMAX/LDEOR/SWP/LDUMIN/LDCLR/LDSMIN/CAS/CASP) match spec	judge	none	-	host
+reference	isa atomic: 128-bit pair judge accepts intact hi == ~lo and rejects torn or lost updates	judge	none	-	host
+reference	isa x86: SSE MIN/MAX asymmetry, COMISD/UCOMISD flags, and CVTTSD2SI indefinite match spec	judge	none	-	host
+reference	isa a32: ARMv6 DSP SSAT/USAT/SSAT16/USAT16/QDADD/QDSUB sticky Q and USADA8 match spec	judge	none	-	host
+reference	isa ppc: addo/nego SO, 128-bit carry chains, rlwinm wrap, sraw/srad CA, and cntlz match spec	judge	none	-	host
+reference	isa mips: R5900 128-bit MMI saturating ops, PEXT5/PPAC5, QFSRV, and PLZCW match spec	judge	none	-	host
+reference	isa sh4: FSRRA special/DN rules and FIPR dot product match SH-4 FPU semantics	judge	none	-	host
+reference	isa m68k: ASL.{B,W,L} CCR (X N Z V C) matches exhaustive 8-bit and 16/32-bit edge rules	judge	none	-	host
+reference	sdhci: CMD53 argument packs direction, block mode, rising bit, address and count	judge	none	-	host
+reference	sdhci: SDIO init and CMD52 judge accepts spec responses and refuses missing function error	judge	none	-	host
+reference	sdhci: CMD53 PIO, SDMA, ADMA refusal and power-cycle judge catches upper-lane clobber and missing errors	judge	none	-	host
+reference	usbhid: SETUP packet decode and OHCI/xHCI port stride indexing match USB specs	judge	none	-	host
+reference	usbhid: xHCI reset judge and Command Completion Event TRB encoding match xHCI 1.2	judge	none	-	host
+reference	usbhid: HID boot keyboard enumeration and serial rail CRC-8 match captured frames	judge	none	-	host
+reference	dmatimer: APBDMA AHB_ADDR_WRAP ring windows, CSR.HOLD and DATA_SWAP XOR match TRM	judge	none	-	host
+reference	dmatimer: 8237 ISA DMA wraps byte channels at 64 KiB and word channels at 128 KiB	judge	none	-	host
+reference	dmatimer: HPET judge accepts 32-bit periodic, 64-bit one-shot and wrap, refusing stale high half	judge	none	-	host
+reference	dmatimer: 8254 PIT judge verifies GATE hold/resume, BCD decade countdown and mode 1 one-shot	judge	none	-	host
+reference	irq: GICv2 routing judge verifies TYPER, NS priority scaling and IAR 1022/1023	judge	none	-	host
+reference	irq: GICv2 preemption judge verifies SGI source IDs, nested RPR and EOImodeS DIR	judge	none	-	host
+reference	irq: 8259A PIC judge verifies vectoring, in-service blocking, special mask mode and withdraw	judge	none	-	host
+reference	storagenet: NVMe SQE/CQE layout, PRP1 page-boundary split and CQ phase wrap match NVMe 1.4	judge	none	-	host
+reference	storagenet: E1000 judge verifies 93C46 EECD==EERD parity and DTYP=1 VLE vs TSE	judge	none	-	host
+reference	storagenet: ICH AC97 judge verifies CAS semaphore and LVI advance after halt at CELV	judge	none	-	host
+reference	nvdecvic: Host1x opcodes, 32-bit syncpoint wrap and 256-byte IOVA shift match hardware	judge	none	-	host
+reference	nvdecvic: display controller RGB565 expansion, src-over/K1 blend and FNV-1a pixel hash match	judge	none	-	host
+reference	texfmt: BC7 Mode 6 constant blocks encode exact even, odd, and mixed endpoints	judge	none	-	host
+reference	texfmt: BC7 Mode 6 encodes 1D, diagonal, transparent, and 2D gradients within error bounds	judge	none	-	host
+reference	texfmt: BC7 Mode 6 direct weight mapping handles anchor flip and 4-bit quantization	judge	none	-	host
+reference	texfmt: BC7 Mode 6 decoder rejects non-mode-6 headers and out-of-range texels	judge	none	-	host
+reference	present: aspect-ratio fit rectangle centers pillars and bars with rounding	judge	none	-	host
+reference	present: unorm quantization rounds 8, 16, and 24-bit values to nearest across the sweep	judge	none	-	host
+reference	present: viewport transform and scissor clip map non-NDC coordinates and cut at edges	judge	none	-	host
+reference	present: masked colour clear writes only enabled channels inside the clear rectangle	judge	none	-	host
+reference	present: depth compare ops and Porter-Duff source-over blend match spec rules	judge	none	-	host
+reference	emummc: GPT header and partition entry CRC-32 validation accepts valid tables and rejects tampering	judge	none	-	host
+reference	emummc: calibration CRC-16 nibble table matches known vectors and catches corruption	judge	none	-	host
+reference	emummc: FAT12 and FAT32 boot sectors and FAT chain integrity validate partition geometry	judge	none	-	host
+reference	emummc: partition alignment and non-overlapping LBA range rules	judge	none	-	host
+reference	dos: VBE ModeInfoBlock RGB field parsing and pixel packing across 15, 16, 24, and 32 bpp	judge	none	-	host
+reference	dos: MZ executable header relocation and load-image size arithmetic	judge	none	-	host
+reference	dos: PSP command tail and FAT 8.3 filename canonicalization	judge	none	-	host
+reference	dos: freestanding memory and float helper rules match C11 semantics	judge	none	-	host
+reference	input: gameport one-shot axis calibration maps low, centre, high, and default pot bounds	judge	none	-	host
+reference	input: radial and axial stick deadzones rescale smoothly from threshold to full scale	judge	none	-	host
+reference	input: PS/2 set-1 scancode decoder tracks E0 extended prefix and break bit to HID usages	judge	none	-	host
+reference	input: button bitmask permutation and trigger-to-digital threshold mapping	judge	none	-	host
+reference	dc: Holly IDs, SPG timings, IML6 IRQ, Store Queue, RGB565 and AICA PCM match	judge	none	-	host
+reference	nes: 2A03 RAM/PPU mirrors, open bus, controller shift and cycle 29828 IRQ match	judge	none	-	host
+reference	gb: DMG timer obscure overflow (cycles A/B, DIV/TAC glitch) and CGB registers match	judge	none	-	host
+reference	sms: Sega 3-slot mapper, Mode 4 CRAM/planar tiles, SAT priority and SG-1000 mirror	judge	none	-	host
+reference	threedo: MADAM SPORT mask, CLIO IRQ/FIQ, VDL CLUT/LRFORM and Opera header match	judge	none	-	host
+reference	cdi: SCC68070 DMA non-recursive self-write and RGB555 decode match	judge	none	-	host
+reference	pcfx: HuC6261 YUV844, dual-VDC priority, KING KRAM inc and ICU preemption	judge	none	-	host
+reference	vb: VIP stereo parallax anaglyph, VSU 8-tap LFSR and noise divider match	judge	none	-	host
+reference	neogeo: RGB666 dark/shadow palette, MVS/AES status, active-low IO, Z80 bank	judge	none	-	host
+reference	pce: HuC6280 MPR MMU, HuC6260 GRB333 palette and HuC6270 DMA count match	judge	none	-	host
+reference	wave3-handhelds: Lynx Suzy/Mikey, WonderSwan bank/LINE_CMP and Pippin BE32	judge	none	-	host
+reference	atari: A2600 TIA alias/WSYNC, 800/7800 ANTIC/MARIA and Jaguar Tom/CRY16/OP match	judge	none	-	host
+reference	c64: 6510 PLA banking, Color RAM nibble, CIA2 VIC bank and SID period match	judge	none	-	host
+reference	amiga: Paula SET/CLR & IPL, Agnus Blitter minterms and Denise RGB444 match	judge	none	-	host
+reference	pcq35: unaligned A0000/100000 SMRAM and PAM boundary reads, writes and cache match	judge	none	-	host
+reference	arcade: CPS-1, System 16B, CAVE, Midway 8080, Williams, Taito F2, Galaxian, Namco	judge	none	-	host
+reference	media: bitstream ue, se, ns, su and leb128 round-trip and refuse overflow	judge	none	-	host
+reference	media: H.264 Annex-B to AVCC strips parameter sets, latches dirty and refuses bad NALs	judge	none	-	host
+reference	media: H.264 scaling list Rule B and POC type 0 wraparound match ITU-T spec	judge	none	-	host
+reference	media: HEVC NAL header, 8-bit 4:2:0 profile guard and scaling lists match spec	judge	none	-	host
+reference	media: HEVC POC, short-term RPS sets and B-frame DPB reorder match H.265	judge	none	-	host
+reference	media: AV1 OBU framing, 66x66 sequence header, truncation safety and profile guard	judge	none	-	host
+reference	media: AV1 8-slot DPB tracks keyframe, hidden interframe and show_existing_frame	judge	none	-	host
+reference	media: VP8 RFC 6386 boolean header, partial DPB refresh and malformed rejection	judge	none	-	host
+reference	media: VP9 header, 8-slot DPB, show_existing, superframe split and profile guard	judge	none	-	host
+reference	auddsp: stereo upsampling 44.1 to 48 kHz meets SNR floors across all five modes	judge	none	-	host
+reference	auddsp: sinc downsampling 44.1 to 32 kHz keeps sub-Nyquist tones above 48 dB	judge	none	-	host
+reference	auddsp: lag-compensated SNR judge recovers exact delay and refuses phase inversion	judge	none	-	host
+reference	auddsp: saturating stereo mixer applies Q15 gains and clamps both ends	judge	none	-	host
+reference	auddsp: wire formats s16le, s32le, f32le and u8 round-trip within precision	judge	none	-	host
+reference	auddsp: WSOLA stretcher passes 1.0x bit-identical, stretches 0.5x and fades stalls	judge	none	-	host
+reference	auddsp: IMA ADPCM encoder and decoder stay in lockstep above 35 dB SNR	judge	none	-	host
+reference	auddsp: playback ring wait resets timeout on progress and stalls without phantom drops	judge	none	-	host
+reference	auddsp: s16 FNV-1a hash is deterministic and sensitive to single-LSB change	judge	none	-	host
+reference	isawave2: rv64 encoding, decoding, and round-trip against independent words	judge	none	-	host
+reference	isawave2: rv64 integer, shift, memory, branch, and x0 semantics	judge	none	-	host
+reference	isawave2: ppc altivec integer saturation, permute, pack, and merge	judge	none	-	host
+reference	isawave2: ppc altivec float lanes, rounding, and non-Java denormal flush	judge	none	-	host
+reference	isawave2: spu integer lanes, shufb, quadword rotates, and carry-generate	judge	none	-	host
+reference	isawave2: x86-64 avx integer lanes, cross-lane permutes, and upper-half zeroing	judge	none	-	host
+reference	isawave2: x86-64 avx/fma scalar rounding, embedded sae, and mxcsr flags	judge	none	-	host
+reference	isawave2: armv7 and thumb-2 decode, literal loads, vfpv3, and v7 feature gates	judge	none	-	host
+reference	isawave2: z80 alu, daa, ix/dd-cb indexed bit ops, ldir, and wz tracking	judge	none	-	host
+reference	isawave2: 6502 decimal quirks, indirect jmp wrap, undocumented ops, and 65c02	judge	none	-	host
+reference	isawave2: 65c816 native 16-bit mode, bcd, xba, long calls, and block move	judge	none	-	host
+reference	isawave2: mc6809 alu, daa, mul, sex, tfr/exg, indexed modes, and stacks	judge	none	-	host
+reference	isawave2: sm53 control-flow encoding, scheduling words, and ipa rules	judge	none	-	host
+reference	isawave2: sm86 128-bit opcode decode and predicated warp execution	judge	none	-	host
+reference	isawave2: gcn scalar and vector bit-ops and transcendentals	judge	none	-	host
+reference	isawave2: rdna instruction length, literal, dpp, sdwa, vop3, and nsa decode	judge	none	-	host
+reference	isawave2: r700 format bitfields, cf/alu/tex/vtx decode, and reserved slots	judge	none	-	host
+reference	isawave2: pica200 decoder, f24/f20/f16 floats, and vector alu semantics	judge	none	-	host
+reference	isawave2: rsx fragment shader halfword fetch, register aliasing, and control flow	judge	none	-	host
+reference	isawave2: rsx vertex shader dual-slot decode, condition loop, and addr stack	judge	none	-	host
+reference	isawave2: gx fifo bp mask, tev constant bit-23, flush, and token signals	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
@@ -2242,6 +2451,17 @@ libc	libm is within 1 ulp of the correctly rounded results	libc	ulp	spec	nro,hos
 libc	qsort sorts three-byte records by a key four share, each record whole and kept once	libc	exact	spec	nro,host,ps2,ps3
 system	four threads add under one mutex, a key's destructor runs for each, each keeps its own thread-local	libc	exact	spec	nro,host,ps2,ps3
 system	the monotonic clock moves forward over a 20 ms sleep	libc	exact	spec	nro,host,ps2,ps3
+system	pthread_cond_timedwait times out with ETIMEDOUT and broadcast wakes two waiters	libc	exact	spec	host
+system	POSIX signals deliver SA_SIGINFO, queue under sigprocmask, reset on SA_RESETHAND and target a thread via pthread_kill	libc	exact	spec	host
+system	sigsuspend returns EINTR with the signal mask restored and leaves subsequent poll clean	libc	exact	spec	host
+system	SA_RESTART restarts a blocked pipe read, a plain handler yields EINTR, and nanosleep always returns EINTR with time remaining	libc	exact	spec	host
+system	POSIX file I/O (open, write, lseek, read, fstat, stat, unlink), /dev/zero and /dev/null behave as specified	libc	exact	spec	host
+system	memory model: store buffering (SB) forbids both threads reading zero across seq_cst fences	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload across seq_cst fences	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload with release-acquire atomics	libc	exact	spec	host
+system	memory model: message passing (MP) forbids seeing the flag without the payload across release and acquire fences	libc	exact	spec	host
+system	memory model: weak read coherence (WRC) forbids non-multi-copy-atomic observation across three threads	libc	exact	spec	host
+system	memory model: a relaxed spin load observes a concurrent flag store	libc	exact	spec	host
 socket	a TCP socket listens on loopback, connects and echoes	libc	exact	spec	nro,host,ps3
 socket	a UDP datagram goes over loopback and comes back	libc	exact	spec	nro,host,ps3
 socket	a connection to a closed loopback port is refused	libc	exact	spec	nro,host,ps3

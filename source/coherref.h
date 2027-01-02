@@ -165,6 +165,18 @@ bool CohQuadrantColours(CohImage *image, const uint8_t base[4], uint32_t channel
 uint32_t CohBlockLinearOffset(uint32_t x_bytes, uint32_t y, uint32_t width_bytes,
                               uint32_t block_height_gobs);
 
+/// Byte offset of (@p x_bytes, @p y, @p z) in a 3D block linear volume of @p width_bytes by
+/// @p height rows, blocks @p block_height_gobs gobs tall and @p block_depth slices deep.
+/// When @p ounce_gob is true, bits 5 and 6 of the in-GOB offset are swapped for the native GOB
+/// layout.
+uint64_t CohBlockLinear3dOffset(uint32_t x_bytes, uint32_t y, uint32_t z, uint32_t width_bytes,
+                                uint32_t height, uint32_t block_height_gobs, uint32_t block_depth,
+                                bool ounce_gob);
+
+/// Total byte size of a 3D block linear volume of @p width_bytes by @p height by @p depth.
+uint64_t CohBlockLinear3dSize(uint32_t width_bytes, uint32_t height, uint32_t depth,
+                              uint32_t block_height_gobs, uint32_t block_depth);
+
 #ifdef __cplusplus
 }
 #endif

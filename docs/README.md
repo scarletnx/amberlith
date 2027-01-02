@@ -105,7 +105,7 @@ _3 families, 4 suites, 51 cases: 49 with a judge (exact 37, level 12; expected f
 ### System and services
 
 <!-- counts: category system -->
-_6 families, 52 suites, 270 cases: 207 with a judge (exact 174, ulp 1, position 1, level 31; expected from an emulator 111, the specification 96), 23 without one, 40 not yet seen judged._
+_6 families, 52 suites, 281 cases: 218 with a judge (exact 185, ulp 1, position 1, level 31; expected from an emulator 111, the specification 107), 23 without one, 40 not yet seen judged._
 <!-- /counts -->
 
 - **[fs](./families/Fs.md)** - reads through the file system service
@@ -137,7 +137,7 @@ _1 family, 7 suites, 52 cases: 0 with a judge, 52 without one._
 ### The judge and the tools
 
 <!-- counts: category tools -->
-_3 suites, 937 cases: the probe's own code held to its references, before every run._
+_3 suites, 1146 cases: the probe's own code held to its references, before every run._
 <!-- /counts -->
 
 - **[The judge](./families/Judge.md)** - selfcheck, support and reference: the probe's own code held to its

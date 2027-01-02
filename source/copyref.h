@@ -37,6 +37,9 @@ typedef enum {
     COPY_BGRA8,
     COPY_RGB565,
     COPY_RGBA16F,
+    COPY_RGB10A2,
+    COPY_BGR5A1,
+    COPY_RGBA16,
 } CopyFormat;
 
 /// The bytes a format holds a pixel in.
@@ -45,6 +48,27 @@ uint32_t CopyFormatBytes(CopyFormat format);
 /// The bytes the RGBA8 word @p texel, every channel nought or full, becomes in @p format, little
 /// endian, into @p out (CopyFormatBytes of them).
 void CopyConvert(uint32_t texel, CopyFormat format, uint8_t *out);
+
+/// Exact rational normalized integer conversion from @p in_bits to @p out_bits (nearest integer,
+/// half up): (value * out_max + in_max / 2) / in_max.
+uint32_t CopyUnormConvert(uint32_t value, uint32_t in_bits, uint32_t out_bits);
+
+/// Converts an IEEE binary32 bit pattern to an unsigned normalized integer in [0, @p out_max],
+/// clamping NaN and non-positive values to 0, >= 1 to @p out_max, and rounding ties to even.
+uint32_t CopyFloatToUnorm(uint32_t float_bits, uint32_t out_max);
+
+/// Unpacks a little-endian BGR5A1 texel (blue 0..4, green 5..9, red 10..14, alpha 15) to an
+/// RGBA8 word using CopyUnormConvert.
+uint32_t CopyBgr5a1ToRgba8(uint16_t word);
+
+/// The texel at (@p x, @p y) of the intermediate-value conversion picture: each channel takes
+/// exact thirds (0x00, 0x55, 0xAA, 0xFF), which map with zero remainder to RGB10A2 (0, 341, 682,
+/// 1023 and 0, 1, 2, 3) and RGBA16 (0x0000, 0x5555, 0xAAAA, 0xFFFF).
+uint32_t CopyMidTexel(uint32_t x, uint32_t y);
+
+/// Converts an arbitrary RGBA8 word @p texel into @p format (integer normalized formats) using
+/// CopyUnormConvert, little endian, into @p out.
+void CopyConvertMid(uint32_t texel, CopyFormat format, uint8_t *out);
 
 /// Where the texel a flipped copy writes at (@p x, @p y) comes from, in an image @p side wide and
 /// tall: mirrored across the middle column by @p flip_x and the middle row by @p flip_y.

@@ -421,6 +421,12 @@ static DkImageFormat DkFormat(CopyFormat format) {
         return DkImageFormat_BGRA8_Unorm;
     case COPY_RGB565:
         return DkImageFormat_RGB565_Unorm;
+    case COPY_BGR5A1:
+        return DkImageFormat_BGR5A1_Unorm;
+    case COPY_RGB10A2:
+        return DkImageFormat_RGB10A2_Unorm;
+    case COPY_RGBA16:
+        return DkImageFormat_RGBA16_Unorm;
     case COPY_RGBA16F:
         return DkImageFormat_RGBA16_Float;
     default:
@@ -473,6 +479,40 @@ static void ConvertCase(CopyContext *x, const char *name, CopyFormat format, boo
     const uint8_t *const got = Download(x, &to, SIDE, to_bytes, 1);
     char what[96];
     snprintf(what, sizeof(what), "channels of nought and full blitted 1:1 into a %u byte format",
+             (unsigned)to_bytes);
+    Judge(x, name, got, to_bytes, SIDE, what);
+}
+
+/// The intermediate exact-thirds picture blitted from RGBA8 into @p format.
+static void MidConvertCase(CopyContext *x, const char *name, CopyFormat format) {
+    if (!Begin(x, name)) {
+        return;
+    }
+    const uint32_t to_bytes = CopyFormatBytes(format);
+    DkImage from, to;
+    DkGpuAddr address = 0;
+    uint8_t *const staged = Buffer(x, TEXELS * 4u, 0x00u, &address);
+    if (staged == NULL || !Image(x, &from, DkImageFormat_RGBA8_Unorm, 1) ||
+        !Image(x, &to, DkFormat(format), 1)) {
+        Fail(x, name, "no room for the images");
+        return;
+    }
+    for (uint32_t i = 0; i < TEXELS; ++i) {
+        const uint32_t texel = CopyMidTexel(i % SIDE, i / SIDE);
+        PutWord(staged + i * 4u, texel);
+        CopyConvertMid(texel, format, x->expected + i * to_bytes);
+    }
+    x->expected_size = TEXELS * to_bytes;
+    DkImageView view;
+    dkImageViewDefaults(&view, &from);
+    const DkImageRect rect = { 0, 0, 0, SIDE, SIDE, 1 };
+    const DkCopyBuf source = { address, SIDE * 4u, 0 };
+    dkCmdBufCopyBufferToImage(x->gpu.cmdbuf, &source, &view, &rect, 0);
+    dkCmdBufBarrier(x->gpu.cmdbuf, DkBarrier_Full, 0);
+    Blit(x, &from, &to, 1, 0);
+    const uint8_t *const got = Download(x, &to, SIDE, to_bytes, 1);
+    char what[96];
+    snprintf(what, sizeof(what), "exact thirds blitted 1:1 into a %u byte format",
              (unsigned)to_bytes);
     Judge(x, name, got, to_bytes, SIDE, what);
 }
@@ -644,6 +684,16 @@ void RunCopy(void) {
                 COPY_RGB565, false);
     ConvertCase(x, "a blit from RGBA8 to RGBA16F makes full channels one", COPY_RGBA16F, false);
     ConvertCase(x, "a blit from RGBA16F to RGBA8 makes channels of one full", COPY_RGBA16F, true);
+    ConvertCase(x, "a blit from RGBA8 to RGB10A2 keeps nought and full in every channel",
+                COPY_RGB10A2, false);
+    ConvertCase(x, "a blit from RGBA8 to BGR5A1 keeps nought and full in every channel",
+                COPY_BGR5A1, false);
+    ConvertCase(x, "a blit from RGBA8 to RGBA16 keeps nought and full in every channel",
+                COPY_RGBA16, false);
+    MidConvertCase(x, "a blit from RGBA8 to RGB10A2 maps exact thirds to 341, 682 and 1, 2",
+                   COPY_RGB10A2);
+    MidConvertCase(x, "a blit from RGBA8 to RGBA16 replicates every byte into sixteen bits",
+                   COPY_RGBA16);
     FlipBlitCase(x);
     ScaleCase(x);
     SrgbCase(x);

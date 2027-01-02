@@ -27,11 +27,46 @@
 #define LIBC_SOCKETS 0
 #endif
 
+// C11 atomics for the memory-ordering litmus cases in the system suite.
+// A processor with no atomic add of its own (the DS's ARM9) would need a library for them, and has one core.
+#if !defined(__STDC_NO_ATOMICS__) && __has_include(<stdatomic.h>) && __GCC_ATOMIC_INT_LOCK_FREE == 2
+#define LIBC_ATOMICS 1
+#include <stdatomic.h>
+#else
+#define LIBC_ATOMICS 0
+#endif
+
+// POSIX signals, pipes and poll for the system suite; bare-metal newlib lacks these.
+#if __has_include(<signal.h>) && __has_include(<poll.h>) && __has_include(<fcntl.h>) && \
+    __has_include(<sys/stat.h>)
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/stat.h>
+#ifdef AMBERLITH_PS4
+// OpenOrbis's sa_sigaction names a member that its union does not have.
+#undef sa_sigaction
+#define sa_sigaction __sa_handler.__sa_sigaction
+#endif
+#if defined(SIGUSR1) && defined(SIGUSR2) && defined(SA_SIGINFO) && defined(SA_RESTART) && \
+    defined(SA_RESETHAND)
+#define LIBC_POSIX_SIGNALS 1
+#else
+#define LIBC_POSIX_SIGNALS 0
+#endif
+#define LIBC_POSIX_FS 1
+#else
+#define LIBC_POSIX_SIGNALS 0
+#define LIBC_POSIX_FS 0
+#endif
+
 #include "../check.h"
 #include "../libcmath.h"
 #include "../libcref.h"
+#include "../litmusref.h"
 #include "../netref.h"
 #include "../platform.h"
+#include "../posixref.h"
 #include "../report.h"
 #include "tests.h"
 
@@ -566,9 +601,910 @@ static void Clock(void) {
                read_before, read_after, slept, ns);
 }
 
+// ---- system: condition variables, POSIX signals/syscalls and memory-ordering litmus ----
+
+static struct {
+    pthread_mutex_t mutex;
+    pthread_cond_t cond;
+    uint32_t waiting;
+    uint32_t woken;
+    bool go;
+} cond_shared;
+
+static void *CondWaiter(void *argument) {
+    (void)argument;
+    pthread_mutex_lock(&cond_shared.mutex);
+    ++cond_shared.waiting;
+    while (!cond_shared.go) {
+        pthread_cond_wait(&cond_shared.cond, &cond_shared.mutex);
+    }
+    ++cond_shared.woken;
+    pthread_mutex_unlock(&cond_shared.mutex);
+    return NULL;
+}
+
+/// What CondSteps found, and where it stands: in a thread of its own, since a wait that the library never
+/// ends would otherwise hold the whole run.
+static PosixCondSeen cond_seen;
+static struct timespec cond_start;
+static const char *volatile cond_step;
+static volatile bool cond_done;
+
+static void *CondSteps(void *argument) {
+    (void)argument;
+    struct timespec deadline = cond_start;
+    deadline.tv_nsec += 20000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        deadline.tv_sec += 1;
+        deadline.tv_nsec -= 1000000000L;
+    }
+    pthread_mutex_lock(&cond_shared.mutex);
+    int tw = 0;
+    do {
+        tw = pthread_cond_timedwait(&cond_shared.cond, &cond_shared.mutex, &deadline);
+    } while (tw == 0 && !cond_shared.go);
+    pthread_mutex_unlock(&cond_shared.mutex);
+    cond_seen.timedwait_etimedout = (tw == ETIMEDOUT);
+
+    cond_step = "a broadcast to two waiters";
+    pthread_t waiters[2];
+    int made = 0;
+    for (; made < 2; ++made) {
+        if (pthread_create(&waiters[made], NULL, CondWaiter, NULL) != 0) {
+            break;
+        }
+    }
+    if (made == 2) {
+        const struct timespec tick = { 0, 1000000L };
+        for (int ms = 0; ms < 2000; ++ms) {
+            pthread_mutex_lock(&cond_shared.mutex);
+            const uint32_t ready = cond_shared.waiting;
+            pthread_mutex_unlock(&cond_shared.mutex);
+            if (ready == 2u) {
+                break;
+            }
+            nanosleep(&tick, NULL);
+        }
+        pthread_mutex_lock(&cond_shared.mutex);
+        cond_shared.go = true;
+        cond_seen.broadcast_rc = pthread_cond_broadcast(&cond_shared.cond);
+        pthread_mutex_unlock(&cond_shared.mutex);
+    } else {
+        pthread_mutex_lock(&cond_shared.mutex);
+        cond_shared.go = true;
+        pthread_cond_broadcast(&cond_shared.cond);
+        pthread_mutex_unlock(&cond_shared.mutex);
+        cond_seen.broadcast_rc = -1;
+    }
+    for (int i = 0; i < made; ++i) {
+        pthread_join(waiters[i], NULL);
+    }
+    cond_seen.woken = cond_shared.woken;
+    cond_done = true;
+    return NULL;
+}
+
+static void CondWaitAndBroadcast(void) {
+    static const char *const NAME =
+        "pthread_cond_timedwait times out with ETIMEDOUT and broadcast wakes two waiters";
+    if (!ReportStart(SYSTEM, NAME)) {
+        return;
+    }
+    struct timespec now;
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0 && errno == ENOSYS) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE,
+                   "clock_gettime(CLOCK_REALTIME) answered ENOSYS");
+        return;
+    }
+    if (pthread_mutex_init(&cond_shared.mutex, NULL) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pthread_mutex_init failed");
+        return;
+    }
+    if (pthread_cond_init(&cond_shared.cond, NULL) != 0) {
+        pthread_mutex_destroy(&cond_shared.mutex);
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pthread_cond_init failed");
+        return;
+    }
+    cond_shared.waiting = 0u;
+    cond_shared.woken = 0u;
+    cond_shared.go = false;
+
+    cond_seen = (PosixCondSeen){ .expected_waiters = 2u };
+    cond_start = now;
+    cond_step = "a timed wait of 20 ms";
+    cond_done = false;
+    pthread_t steps;
+    if (pthread_create(&steps, NULL, CondSteps, NULL) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pthread_create failed");
+        return;
+    }
+    const struct timespec look = { 0, 5000000L };
+    for (unsigned looks = 0; looks < 1000u && !cond_done; ++looks) {
+        nanosleep(&look, NULL);
+    }
+    if (!cond_done) {
+        // The thread stays where it waits, with what it waits on, until the program ends.
+        CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, false, "%s did not come back within 5 s", cond_step);
+        return;
+    }
+    pthread_join(steps, NULL);
+    const PosixCondSeen seen = cond_seen;
+    pthread_cond_destroy(&cond_shared.cond);
+    pthread_mutex_destroy(&cond_shared.mutex);
+
+    char said[192];
+    const bool passed = PosixJudgeCond(&seen, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, passed, "%s", said);
+}
+
+#if LIBC_POSIX_SIGNALS
+
+static volatile sig_atomic_t posix_sig_count;
+static volatile sig_atomic_t posix_sig_last;
+static volatile sig_atomic_t posix_sig_pid;
+static volatile sig_atomic_t posix_sig_order;
+static volatile sig_atomic_t posix_sig_unblocked_at;
+static volatile sig_atomic_t posix_sig_reset_ran;
+static volatile sig_atomic_t posix_sig_thread_ran;
+static volatile sig_atomic_t posix_sig_thread_matched;
+static pthread_t posix_sig_target_thread;
+
+static void PosixSigInfoHandler(int sig, siginfo_t *info, void *uc) {
+    (void)uc;
+    posix_sig_count = posix_sig_count + 1;
+    posix_sig_last = sig;
+    posix_sig_pid = info != NULL ? (sig_atomic_t)info->si_pid : -1;
+}
+
+static void PosixOrderedHandler(int sig) {
+    (void)sig;
+    posix_sig_order = posix_sig_order + 1;
+    posix_sig_unblocked_at = posix_sig_order;
+}
+
+static void PosixResetHandler(int sig) {
+    (void)sig;
+    posix_sig_reset_ran = posix_sig_reset_ran + 1;
+}
+
+static void PosixThreadSigHandler(int sig) {
+    (void)sig;
+    posix_sig_thread_matched = pthread_equal(pthread_self(), posix_sig_target_thread) ? 1 : 0;
+    posix_sig_thread_ran = 1;
+}
+
+static struct {
+    pthread_mutex_t mutex;
+    pthread_cond_t cond;
+    bool ready;
+} posix_thread_sync;
+
+static void *PosixSigWaiter(void *argument) {
+    (void)argument;
+    posix_sig_target_thread = pthread_self();
+    pthread_mutex_lock(&posix_thread_sync.mutex);
+    posix_thread_sync.ready = true;
+    pthread_cond_signal(&posix_thread_sync.cond);
+    pthread_mutex_unlock(&posix_thread_sync.mutex);
+    const struct timespec tick = { 0, 1000000L };
+    for (int ms = 0; ms < 5000 && !posix_sig_thread_ran; ++ms) {
+        nanosleep(&tick, NULL);
+    }
+    return NULL;
+}
+
+static void PosixSignals(void) {
+    static const char *const NAME =
+        "POSIX signals deliver SA_SIGINFO, queue under sigprocmask, reset on SA_RESETHAND and "
+        "target a thread via pthread_kill";
+    if (!ReportStart(SYSTEM, NAME)) {
+        return;
+    }
+    struct sigaction old_usr1, old_usr2;
+    sigset_t old_mask;
+    if (sigaction(SIGUSR1, NULL, &old_usr1) != 0 || sigaction(SIGUSR2, NULL, &old_usr2) != 0 ||
+        sigprocmask(SIG_SETMASK, NULL, &old_mask) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE,
+                   "sigaction or sigprocmask is unavailable on this machine");
+        return;
+    }
+
+    PosixSignalsSeen seen = { 0 };
+    const pid_t pid = getpid();
+    seen.expected_sig = SIGUSR1;
+    seen.expected_pid = (int64_t)pid;
+
+    posix_sig_count = 0;
+    posix_sig_last = 0;
+    posix_sig_pid = -1;
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_sigaction = PosixSigInfoHandler;
+    sa.sa_flags = SA_SIGINFO;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR1, &sa, NULL);
+    seen.kill_rc = kill(pid, SIGUSR1);
+    seen.siginfo_count = (uint32_t)posix_sig_count;
+    seen.siginfo_sig = (int)posix_sig_last;
+    seen.siginfo_pid = (int64_t)posix_sig_pid;
+
+    // Block SIGUSR2, send it, verify it is pending and held, then unblock and verify ordering.
+    posix_sig_order = 0;
+    posix_sig_unblocked_at = 0;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixOrderedHandler;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR2, &sa, NULL);
+    sigset_t usr2_set, pend;
+    sigemptyset(&usr2_set);
+    sigaddset(&usr2_set, SIGUSR2);
+    sigprocmask(SIG_BLOCK, &usr2_set, NULL);
+    kill(pid, SIGUSR2);
+    posix_sig_order = 1;
+    sigemptyset(&pend);
+    seen.pending_while_blocked = (sigpending(&pend) == 0 && sigismember(&pend, SIGUSR2) == 1);
+    seen.ran_while_blocked = (posix_sig_unblocked_at != 0);
+    sigprocmask(SIG_UNBLOCK, &usr2_set, NULL);
+    posix_sig_order = posix_sig_order + 1;
+    seen.ran_after_unblock = (posix_sig_unblocked_at != 0);
+    seen.unblock_order_ok = (posix_sig_unblocked_at == 2 && posix_sig_order == 3);
+
+    // SA_RESETHAND: handler runs once and reverts to SIG_DFL.
+    posix_sig_reset_ran = 0;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixResetHandler;
+    sa.sa_flags = SA_RESETHAND;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR1, &sa, NULL);
+    kill(pid, SIGUSR1);
+    struct sigaction after_reset;
+    seen.resethand_ran = (posix_sig_reset_ran == 1);
+    seen.resethand_reset_to_dfl =
+        (sigaction(SIGUSR1, NULL, &after_reset) == 0 && after_reset.sa_handler == SIG_DFL);
+
+    // pthread_kill to a worker thread executes the handler on that worker thread.
+    posix_sig_thread_ran = 0;
+    posix_sig_thread_matched = 0;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixThreadSigHandler;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR2, &sa, NULL);
+    pthread_mutex_init(&posix_thread_sync.mutex, NULL);
+    pthread_cond_init(&posix_thread_sync.cond, NULL);
+    posix_thread_sync.ready = false;
+    pthread_t worker;
+    if (pthread_create(&worker, NULL, PosixSigWaiter, NULL) == 0) {
+        pthread_mutex_lock(&posix_thread_sync.mutex);
+        while (!posix_thread_sync.ready) {
+            pthread_cond_wait(&posix_thread_sync.cond, &posix_thread_sync.mutex);
+        }
+        pthread_mutex_unlock(&posix_thread_sync.mutex);
+        seen.thread_kill_rc = pthread_kill(worker, SIGUSR2);
+        pthread_join(worker, NULL);
+        seen.thread_handler_on_target = (posix_sig_thread_ran == 1 && posix_sig_thread_matched == 1);
+    } else {
+        seen.thread_kill_rc = -1;
+    }
+    pthread_cond_destroy(&posix_thread_sync.cond);
+    pthread_mutex_destroy(&posix_thread_sync.mutex);
+
+    sigaction(SIGUSR1, &old_usr1, NULL);
+    sigaction(SIGUSR2, &old_usr2, NULL);
+    sigprocmask(SIG_SETMASK, &old_mask, NULL);
+
+    char said[192];
+    const bool passed = PosixJudgeSignals(&seen, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, passed, "%s", said);
+}
+
+static volatile sig_atomic_t posix_susp_handled;
+static pthread_t posix_susp_main_thread;
+
+static void PosixSuspendHandler(int sig) {
+    (void)sig;
+    posix_susp_handled = posix_susp_handled + 1;
+}
+
+static void *PosixSuspendSender(void *argument) {
+    (void)argument;
+    const struct timespec wait_time = { 0, 30000000L };
+    nanosleep(&wait_time, NULL);
+    pthread_kill(posix_susp_main_thread, SIGUSR1);
+    return NULL;
+}
+
+static void PosixSigSuspend(void) {
+    static const char *const NAME =
+        "sigsuspend returns EINTR with the signal mask restored and leaves subsequent poll clean";
+    if (!ReportStart(SYSTEM, NAME)) {
+        return;
+    }
+    int fds[2];
+    if (pipe(fds) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pipe() is unavailable");
+        return;
+    }
+    struct sigaction old_usr1;
+    sigset_t old_mask;
+    sigaction(SIGUSR1, NULL, &old_usr1);
+    sigprocmask(SIG_SETMASK, NULL, &old_mask);
+
+    posix_susp_handled = 0;
+    posix_susp_main_thread = pthread_self();
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixSuspendHandler;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR1, &sa, NULL);
+
+    sigset_t block_usr1, empty_mask, after_mask;
+    sigemptyset(&block_usr1);
+    sigaddset(&block_usr1, SIGUSR1);
+    sigprocmask(SIG_BLOCK, &block_usr1, NULL);
+
+    PosixSigSuspendSeen seen = { 0 };
+    pthread_t sender;
+    if (pthread_create(&sender, NULL, PosixSuspendSender, NULL) == 0) {
+        sigemptyset(&empty_mask);
+        errno = 0;
+        seen.suspend_rc = sigsuspend(&empty_mask);
+        seen.suspend_eintr = (errno == EINTR);
+        seen.handled = (uint32_t)posix_susp_handled;
+        sigemptyset(&after_mask);
+        seen.mask_restored = (sigprocmask(SIG_SETMASK, NULL, &after_mask) == 0 &&
+                              sigismember(&after_mask, SIGUSR1) == 1);
+        pthread_join(sender, NULL);
+    }
+
+    // After sigsuspend returns, poll on an empty pipe must wait out its timeout cleanly.
+    struct pollfd pfd = { .fd = fds[0], .events = POLLIN, .revents = 0 };
+    seen.poll_rc = poll(&pfd, 1, 30);
+    seen.poll_revents = pfd.revents;
+
+    close(fds[0]);
+    close(fds[1]);
+    sigaction(SIGUSR1, &old_usr1, NULL);
+    sigprocmask(SIG_SETMASK, &old_mask, NULL);
+
+    char said[192];
+    const bool passed = PosixJudgeSigSuspend(&seen, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, passed, "%s", said);
+}
+
+static volatile sig_atomic_t posix_restart_handled;
+static volatile sig_atomic_t posix_eintr_handled;
+static volatile sig_atomic_t posix_sleep_handled;
+static pthread_t posix_restart_reader_thread;
+static pthread_t posix_restart_sleeper_thread;
+static int posix_restart_fds[2];
+static volatile int posix_restart_phase;
+static volatile int64_t posix_restart_rc[2];
+static volatile int posix_restart_err[2];
+static volatile char posix_restart_byte;
+
+static void PosixRestartUsr1(int sig) {
+    (void)sig;
+    posix_restart_handled = posix_restart_handled + 1;
+}
+
+static void PosixRestartUsr2(int sig) {
+    (void)sig;
+    posix_eintr_handled = posix_eintr_handled + 1;
+}
+
+static void PosixSleepUsr1(int sig) {
+    (void)sig;
+    posix_sleep_handled = posix_sleep_handled + 1;
+}
+
+static void *PosixRestartReader(void *argument) {
+    (void)argument;
+    posix_restart_reader_thread = pthread_self();
+    for (int i = 0; i < 2; ++i) {
+        char ch = 0;
+        posix_restart_phase = i + 1;
+        errno = 0;
+        const ssize_t r = read(posix_restart_fds[0], &ch, 1u);
+        posix_restart_err[i] = errno;
+        if (i == 0) {
+            posix_restart_byte = ch;
+        }
+        posix_restart_rc[i] = (int64_t)r;
+        const struct timespec tick = { 0, 1000000L };
+        while (posix_restart_phase == i + 1) {
+            nanosleep(&tick, NULL);
+        }
+    }
+    return NULL;
+}
+
+static void *PosixSleepAlarm(void *argument) {
+    (void)argument;
+    const struct timespec wait_time = { 0, 50000000L };
+    nanosleep(&wait_time, NULL);
+    pthread_kill(posix_restart_sleeper_thread, SIGUSR1);
+    return NULL;
+}
+
+static void PosixRestart(void) {
+    static const char *const NAME =
+        "SA_RESTART restarts a blocked pipe read, a plain handler yields EINTR, and nanosleep "
+        "always returns EINTR with time remaining";
+    if (!ReportStart(SYSTEM, NAME)) {
+        return;
+    }
+    if (pipe(posix_restart_fds) != 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "pipe() is unavailable");
+        return;
+    }
+    struct sigaction old_usr1, old_usr2;
+    sigset_t old_mask;
+    sigaction(SIGUSR1, NULL, &old_usr1);
+    sigaction(SIGUSR2, NULL, &old_usr2);
+    sigprocmask(SIG_SETMASK, NULL, &old_mask);
+
+    posix_restart_handled = 0;
+    posix_eintr_handled = 0;
+    posix_sleep_handled = 0;
+    posix_restart_phase = 0;
+    posix_restart_rc[0] = -99;
+    posix_restart_rc[1] = -99;
+    posix_restart_err[0] = 0;
+    posix_restart_err[1] = 0;
+    posix_restart_byte = 0;
+
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixRestartUsr1;
+    sa.sa_flags = SA_RESTART;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR1, &sa, NULL);
+
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixRestartUsr2;
+    sa.sa_flags = 0;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR2, &sa, NULL);
+
+    PosixRestartSeen seen = { 0 };
+    const struct timespec tick = { 0, 1000000L };
+    const struct timespec settle = { 0, 40000000L };
+    pthread_t reader;
+    if (pthread_create(&reader, NULL, PosixRestartReader, NULL) == 0) {
+        // Phase 1: SA_RESTART on blocked pipe read.
+        for (int ms = 0; ms < 2000 && posix_restart_phase != 1; ++ms) {
+            nanosleep(&tick, NULL);
+        }
+        nanosleep(&settle, NULL);
+        pthread_kill(posix_restart_reader_thread, SIGUSR1);
+        for (int ms = 0; ms < 2000 && posix_restart_handled == 0; ++ms) {
+            nanosleep(&tick, NULL);
+        }
+        const char payload = 'x';
+        const bool sent = write(posix_restart_fds[1], &payload, 1u) == 1;
+        for (int ms = 0; ms < 2000 && posix_restart_rc[0] == -99; ++ms) {
+            nanosleep(&tick, NULL);
+        }
+        seen.restart_handled = (uint32_t)posix_restart_handled;
+        seen.restart_read_rc = posix_restart_rc[0];
+        seen.restart_byte_ok = sent && posix_restart_byte == 'x';
+
+        // Phase 2: without SA_RESTART, read returns -1 with EINTR.
+        posix_restart_phase = 0;
+        for (int ms = 0; ms < 2000 && posix_restart_phase != 2; ++ms) {
+            nanosleep(&tick, NULL);
+        }
+        nanosleep(&settle, NULL);
+        pthread_kill(posix_restart_reader_thread, SIGUSR2);
+        for (int ms = 0; ms < 2000 && posix_restart_rc[1] == -99; ++ms) {
+            nanosleep(&tick, NULL);
+        }
+        seen.eintr_handled = (uint32_t)posix_eintr_handled;
+        seen.eintr_read_rc = posix_restart_rc[1];
+        seen.eintr_errno_eintr = (posix_restart_err[1] == EINTR);
+        posix_restart_phase = 0;
+        pthread_join(reader, NULL);
+    }
+
+    // Phase 3: nanosleep never restarts even with SA_RESTART.
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = PosixSleepUsr1;
+    sa.sa_flags = SA_RESTART;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGUSR1, &sa, NULL);
+    posix_restart_sleeper_thread = pthread_self();
+    pthread_t alarm_thread;
+    if (pthread_create(&alarm_thread, NULL, PosixSleepAlarm, NULL) == 0) {
+        const struct timespec req = { 2, 0 };
+        struct timespec rem = { 0, 0 };
+        errno = 0;
+        seen.sleep_rc = nanosleep(&req, &rem);
+        seen.sleep_errno_eintr = (errno == EINTR);
+        seen.sleep_handled = (uint32_t)posix_sleep_handled;
+        seen.sleep_req_ns = (int64_t)req.tv_sec * 1000000000LL + (int64_t)req.tv_nsec;
+        seen.sleep_rem_ns = (int64_t)rem.tv_sec * 1000000000LL + (int64_t)rem.tv_nsec;
+        pthread_join(alarm_thread, NULL);
+    }
+
+    close(posix_restart_fds[0]);
+    close(posix_restart_fds[1]);
+    sigaction(SIGUSR1, &old_usr1, NULL);
+    sigaction(SIGUSR2, &old_usr2, NULL);
+    sigprocmask(SIG_SETMASK, &old_mask, NULL);
+
+    char said[192];
+    const bool passed = PosixJudgeRestart(&seen, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, passed, "%s", said);
+}
+
+#else
+
+static void PosixSignals(void) {
+    ReportSkip(SYSTEM,
+               "POSIX signals deliver SA_SIGINFO, queue under sigprocmask, reset on SA_RESETHAND "
+               "and target a thread via pthread_kill",
+               REPORT_REASON_UNAVAILABLE, "this C library lacks POSIX sigaction/SA_SIGINFO");
+}
+
+static void PosixSigSuspend(void) {
+    ReportSkip(SYSTEM,
+               "sigsuspend returns EINTR with the signal mask restored and leaves subsequent poll "
+               "clean",
+               REPORT_REASON_UNAVAILABLE, "this C library lacks POSIX sigsuspend/poll");
+}
+
+static void PosixRestart(void) {
+    ReportSkip(SYSTEM,
+               "SA_RESTART restarts a blocked pipe read, a plain handler yields EINTR, and "
+               "nanosleep always returns EINTR with time remaining",
+               REPORT_REASON_UNAVAILABLE, "this C library lacks POSIX SA_RESTART/pipe");
+}
+
+#endif
+
+#if LIBC_POSIX_FS
+
+static void PosixFsDevices(void) {
+    static const char *const NAME =
+        "POSIX file I/O (open, write, lseek, read, fstat, stat, unlink), /dev/zero and /dev/null "
+        "behave as specified";
+    if (!ReportStart(SYSTEM, NAME)) {
+        return;
+    }
+    const char *dir = getenv("TMPDIR");
+    if (dir == NULL || dir[0] == '\0') {
+        dir = "/tmp";
+    }
+    char path[256];
+    snprintf(path, sizeof(path), "%s/amberlith-posix-fs-%lu.tmp", dir, (unsigned long)getpid());
+
+    static const char PAYLOAD[] = "isolated posix filesystem\n";
+    const int64_t payload_len = (int64_t)(sizeof(PAYLOAD) - 1u);
+    PosixFsSeen seen = {
+        .pid_positive = (getpid() > 0),
+        .payload_len = payload_len,
+        .write_rc = -1,
+        .lseek_rc = -1,
+        .read_rc = -1,
+        .fstat_size = -1,
+        .stat_size = -1,
+        .unlink_rc = -1,
+        .zero_expected = 64,
+        .zero_read_rc = -1,
+        .null_write_rc = -1,
+        .null_read_rc = -1,
+    };
+
+    const int fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0600);
+    if (fd < 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE,
+                   "cannot open temporary file in TMPDIR or /tmp");
+        return;
+    }
+    char buf[64];
+    seen.write_rc = (int64_t)write(fd, PAYLOAD, (size_t)payload_len);
+    seen.lseek_rc = (int64_t)lseek(fd, 0, SEEK_SET);
+    seen.read_rc = (int64_t)read(fd, buf, sizeof(buf));
+    seen.payload_match = (seen.read_rc == payload_len && memcmp(buf, PAYLOAD, (size_t)payload_len) == 0);
+    struct stat st;
+    if (fstat(fd, &st) == 0) {
+        seen.fstat_size = (int64_t)st.st_size;
+    }
+    close(fd);
+    if (stat(path, &st) == 0) {
+        seen.stat_size = (int64_t)st.st_size;
+    }
+    seen.unlink_rc = unlink(path);
+
+    const int zfd = open("/dev/zero", O_RDONLY);
+    if (zfd < 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "/dev/zero is unavailable");
+        return;
+    }
+    memset(buf, 0x5a, sizeof(buf));
+    seen.zero_read_rc = (int64_t)read(zfd, buf, (size_t)seen.zero_expected);
+    close(zfd);
+    bool all_zero = (seen.zero_read_rc == seen.zero_expected);
+    for (int64_t i = 0; i < seen.zero_read_rc && all_zero; ++i) {
+        if (buf[i] != 0) {
+            all_zero = false;
+        }
+    }
+    seen.zero_all_zero = all_zero;
+
+    const int nfd = open("/dev/null", O_RDWR);
+    if (nfd < 0) {
+        ReportSkip(SYSTEM, NAME, REPORT_REASON_UNAVAILABLE, "/dev/null is unavailable");
+        return;
+    }
+    seen.null_write_rc = (int64_t)write(nfd, PAYLOAD, (size_t)payload_len);
+    seen.null_read_rc = (int64_t)read(nfd, buf, sizeof(buf));
+    close(nfd);
+
+    char said[192];
+    const bool passed = PosixJudgeFs(&seen, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, NAME, CHECK_EXACT, passed, "%s", said);
+}
+
+#else
+
+static void PosixFsDevices(void) {
+    ReportSkip(SYSTEM,
+               "POSIX file I/O (open, write, lseek, read, fstat, stat, unlink), /dev/zero and "
+               "/dev/null behave as specified",
+               REPORT_REASON_UNAVAILABLE, "this C library lacks POSIX <fcntl.h>/<sys/stat.h>");
+}
+
+#endif
+
+#if LIBC_ATOMICS
+
+#define LITMUS_RUN_ITERATIONS 2000u
+
+static struct {
+    LitmusTest test;
+    unsigned threads;
+    unsigned iterations;
+    _Atomic uint32_t x;
+    _Atomic uint32_t y;
+    uint32_t seen[3][2];
+    _Atomic uint32_t arrive;
+    _Atomic uint32_t sense;
+    uint32_t phase[3];
+    LitmusResult result;
+} litmus_state;
+
+/// Three threads that only spin stand still for ever on a system that runs two at once and never takes the
+/// processor from one (the PS3's lv2): after many turns of a wait, a short sleep lets the third run.
+static void LitmusGiveWay(uint32_t spins) {
+    if ((spins & 0x3FFFu) == 0u) {
+        const struct timespec moment = { 0, 1000L };
+        nanosleep(&moment, NULL);
+    }
+}
+
+static void LitmusSync(unsigned tid) {
+    const uint32_t mine = litmus_state.phase[tid] ^ 1u;
+    litmus_state.phase[tid] = mine;
+    if (atomic_fetch_add_explicit(&litmus_state.arrive, 1u, memory_order_seq_cst) + 1u ==
+        litmus_state.threads) {
+        atomic_store_explicit(&litmus_state.arrive, 0u, memory_order_relaxed);
+        atomic_store_explicit(&litmus_state.sense, mine, memory_order_seq_cst);
+    } else {
+        for (uint32_t spins = 1u; atomic_load_explicit(&litmus_state.sense, memory_order_seq_cst) != mine; ++spins) {
+            LitmusGiveWay(spins);
+        }
+    }
+}
+
+static void LitmusBody(unsigned tid) {
+    switch (litmus_state.test) {
+        case LITMUS_SB:
+            if (tid == 0u) {
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                litmus_state.seen[0][0] =
+                    atomic_load_explicit(&litmus_state.y, memory_order_relaxed);
+            } else {
+                atomic_store_explicit(&litmus_state.y, 1u, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                litmus_state.seen[1][0] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_relaxed);
+            }
+            break;
+        case LITMUS_MP:
+            if (tid == 0u) {
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                atomic_store_explicit(&litmus_state.y, 1u, memory_order_relaxed);
+            } else {
+                litmus_state.seen[1][0] =
+                    atomic_load_explicit(&litmus_state.y, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                litmus_state.seen[1][1] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_relaxed);
+            }
+            break;
+        case LITMUS_MP_REL_ACQ:
+            if (tid == 0u) {
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_release);
+                atomic_store_explicit(&litmus_state.y, 1u, memory_order_release);
+            } else {
+                litmus_state.seen[1][0] =
+                    atomic_load_explicit(&litmus_state.y, memory_order_acquire);
+                litmus_state.seen[1][1] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_acquire);
+            }
+            break;
+        case LITMUS_MP_HALF:
+            if (tid == 0u) {
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
+                atomic_thread_fence(memory_order_release);
+                atomic_store_explicit(&litmus_state.y, 1u, memory_order_relaxed);
+            } else {
+                litmus_state.seen[1][0] =
+                    atomic_load_explicit(&litmus_state.y, memory_order_relaxed);
+                atomic_thread_fence(memory_order_acquire);
+                litmus_state.seen[1][1] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_relaxed);
+            }
+            break;
+        case LITMUS_WRC:
+            if (tid == 0u) {
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
+            } else if (tid == 1u) {
+                litmus_state.seen[1][0] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                atomic_store_explicit(&litmus_state.y, 1u, memory_order_relaxed);
+            } else {
+                litmus_state.seen[2][0] =
+                    atomic_load_explicit(&litmus_state.y, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+                litmus_state.seen[2][1] =
+                    atomic_load_explicit(&litmus_state.x, memory_order_relaxed);
+            }
+            break;
+        case LITMUS_SPIN:
+            if (tid == 0u) {
+                for (volatile uint32_t delay = 0u; delay < 2000u; ++delay) {
+                }
+                atomic_store_explicit(&litmus_state.x, 1u, memory_order_relaxed);
+                atomic_thread_fence(memory_order_seq_cst);
+            } else {
+                for (uint32_t spins = 1u; atomic_load_explicit(&litmus_state.x, memory_order_relaxed) == 0u; ++spins) {
+                    LitmusGiveWay(spins);
+                }
+                litmus_state.seen[1][0] = 1u;
+            }
+            break;
+        case LITMUS_TEST_COUNT:
+            break;
+    }
+}
+
+static void LitmusCollect(void) {
+    uint32_t values[3] = { 0u, 0u, 0u };
+    switch (litmus_state.test) {
+        case LITMUS_SB:
+            values[0] = litmus_state.seen[0][0];
+            values[1] = litmus_state.seen[1][0];
+            LitmusTally(&litmus_state.result, values, 2u);
+            break;
+        case LITMUS_MP:
+        case LITMUS_MP_REL_ACQ:
+        case LITMUS_MP_HALF:
+            values[0] = litmus_state.seen[1][0];
+            values[1] = litmus_state.seen[1][1];
+            LitmusTally(&litmus_state.result, values, 2u);
+            break;
+        case LITMUS_WRC:
+            values[0] = litmus_state.seen[1][0];
+            values[1] = litmus_state.seen[2][0];
+            values[2] = litmus_state.seen[2][1];
+            LitmusTally(&litmus_state.result, values, 3u);
+            break;
+        case LITMUS_SPIN:
+            values[0] = litmus_state.seen[1][0];
+            LitmusTally(&litmus_state.result, values, 1u);
+            break;
+        case LITMUS_TEST_COUNT:
+            break;
+    }
+}
+
+static void *LitmusWorker(void *argument) {
+    const unsigned tid = (unsigned)(uintptr_t)argument;
+    for (unsigned i = 0u; i < litmus_state.iterations; ++i) {
+        LitmusSync(tid);
+        LitmusBody(tid);
+        LitmusSync(tid);
+        if (tid == 0u) {
+            LitmusCollect();
+            atomic_store_explicit(&litmus_state.x, 0u, memory_order_relaxed);
+            atomic_store_explicit(&litmus_state.y, 0u, memory_order_relaxed);
+        }
+    }
+    return NULL;
+}
+
+static void RunOneLitmus(LitmusTest test, const char *name) {
+    if (!ReportStart(SYSTEM, name)) {
+        return;
+    }
+    memset(&litmus_state, 0, sizeof(litmus_state));
+    litmus_state.test = test;
+    litmus_state.threads = (test == LITMUS_WRC) ? 3u : 2u;
+    litmus_state.iterations = (test == LITMUS_SPIN) ? 1u : LITMUS_RUN_ITERATIONS;
+    litmus_state.result.test = test;
+    atomic_init(&litmus_state.x, 0u);
+    atomic_init(&litmus_state.y, 0u);
+    atomic_init(&litmus_state.arrive, 0u);
+    atomic_init(&litmus_state.sense, 0u);
+
+    pthread_t workers[2];
+    unsigned made = 0u;
+    for (unsigned t = 1u; t < litmus_state.threads; ++t) {
+        if (pthread_create(&workers[made], NULL, LitmusWorker, (void *)(uintptr_t)t) != 0) {
+            break;
+        }
+        ++made;
+    }
+    if (made + 1u != litmus_state.threads) {
+        // Cannot complete without all worker threads; skip as unavailable.
+        ReportSkip(SYSTEM, name, REPORT_REASON_UNAVAILABLE,
+                   "pthread_create could not spawn all litmus threads");
+        return;
+    }
+    LitmusWorker((void *)(uintptr_t)0u);
+    for (unsigned i = 0u; i < made; ++i) {
+        pthread_join(workers[i], NULL);
+    }
+
+    char said[192];
+    const bool passed = LitmusJudge(&litmus_state.result, said, sizeof(said));
+    CHECK_TRUE(SYSTEM, name, CHECK_EXACT, passed, "%s", said);
+}
+
+#else
+
+static void RunOneLitmus(LitmusTest test, const char *name) {
+    (void)test;
+    ReportSkip(SYSTEM, name, REPORT_REASON_UNAVAILABLE,
+               "this C library or compiler lacks <stdatomic.h>");
+}
+
+#endif
+
+static void RunLitmusCases(void) {
+    RunOneLitmus(LITMUS_SB,
+                 "memory model: store buffering (SB) forbids both threads reading zero across "
+                 "seq_cst fences");
+    RunOneLitmus(LITMUS_MP,
+                 "memory model: message passing (MP) forbids seeing the flag without the payload "
+                 "across seq_cst fences");
+    RunOneLitmus(LITMUS_MP_REL_ACQ,
+                 "memory model: message passing (MP) forbids seeing the flag without the payload "
+                 "with release-acquire atomics");
+    RunOneLitmus(LITMUS_MP_HALF,
+                 "memory model: message passing (MP) forbids seeing the flag without the payload "
+                 "across release and acquire fences");
+    RunOneLitmus(LITMUS_WRC,
+                 "memory model: weak read coherence (WRC) forbids non-multi-copy-atomic "
+                 "observation across three threads");
+    RunOneLitmus(LITMUS_SPIN,
+                 "memory model: a relaxed spin load observes a concurrent flag store");
+}
+
 void RunSystem(void) {
     Threads();
     Clock();
+    CondWaitAndBroadcast();
+    PosixSignals();
+    PosixSigSuspend();
+    PosixRestart();
+    PosixFsDevices();
+    RunLitmusCases();
 }
 
 // ---- socket: the network stack on loopback ----
