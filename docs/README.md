@@ -137,7 +137,7 @@ _1 family, 7 suites, 52 cases: 0 with a judge, 52 without one._
 ### The judge and the tools
 
 <!-- counts: category tools -->
-_3 suites, 937 cases: the probe's own code held to its references, before every run._
+_3 suites, 955 cases: the probe's own code held to its references, before every run._
 <!-- /counts -->
 
 - **[The judge](./families/Judge.md)** - selfcheck, support and reference: the probe's own code held to its

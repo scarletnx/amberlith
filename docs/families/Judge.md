@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| reference | 667 | 573 | 547 | 667 | 14 | 592 |
+| **All** | **955** | **833** | **800** | **954** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,21 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - three on the SDHCI / SDIO judge, `source/sdhciref.c`: CMD53 argument packing, CMD5/CMD3/CMD7
+    enumeration and CMD52 byte/error responses, and CMD53 PIO/SDMA/ADMA and power-cycle reset;
+  - three on the USB / HID judge, `source/usbhidref.c`: USB SETUP packet decoding and OHCI/xHCI
+    port stride indexing, xHCI 1.2 reset and Command Completion Event TRBs, HID boot keyboard
+    enumeration, and serial rail CRC-8 framing;
+  - four on the DMA and timer judge, `source/dmatimerref.c`: APBDMA AHB_ADDR_WRAP ring windows,
+    CSR.HOLD and DATA_SWAP XOR, 8237 ISA DMA 64 KiB/128 KiB page wraps, HPET 32-bit periodic and
+    64-bit one-shot timers, and 8254 PIT GATE, BCD and mode 1 one-shot;
+  - three on the interrupt controller judge, `source/irqref.c`: GICv2 TYPER, non-secure priority
+    scaling, IAR 1022/1023, SGI NSATT/source encoding, nested preemption and EOImodeS DIR, and
+    8259A PIC vectoring, special mask mode and withdrawn requests;
+  - three on the storage, network and audio controller judge, `source/storagenetref.c`: NVMe 1.4
+    SQE/CQE layout, PRP1 page-boundary split and CQ phase wrap, E1000 93C46 EECD/EERD parity and
+    DTYP=1 VLE vs TSE, and ICH AC'97 CAS semaphore and LVI resume after halt at CELV;
+  - two on the Host1x / NVDEC / VIC and display controller judge, `source/nvdecvicref.c`: Host1x
+    opcode packing, 32-bit syncpoint wrap, 256-byte IOVA shift, RGB565 expansion, src-over/K1
+    blending, and FNV-1a pixel stream hashing.

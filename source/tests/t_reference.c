@@ -2569,4 +2569,10 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceSdhci();
+    RunReferenceUsbHid();
+    RunReferenceDmaTimer();
+    RunReferenceIrq();
+    RunReferenceStorageNet();
+    RunReferenceNvdecVic();
 }
