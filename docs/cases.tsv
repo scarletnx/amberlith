@@ -946,6 +946,24 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	media: bitstream ue, se, ns, su and leb128 round-trip and refuse overflow	judge	none	-	host
+reference	media: H.264 Annex-B to AVCC strips parameter sets, latches dirty and refuses bad NALs	judge	none	-	host
+reference	media: H.264 scaling list Rule B and POC type 0 wraparound match ITU-T spec	judge	none	-	host
+reference	media: HEVC NAL header, 8-bit 4:2:0 profile guard and scaling lists match spec	judge	none	-	host
+reference	media: HEVC POC, short-term RPS sets and B-frame DPB reorder match H.265	judge	none	-	host
+reference	media: AV1 OBU framing, 66x66 sequence header, truncation safety and profile guard	judge	none	-	host
+reference	media: AV1 8-slot DPB tracks keyframe, hidden interframe and show_existing_frame	judge	none	-	host
+reference	media: VP8 RFC 6386 boolean header, partial DPB refresh and malformed rejection	judge	none	-	host
+reference	media: VP9 header, 8-slot DPB, show_existing, superframe split and profile guard	judge	none	-	host
+reference	auddsp: stereo upsampling 44.1 to 48 kHz meets SNR floors across all five modes	judge	none	-	host
+reference	auddsp: sinc downsampling 44.1 to 32 kHz keeps sub-Nyquist tones above 48 dB	judge	none	-	host
+reference	auddsp: lag-compensated SNR judge recovers exact delay and refuses phase inversion	judge	none	-	host
+reference	auddsp: saturating stereo mixer applies Q15 gains and clamps both ends	judge	none	-	host
+reference	auddsp: wire formats s16le, s32le, f32le and u8 round-trip within precision	judge	none	-	host
+reference	auddsp: WSOLA stretcher passes 1.0x bit-identical, stretches 0.5x and fades stalls	judge	none	-	host
+reference	auddsp: IMA ADPCM encoder and decoder stay in lockstep above 35 dB SNR	judge	none	-	host
+reference	auddsp: playback ring wait resets timeout on progress and stalls without phantom drops	judge	none	-	host
+reference	auddsp: s16 FNV-1a hash is deterministic and sensitive to single-LSB change	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

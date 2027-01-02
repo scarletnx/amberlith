@@ -655,6 +655,14 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// Portable video codec bitstream, header, scaling-list, DPB/POC/RPS, and packet-packing
+/// reference judges (H.264, HEVC, AV1, VP8, VP9): part of the reference suite.
+void RunReferenceMedia(void);
+
+/// Portable audio DSP, resampling, lag/SNR comparator, WSOLA time-stretcher, wire formats,
+/// IMA ADPCM, and playback-ring stall/latency accounting judges: part of the reference suite.
+void RunReferenceAudDsp(void);
+
 #ifdef __cplusplus
 }
 #endif

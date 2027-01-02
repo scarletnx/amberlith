@@ -2569,4 +2569,6 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceMedia();
+    RunReferenceAudDsp();
 }
