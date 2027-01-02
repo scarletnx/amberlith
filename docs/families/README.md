@@ -32,12 +32,12 @@ judge no machine, so the last line leaves them out.
 | System and services | [Display](Display.md) | 1 | 4 | 3 | 0 | 0 | 0 | 3 | 0 | 1 | 0 |
 | System and services | [Service](Service.md) | 40 | 125 | 109 | 0 | 0 | 0 | 108 | 1 | 14 | 2 |
 | System and services | [Net](Net.md) | 6 | 53 | 19 | 0 | 0 | 0 | 0 | 19 | 5 | 29 |
-| System and services | [libc](Libc.md) | 3 | 15 | 15 | 0 | 0 | 0 | 0 | 15 | 0 | 0 |
+| System and services | [libc](Libc.md) | 3 | 26 | 26 | 0 | 0 | 0 | 0 | 26 | 0 | 0 |
 | System and services | [Clocks](Clocks.md) | 1 | 58 | 48 | 0 | 0 | 0 | 0 | 48 | 1 | 9 |
 | Input | [Pad](Pad.md) | 2 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Speed | [Pace](Pace.md) | 7 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 52 | 0 |
-| The judge and the tools | [The judge](Judge.md) | 3 | 937 | - | - | - | - | - | - | - | - |
-| **On a machine** | | **127** | **1865** | **1461** | **65** | **18** | **210** | **117** | **1051** | **317** | **87** |
+| The judge and the tools | [The judge](Judge.md) | 3 | 941 | - | - | - | - | - | - | - | - |
+| **On a machine** | | **127** | **1876** | **1472** | **65** | **18** | **210** | **117** | **1062** | **317** | **87** |
 <!-- /counts -->
 
 - **[The judge](./Judge.md)** - selfcheck, support and reference, no hardware involved
