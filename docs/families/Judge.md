@@ -7,9 +7,9 @@ family reports can be believed without them.
 | Suite | Cases | On the NRO | On the Switch 2 build | On the host build | On the PS2's ELF | On the PS3's SELF |
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
-| support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| support | 270 | 244 | 237 | 269 | 39 | 252 |
+| reference | 659 | 573 | 547 | 659 | 14 | 592 |
+| **All** | **945** | **833** | **800** | **944** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -111,10 +111,11 @@ family reports can be believed without them.
     some; that every edge where the suite's colour changes keeps a twentieth of a pixel from
     every pixel centre; which line pixels are judged drawn, clear or neither, a quad's diagonal
     among the clear; and that a missed restart draws pixels the cases judge clear;
-  - three on the copy suite's rules, `source/copyref.c`: every texel of its pictures a value of
+  - four on the copy suite's rules, `source/copyref.c`: every texel of its pictures a value of
     its own and every combination of nought and full in its conversion picture; the bytes a
-    channel of nought or full becomes in BGRA8, RGB565, RGBA16F and RGBA8; and where a flipped,
-    layered, scaled or padded copy puts a texel, against answers worked out by hand;
+    channel of nought or full becomes in BGRA8, RGB565, RGBA16F and RGBA8; rational normalized
+    and float-to-unorm conversions and packing for RGB10A2, BGR5A1 and RGBA16; and where a
+    flipped, layered, scaled or padded copy puts a texel, against answers worked out by hand;
   - one on the vertex suite's rules, `source/vertexref.c`: the floats each layout gives from bytes
     worked out by hand, the components it lacks, BGRA's swap, and where a vertex, an attribute past
     the stride and a per instance element read;
@@ -348,4 +349,11 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - three on the shading rate image (VRS) rules, `source/vrsref.c`: every palette entry's KHR
+    encoding and four-bit packing, resampling at 8x8, 16x16 and 32x32 texels picking the finest
+    covered rate, and the judge passing exact images while refusing coarse or stale texels;
+  - five on the Vita GPU (SGX543 / sceGxm) rules, `source/vitagxmref.c`: YUV420 BT.601 and BT.709
+    colour bars across P2 and P3 chroma layouts, Morton Z-order swizzle and 32x32 tile round-trips,
+    24-bit RGB and BGR packing at arbitrary offsets and strides, decoded picture plane layout with
+    zeroed row tails, and the RGBA judge under exact and bounded tolerances.

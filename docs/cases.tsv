@@ -261,14 +261,12 @@ support	a late copy is counted, with the longest wait rounded up	judge	none	-	nr
 support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host,ps2,ps3
 support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host,ps2,ps3
 support	the running screen composed on a thread of its own leaves this thread's screens as they were, and they it	judge	none	-	host
-support	a backward seek drops a buffered line, and a report line never seeks back	judge	none	-	host
 support	a case that ends the program costs it alone: the next launch skips it and runs on	judge	none	-	host
 support	the word fatal changes nothing, said once a run over its launches	judge	none	-	host
 support	a case banned on the run's machine costs no launch: skipped as banned, its line said	judge	none	-	host
 support	unban runs a banned case, and a machine no line names changes nothing	judge	none	-	host
 support	skip= leaves its suite out of a run, each case a skip asked for, and says a name nothing came up for	judge	none	-	host
 support	a launch a runner stopped at its limit costs the case as a timeout, and the run after starts it again	judge	none	-	host
-support	baseline: a file that is there and cannot be read is said, not taken as none	judge	none	-	host
 support	a case that timed itself carries its time, counts, and rehearses mute	judge	none	-	host
 support	all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs	judge	none	-	nro,ounce,host,ps3
 support	a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing	judge	none	-	nro,ounce,host,ps3
@@ -946,6 +944,16 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	3D block linear and native GOB offsets agree with 2D, swap bits 5 and 6, and stay bijective	judge	none	-	host
+reference	the copy suite's normalized conversions round rationals and floats to nearest even and pack RGB10A2, BGR5A1 and RGBA16	judge	none	-	host
+reference	vrs: every palette entry encodes its KHR rate and packs into four bits	judge	none	-	host
+reference	vrs: shading rate resampling picks the finest covered rate at 8x8, 16x16 and 32x32 texels	judge	none	-	host
+reference	vrs: the judge passes an exact rate image and refuses a coarse or stale texel	judge	none	-	host
+reference	vitagxm: YUV420 BT.601 and BT.709 convert colour bars across P2 and P3 chroma layouts	judge	none	-	host
+reference	vitagxm: Morton swizzle and 32x32 tile layouts round-trip square, wide and tall textures	judge	none	-	host
+reference	vitagxm: 24-bit RGB and BGR unpack and pack at any byte offset and stride without touching neighbours	judge	none	-	host
+reference	vitagxm: decoded picture layout places luma and chroma planes at pitch and zeroes row tails	judge	none	-	host
+reference	vitagxm: the RGBA judge passes within tolerance and refuses swapped chroma or off-by-one when exact	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

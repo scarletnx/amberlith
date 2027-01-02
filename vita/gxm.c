@@ -16,6 +16,7 @@
 
 #include "gxm.h"
 #include "report.h"
+#include "vitagxmref.h"
 
 static constexpr char SUITE[] = "gxm";
 static constexpr uint32_t TARGET_SIDE = 64; // the render target drawn into, square
@@ -48,6 +49,7 @@ static struct {
     ClearVertex *clear_vertices;
     TextureVertex *texture_vertices;
     uint16_t *indices;
+    uint8_t *tex_mem;
     char why[160]; // why the bring-up stopped, for every case's detail
     bool up;
 } g_gxm;
@@ -223,7 +225,9 @@ static bool BringUp(void) {
     g_gxm.texture_vertices = GpuAlloc(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, 4096u, 0,
                                       SCE_GXM_MEMORY_ATTRIB_READ, nullptr);
     g_gxm.indices = GpuAlloc(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, 4096u, 0, SCE_GXM_MEMORY_ATTRIB_READ, nullptr);
-    if (g_gxm.clear_vertices == nullptr || g_gxm.texture_vertices == nullptr || g_gxm.indices == nullptr) {
+    g_gxm.tex_mem = GpuAlloc(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, 32768u, 0, SCE_GXM_MEMORY_ATTRIB_READ, nullptr);
+    if (g_gxm.clear_vertices == nullptr || g_gxm.texture_vertices == nullptr || g_gxm.indices == nullptr ||
+        g_gxm.tex_mem == nullptr) {
         return false;
     }
     for (uint16_t i = 0; i < 4u; ++i) {
@@ -348,11 +352,126 @@ static void Stopped(const char *name) {
     }
 }
 
+/// Samples @p texture onto the top-left @p width by @p height pixels of the render target,
+/// texel for pixel with point filtering.
+static void SampleToTarget(const SceGxmTexture *texture, uint32_t width, uint32_t height) {
+    const float l = -1.0f, r = -1.0f + 2.0f * (float)width / (float)TARGET_SIDE;
+    const float t = 1.0f, b = 1.0f - 2.0f * (float)height / (float)TARGET_SIDE;
+    TextureVertex *v = g_gxm.texture_vertices;
+    v[0] = (TextureVertex){ l, t, 0.5f, 0.0f, 0.0f };
+    v[1] = (TextureVertex){ r, t, 0.5f, 1.0f, 0.0f };
+    v[2] = (TextureVertex){ l, b, 0.5f, 0.0f, 1.0f };
+    v[3] = (TextureVertex){ r, b, 0.5f, 1.0f, 1.0f };
+    static const float identity[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    Begin(g_gxm.target_rt, &g_gxm.target_surface, TARGET_SIDE, TARGET_SIDE);
+    Rectangle(TARGET_SIDE, TARGET_SIDE, 0, 0, TARGET_SIDE, TARGET_SIDE, 0xff000000u, 0);
+    sceGxmSetVertexProgram(g_gxm.context, g_gxm.texture_vp);
+    sceGxmSetFragmentProgram(g_gxm.context, g_gxm.texture_fp);
+    void *uniforms = nullptr;
+    sceGxmReserveVertexDefaultUniformBuffer(g_gxm.context, &uniforms);
+    sceGxmSetUniformDataF(uniforms, g_gxm.wvp, 0, 16, identity);
+    sceGxmSetFragmentTexture(g_gxm.context, 0, texture);
+    sceGxmSetVertexStream(g_gxm.context, 0, v);
+    sceGxmDraw(g_gxm.context, SCE_GXM_PRIMITIVE_TRIANGLE_STRIP, SCE_GXM_INDEX_FORMAT_U16, g_gxm.indices, 4);
+    sceGxmEndScene(g_gxm.context, nullptr, nullptr);
+    sceGxmFinish(g_gxm.context);
+}
+
+static void RunSwizzleCase(const char *name) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    static constexpr uint32_t SIDE = 32u;
+    uint32_t linear[SIDE * SIDE];
+    for (uint32_t y = 0; y < SIDE; ++y) {
+        for (uint32_t x = 0; x < SIDE; ++x) {
+            linear[y * SIDE + x] = 0xff000000u | (x * 7u) | ((y * 7u) << 8) | (((x ^ y) * 7u) << 16);
+        }
+    }
+    VitaGxmSwizzleEncode((const uint8_t *)linear, g_gxm.tex_mem, SIDE, SIDE, 4u);
+    SceGxmTexture texture = {};
+    sceGxmTextureInitSwizzled(&texture, g_gxm.tex_mem, SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR, SIDE, SIDE, 0);
+    sceGxmTextureSetMinFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    sceGxmTextureSetMagFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    SampleToTarget(&texture, SIDE, SIDE);
+    char detail[192] = "";
+    const bool ok = VitaGxmJudgeRgba(g_gxm.target_pixels, TARGET_SIDE, linear, SIDE, SIDE, 0u, detail, sizeof(detail));
+    ReportCase(SUITE, name, CHECK_EXACT, ok, detail);
+}
+
+static void RunTiledCase(const char *name) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    uint32_t linear[TARGET_SIDE * TARGET_SIDE];
+    for (uint32_t y = 0; y < TARGET_SIDE; ++y) {
+        for (uint32_t x = 0; x < TARGET_SIDE; ++x) {
+            linear[y * TARGET_SIDE + x] = 0xff000000u | (x * 3u + 11u) | ((y * 3u + 17u) << 8) |
+                                          (((x + y) * 2u) << 16);
+        }
+    }
+    VitaGxmTileEncode((const uint8_t *)linear, g_gxm.tex_mem, TARGET_SIDE, TARGET_SIDE, 4u);
+    SceGxmTexture texture = {};
+    sceGxmTextureInitTiled(&texture, g_gxm.tex_mem, SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR, TARGET_SIDE, TARGET_SIDE, 0);
+    sceGxmTextureSetMinFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    sceGxmTextureSetMagFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    SampleToTarget(&texture, TARGET_SIDE, TARGET_SIDE);
+    char detail[192] = "";
+    const bool ok = VitaGxmJudgeRgba(g_gxm.target_pixels, TARGET_SIDE, linear, TARGET_SIDE, TARGET_SIDE, 0u, detail,
+                                     sizeof(detail));
+    ReportCase(SUITE, name, CHECK_EXACT, ok, detail);
+}
+
+static void RunYuvCase(const char *name, SceGxmTextureFormat format, VitaGxmYuvLayout layout, bool bt709) {
+    if (!ReportStart(SUITE, name)) {
+        return;
+    }
+    static constexpr uint32_t SIDE = 32u;
+    static const uint8_t BARS[4][3] = {
+        { 81u, 90u, 240u },  // red
+        { 145u, 54u, 34u },  // green
+        { 41u, 240u, 110u }, // blue
+        { 180u, 128u, 128u }, // grey
+    };
+    uint8_t y_plane[SIDE * SIDE];
+    uint8_t u_plane[(SIDE / 2u) * (SIDE / 2u)];
+    uint8_t v_plane[(SIDE / 2u) * (SIDE / 2u)];
+    for (uint32_t y = 0; y < SIDE; ++y) {
+        for (uint32_t x = 0; x < SIDE; ++x) {
+            const uint32_t bar = (x / 16u) + (y / 16u) * 2u;
+            y_plane[y * SIDE + x] = BARS[bar][0];
+        }
+    }
+    for (uint32_t y = 0; y < SIDE / 2u; ++y) {
+        for (uint32_t x = 0; x < SIDE / 2u; ++x) {
+            const uint32_t bar = (x / 8u) + (y / 8u) * 2u;
+            u_plane[y * (SIDE / 2u) + x] = BARS[bar][1];
+            v_plane[y * (SIDE / 2u) + x] = BARS[bar][2];
+        }
+    }
+    VitaGxmLayoutPicture(y_plane, u_plane, v_plane, SIDE, SIDE, SIDE, layout, g_gxm.tex_mem);
+    uint32_t expected[SIDE * SIDE];
+    VitaGxmDecodeYuv420(g_gxm.tex_mem, SIDE, SIDE, SIDE, 0u, SIDE * SIDE, layout, bt709, expected);
+    SceGxmTexture texture = {};
+    sceGxmTextureInitLinear(&texture, g_gxm.tex_mem, format, SIDE, SIDE, 0);
+    sceGxmTextureSetMinFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    sceGxmTextureSetMagFilter(&texture, SCE_GXM_TEXTURE_FILTER_POINT);
+    SampleToTarget(&texture, SIDE, SIDE);
+    char detail[192] = "";
+    const bool ok = VitaGxmJudgeRgba(g_gxm.target_pixels, TARGET_SIDE, expected, SIDE, SIDE, 2u, detail,
+                                     sizeof(detail));
+    ReportCase(SUITE, name, CHECK_BOUND, ok, detail);
+}
+
 void RunGxm(void) {
     static const char *const NAMES[] = {
         "a render target drawn into reads back its background, square and corner",
         "the render target sampled as a texture copies onto the display's buffer texel for pixel",
         "the display's buffer shown reads back the copy and its black around it",
+        "a swizzled ABGR8 texture samples texel for pixel into the render target",
+        "a tiled ABGR8 texture samples texel for pixel into the render target",
+        "a YUV420P2 BT.601 texture samples its colour patches within two levels a channel",
+        "a YUV420P3 BT.709 texture samples its colour patches within two levels a channel",
     };
     if (!g_gxm.up && g_gxm.why[0] == '\0') {
         g_gxm.up = BringUp();
@@ -401,4 +520,8 @@ void RunGxm(void) {
         }
         ReportCase(SUITE, NAMES[2], CHECK_EXACT, shown >= 0 && wrong == 0u, detail);
     }
+    RunSwizzleCase(NAMES[3]);
+    RunTiledCase(NAMES[4]);
+    RunYuvCase(NAMES[5], SCE_GXM_TEXTURE_FORMAT_YUV420P2_CSC0, VITA_GXM_YUV420P2_UV, false);
+    RunYuvCase(NAMES[6], SCE_GXM_TEXTURE_FORMAT_YUV420P3_CSC1, VITA_GXM_YUV420P3_UV, true);
 }

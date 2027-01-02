@@ -262,6 +262,10 @@ void RunSwizzle(void) {
          DkTileSize_ThirtyTwoGobs);
     Case(&s, "a 37 by 23 texture that ends inside a gob samples as written", &RGBA8, 37, 23,
          DkTileSize_FourGobs);
+    Case(&s, "a 17 by 13 R8 texture ending one byte into a run samples as written", &R8, 17, 13,
+         DkTileSize_FourGobs);
+    Case(&s, "a 17 by 13 RG8 texture ending two bytes into a run samples as written", &RG8, 17, 13,
+         DkTileSize_FourGobs);
     Case(&s, "a 4 MiB texture the processor wrote uploads and samples as written", &RGBA8, 1024,
          1024, DkTileSize_SixteenGobs);
     GpuClose(&s.gpu);

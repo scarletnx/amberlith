@@ -655,6 +655,14 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// The shading rate image (VRS) palette encoding, resampling and judge rules (source/vrsref.c):
+/// part of the reference suite.
+void RunReferenceVrs(void);
+
+/// The Vita GPU (SGX543 / sceGxm) YUV420, Morton swizzle, 32x32 tile, 24-bit RGB and picture
+/// layout rules (source/vitagxmref.c): part of the reference suite.
+void RunReferenceVitaGxm(void);
+
 #ifdef __cplusplus
 }
 #endif

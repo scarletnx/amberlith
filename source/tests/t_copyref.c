@@ -98,8 +98,70 @@ static void Places(void) {
                "flips %d, layers %d, scaled %d, padded %d", flips, layers, scaled, padded);
 }
 
+static void NormalizedConversions(void) {
+    // Packed formats on nought and full channels.
+    static const uint8_t BGR5A1_RED[2] = { 0x00, 0xFC };
+    static const uint8_t BGR5A1_BLUE[2] = { 0x1F, 0x00 };
+    static const uint8_t RGB10A2_RED[4] = { 0xFF, 0x03, 0x00, 0xC0 };
+    static const uint8_t RGBA16_RED[8] = { 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF };
+    const bool packed_full =
+        Bytes(0xFF0000FFu, COPY_BGR5A1, BGR5A1_RED) &&
+        Bytes(0x00FF0000u, COPY_BGR5A1, BGR5A1_BLUE) &&
+        Bytes(0xFF0000FFu, COPY_RGB10A2, RGB10A2_RED) &&
+        Bytes(0xFF0000FFu, COPY_RGBA16, RGBA16_RED) &&
+        CopyFormatBytes(COPY_BGR5A1) == 2u && CopyFormatBytes(COPY_RGB10A2) == 4u &&
+        CopyFormatBytes(COPY_RGBA16) == 8u;
+
+    // Exact rational thirds (0x00, 0x55, 0xAA, 0xFF) -> 10-bit (0, 341, 682, 1023) and 2-bit
+    // (0, 1, 2, 3), and 8-bit -> 16-bit byte replication (v * 257).
+    bool unorm_ok =
+        CopyUnormConvert(0x00u, 8u, 10u) == 0u && CopyUnormConvert(0x55u, 8u, 10u) == 341u &&
+        CopyUnormConvert(0xAAu, 8u, 10u) == 682u && CopyUnormConvert(0xFFu, 8u, 10u) == 1023u &&
+        CopyUnormConvert(0x55u, 8u, 2u) == 1u && CopyUnormConvert(0xAAu, 8u, 2u) == 2u;
+    for (uint32_t v = 0; v < 256u; ++v) {
+        if (CopyUnormConvert(v, 8u, 16u) != ((v << 8) | v)) {
+            unorm_ok = false;
+        }
+    }
+    // BGR5A1 unpack: 0x0000 -> 0, 0x801F -> blue+alpha, 0xFC00 -> red+alpha, 0xFFFF -> white,
+    // 0x4210 (r=16,g=16,b=16,a=0) -> 0x00848484 (16*255+15)/31 = 132 = 0x84.
+    const bool bgr5a1_ok =
+        CopyBgr5a1ToRgba8(0x0000u) == 0x00000000u && CopyBgr5a1ToRgba8(0x801Fu) == 0xFFFF0000u &&
+        CopyBgr5a1ToRgba8(0xFC00u) == 0xFF0000FFu && CopyBgr5a1ToRgba8(0xFFFFu) == 0xFFFFFFFFu &&
+        CopyBgr5a1ToRgba8(0x4210u) == 0x00848484u;
+
+    // CopyConvertMid on (0x55, 0xAA, 0x00, 0xAA): RGB10A2 = 341 | 682<<10 | 0<<20 | 2<<30.
+    uint8_t mid_10[4];
+    CopyConvertMid(0xAA00AA55u, COPY_RGB10A2, mid_10);
+    const uint32_t got_10 = (uint32_t)mid_10[0] | ((uint32_t)mid_10[1] << 8) |
+                            ((uint32_t)mid_10[2] << 16) | ((uint32_t)mid_10[3] << 24);
+    const bool mid_ok = got_10 == (341u | (682u << 10) | (2u << 30)) &&
+                        CopyMidTexel(1u, 2u) == 0xFFFFAA55u;
+
+    // Float-to-unorm: clamp NaN, negative, >1, and round half to even.
+    // 0.5f = 0x3F000000 -> max=1 gives 0 (tie to even), max=31 gives 16 (15.5 -> 16 even).
+    const bool float_ok =
+        CopyFloatToUnorm(0x00000000u, 255u) == 0u &&
+        CopyFloatToUnorm(0x80000000u, 255u) == 0u &&
+        CopyFloatToUnorm(0xBF000000u, 255u) == 0u &&
+        CopyFloatToUnorm(0x3F800000u, 255u) == 255u &&
+        CopyFloatToUnorm(0x40000000u, 255u) == 255u &&
+        CopyFloatToUnorm(0x7FC00000u, 255u) == 0u &&
+        CopyFloatToUnorm(0x7F800000u, 255u) == 255u &&
+        CopyFloatToUnorm(0x3F000000u, 1u) == 0u &&
+        CopyFloatToUnorm(0x3F000000u, 31u) == 16u;
+
+    CHECK_TRUE(SUITE,
+               "the copy suite's normalized conversions round rationals and floats to nearest "
+               "even and pack RGB10A2, BGR5A1 and RGBA16",
+               CHECK_NONE, packed_full && unorm_ok && bgr5a1_ok && mid_ok && float_ok,
+               "packed %d, unorm %d, bgr5a1 %d, mid %d, float %d", packed_full, unorm_ok,
+               bgr5a1_ok, mid_ok, float_ok);
+}
+
 void RunReferenceCopy(void) {
     Pictures();
     Conversions();
+    NormalizedConversions();
     Places();
 }
