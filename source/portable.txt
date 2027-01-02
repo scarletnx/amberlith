@@ -135,6 +135,8 @@ source/nvdecvicref.c
 source/presentmiscref.c
 source/wave3consoleref.c
 source/wave3retroref.c
+source/mediaref.c
+source/auddspref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -235,5 +237,7 @@ source/tests/t_nvdecvicref.c
 source/tests/t_presentmiscref.c
 source/tests/t_wave3consoleref.c
 source/tests/t_wave3retroref.c
+source/tests/t_mediaref.c
+source/tests/t_auddspref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

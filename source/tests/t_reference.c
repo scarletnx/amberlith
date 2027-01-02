@@ -2649,4 +2649,6 @@ void RunReference(void) {
     RunReferencePresentMisc();
     RunReferenceWave3Consoles();
     RunReferenceWave3Retro();
+    RunReferenceMedia();
+    RunReferenceAudDsp();
 }

@@ -789,6 +789,13 @@ void RunReferenceWave3Consoles(void);
 /// (source/wave3retroref.c): Atari 2600/800/5200/7800/Jaguar, C64, Amiga, PC/Q35 and arcade
 /// boards: part of the reference suite.
 void RunReferenceWave3Retro(void);
+/// Portable video codec bitstream, header, scaling-list, DPB/POC/RPS, and packet-packing
+/// reference judges (H.264, HEVC, AV1, VP8, VP9): part of the reference suite.
+void RunReferenceMedia(void);
+
+/// Portable audio DSP, resampling, lag/SNR comparator, WSOLA time-stretcher, wire formats,
+/// IMA ADPCM, and playback-ring stall/latency accounting judges: part of the reference suite.
+void RunReferenceAudDsp(void);
 
 #ifdef __cplusplus
 }
