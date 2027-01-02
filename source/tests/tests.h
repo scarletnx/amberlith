@@ -776,6 +776,10 @@ void RunReferenceStorageNet(void);
 /// The Host1x/NVDEC/VIC command framing and display controller blend/hash judge
 /// (source/nvdecvicref.c): part of the reference suite.
 void RunReferenceNvdecVic(void);
+/// Portable spec judges for texfmt (BC7 Mode 6), present (fit/unorm/viewport/clearmask/depth/blend),
+/// emummc (GPT/CRC-16/FAT12/FAT32/alignment), dos (VBE/MZ/PSP/FAT8.3/freestanding), and input
+/// (gameport/deadzone/set-1 HID/buttons): part of the reference suite.
+void RunReferencePresentMisc(void);
 
 #ifdef __cplusplus
 }

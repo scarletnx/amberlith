@@ -2646,4 +2646,5 @@ void RunReference(void) {
     RunReferenceIrq();
     RunReferenceStorageNet();
     RunReferenceNvdecVic();
+    RunReferencePresentMisc();
 }

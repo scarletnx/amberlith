@@ -132,6 +132,7 @@ source/dmatimerref.c
 source/irqref.c
 source/storagenetref.c
 source/nvdecvicref.c
+source/presentmiscref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -229,5 +230,6 @@ source/tests/t_dmatimerref.c
 source/tests/t_irqref.c
 source/tests/t_storagenetref.c
 source/tests/t_nvdecvicref.c
+source/tests/t_presentmiscref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c
