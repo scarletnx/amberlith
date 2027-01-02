@@ -1881,6 +1881,60 @@ static void CheckIpc(void) {
                "room %d \"%.160s\", none %d, same %d, another %d, no handle %d, closed %d, a "
                "success %d, alive %d",
                room, room_said, none, same, other, handleless, closed, success, alive);
+
+    // Horizon SF / HIPC result codes worked out by hand from Switchbrew's Error codes page.
+    const bool sf_codes = SERVICE_SF_INVALID_IN_HEADER == 0x1A60Au &&
+                          SERVICE_HIPC_TARGET_NOT_DOMAIN == 0x3D60Bu &&
+                          SERVICE_HIPC_OBJECT_NOT_FOUND == 0x3D80Bu;
+    ServiceDomainConvert conv = { 0u, 0u, 1u, 0u, 0x53552d6e65ull };
+    const bool conv_ok = ServiceJudgeDomainConvert(&conv, said, sizeof(said)) &&
+                         strstr(said, "domain serves") == said;
+    conv.object_id = 0u;
+    const bool conv_zero_id = !ServiceJudgeDomainConvert(&conv, said, sizeof(said)) &&
+                              strstr(said, "zero object id") == said;
+    conv = (ServiceDomainConvert){ 0u, 0u, 1u, 0u, 0u };
+    const bool conv_empty = !ServiceJudgeDomainConvert(&conv, said, sizeof(said)) &&
+                            strstr(said, "empty language code") == said;
+    ServiceDomainCopy copy = { 0u, 0u, 1u, 0u, 0u, 0x20A0Au, 0u, true, 0x53552d6e65ull };
+    const bool copy_ok = ServiceJudgeDomainCopy(&copy, said, sizeof(said)) &&
+                         strstr(said, "copy outlived domain close") == said;
+    copy.after_rc = 0u;
+    const bool copy_still_alive = !ServiceJudgeDomainCopy(&copy, said, sizeof(said)) &&
+                                  strstr(said, "closed domain object still answered") == said;
+    copy = (ServiceDomainCopy){ 0u, 0u, 1u, 0u, 0u, 0x20A0Au, 0xF601u, true, 0u };
+    const bool copy_broken = !ServiceJudgeDomainCopy(&copy, said, sizeof(said)) &&
+                             strstr(said, "copied session failed") == said;
+    const bool not_dom = ServiceJudgeCopyNotDomain(0u, SERVICE_HIPC_TARGET_NOT_DOMAIN, false, said,
+                                                   sizeof(said)) &&
+                         strstr(said, "TargetNotDomain") == said;
+    const bool not_dom_handed = !ServiceJudgeCopyNotDomain(0u, 0u, true, said, sizeof(said));
+    const bool missing = ServiceJudgeCopyMissingObject(0u, 0u, SERVICE_HIPC_OBJECT_NOT_FOUND, false,
+                                                       said, sizeof(said)) &&
+                         strstr(said, "DomainObjectNotFound") == said;
+    const bool missing_other = !ServiceJudgeCopyMissingObject(0u, 0u, 0u, true, said, sizeof(said));
+    CHECK_TRUE(SUITE, "service: ipc passes domain convert, copy, close and refusal rules",
+               CHECK_NONE,
+               sf_codes && conv_ok && conv_zero_id && conv_empty && copy_ok && copy_still_alive &&
+                   copy_broken && not_dom && not_dom_handed && missing && missing_other,
+               "codes %d, conv %d/%d/%d, copy %d/%d/%d, not_dom %d/%d, missing %d/%d", sf_codes,
+               conv_ok, conv_zero_id, conv_empty, copy_ok, copy_still_alive, copy_broken, not_dom,
+               not_dom_handed, missing, missing_other);
+
+    const bool bad_closed =
+        ServiceJudgeBadCmifHeader(0u, SERVICE_SESSION_CLOSED, 0u, said, sizeof(said)) &&
+        strstr(said, "refused with SessionClosed") == said;
+    const bool bad_invalid =
+        ServiceJudgeBadCmifHeader(0u, 0u, SERVICE_SF_INVALID_IN_HEADER, said, sizeof(said)) &&
+        strstr(said, "refused with InvalidCmifInHeader") == said;
+    const bool bad_accepted = !ServiceJudgeBadCmifHeader(0u, 0u, 0u, said, sizeof(said)) &&
+                              strstr(said, "accepted malformed header") == said;
+    const bool bad_other = !ServiceJudgeBadCmifHeader(0u, 0u, 0x1234u, said, sizeof(said));
+    CHECK_TRUE(SUITE,
+               "service: ipc refuses malformed CMIF in-headers as SessionClosed or "
+               "InvalidCmifInHeader",
+               CHECK_NONE, bad_closed && bad_invalid && bad_accepted && bad_other,
+               "closed %d, invalid %d, accepted %d, other %d", bad_closed, bad_invalid,
+               bad_accepted, bad_other);
 }
 
 static void CheckHid(void) {

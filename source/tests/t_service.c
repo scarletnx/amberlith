@@ -32,6 +32,11 @@ static void Report(ServiceCaseId id, CheckTier tier, bool passed, const char *de
     ReportCase(ServiceCaseSuite(id), ServiceCaseName(id), tier, passed, detail);
 }
 
+static void ReportFrom(ServiceCaseId id, CheckTier tier, ReportFrom from, bool passed,
+                       const char *detail) {
+    ReportCaseFrom(ServiceCaseSuite(id), ServiceCaseName(id), tier, from, passed, detail);
+}
+
 static void Skip(ServiceCaseId id, ReportReason reason, const char *fmt, ...)
     __attribute__((format(printf, 3, 4)));
 static void Skip(ServiceCaseId id, ReportReason reason, const char *fmt, ...) {
@@ -2785,6 +2790,36 @@ static uint32_t IpcOpenSet(Handle *h) {
     return smGetServiceOriginal(h, smEncodeName("set"));
 }
 
+/// Sends a raw Type 4 CMIF request with @p magic, @p version and @p cmd on @p h, returning the
+/// kernel result and (when svcSendSyncRequest succeeds) the reply's CmifOutHeader result word.
+static uint32_t IpcSendRawCmif(Handle h, uint32_t magic, uint32_t version, uint32_t cmd,
+                               uint32_t *reply_rc) {
+    u32 *const msg = (u32 *)armGetTls();
+    memset(msg, 0, 0x100u);
+    msg[0] = 4u; // CmifCommandType_Request
+    msg[1] = 8u; // 32 bytes of data words (8 pad + 16 CmifInHeader + 8 pad)
+    msg[4] = magic;
+    msg[5] = version;
+    msg[6] = cmd;
+    msg[7] = 0u;
+    const uint32_t svc_rc = svcSendSyncRequest(h);
+    *reply_rc = 0xFFFFFFFFu;
+    if (svc_rc == 0u) {
+        const uint32_t w1 = msg[1];
+        uint32_t off = 8u;
+        if ((w1 >> 31) != 0u) {
+            const uint32_t sh = msg[2];
+            const uint32_t has_pid = sh & 1u;
+            const uint32_t ncopy = (sh >> 1) & 0xFu;
+            const uint32_t nmove = (sh >> 5) & 0xFu;
+            off = 12u + (has_pid != 0u ? 8u : 0u) + 4u * (ncopy + nmove);
+        }
+        const uint32_t data_off = (off + 15u) & ~15u;
+        *reply_rc = msg[data_off / 4u + 2u];
+    }
+    return svc_rc;
+}
+
 /// What every service session answers whatever service it is, through the IpcController commands
 /// a game's IPC layer sends (sf's pointer buffer, clone) and the Close it ends a session with.
 static void RunIpc(void) {
@@ -2868,6 +2903,128 @@ static void RunIpc(void) {
         }
         const bool passed = ServiceJudgeBadName(rc, handed, detail, sizeof(detail));
         Report(BAD_NAMES[i].id, CHECK_EXACT, passed, detail);
+    }
+    if (Start(SERVICE_IPC_DOMAIN_CONVERT)) {
+        ServiceDomainConvert seen;
+        memset(&seen, 0, sizeof(seen));
+        Handle h;
+        seen.open_rc = IpcOpenSet(&h);
+        if (seen.open_rc == 0u) {
+            u32 obj_id = 0;
+            seen.convert_rc = cmifConvertCurrentObjectToDomain(h, &obj_id);
+            seen.object_id = obj_id;
+            if (seen.convert_rc == 0u && obj_id != 0u) {
+                Service s;
+                serviceCreate(&s, h);
+                s.object_id = obj_id;
+                u64 code = 0;
+                seen.ask_rc = serviceDispatchOut(&s, 0, code);
+                seen.code = code;
+                serviceClose(&s);
+            } else {
+                svcCloseHandle(h);
+            }
+        }
+        const bool passed = ServiceJudgeDomainConvert(&seen, detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_DOMAIN_CONVERT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+    }
+    if (Start(SERVICE_IPC_DOMAIN_COPY)) {
+        ServiceDomainCopy seen;
+        memset(&seen, 0, sizeof(seen));
+        Handle h;
+        seen.open_rc = IpcOpenSet(&h);
+        if (seen.open_rc == 0u) {
+            u32 obj_id = 0;
+            seen.convert_rc = cmifConvertCurrentObjectToDomain(h, &obj_id);
+            seen.object_id = obj_id;
+            Handle copy_h = 0;
+            if (seen.convert_rc == 0u && obj_id != 0u) {
+                seen.copy_rc = cmifCopyFromCurrentDomain(h, obj_id, &copy_h);
+                seen.copy_handle = seen.copy_rc == 0u && copy_h != 0u;
+                cmifMakeCloseRequest(armGetTls(), obj_id);
+                seen.close_rc = svcSendSyncRequest(h);
+                Service dom;
+                serviceCreate(&dom, h);
+                dom.object_id = obj_id;
+                u64 code = 0;
+                seen.after_rc = serviceDispatchOut(&dom, 0, code);
+                if (seen.copy_handle) {
+                    Service copied;
+                    serviceCreate(&copied, copy_h);
+                    code = 0;
+                    seen.copy_ask_rc = serviceDispatchOut(&copied, 0, code);
+                    seen.copy_code = code;
+                    serviceClose(&copied);
+                }
+            }
+            svcCloseHandle(h);
+        }
+        const bool passed = ServiceJudgeDomainCopy(&seen, detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_DOMAIN_COPY, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+    }
+    if (Start(SERVICE_IPC_DOMAIN_NOT_DOMAIN)) {
+        Handle h;
+        const uint32_t open_rc = IpcOpenSet(&h);
+        uint32_t copy_rc = 0xFFFFFFFFu;
+        bool handed = false;
+        if (open_rc == 0u) {
+            Handle out_h = 0;
+            copy_rc = cmifCopyFromCurrentDomain(h, 1u, &out_h);
+            handed = copy_rc == 0u && out_h != 0u;
+            if (handed) {
+                svcCloseHandle(out_h);
+            }
+            svcCloseHandle(h);
+        }
+        const bool passed =
+            ServiceJudgeCopyNotDomain(open_rc, copy_rc, handed, detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_DOMAIN_NOT_DOMAIN, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+    }
+    if (Start(SERVICE_IPC_DOMAIN_BAD_OBJECT)) {
+        Handle h;
+        const uint32_t open_rc = IpcOpenSet(&h);
+        uint32_t convert_rc = 0xFFFFFFFFu, copy_rc = 0xFFFFFFFFu;
+        bool handed = false;
+        if (open_rc == 0u) {
+            u32 obj_id = 0;
+            convert_rc = cmifConvertCurrentObjectToDomain(h, &obj_id);
+            if (convert_rc == 0u) {
+                Handle out_h = 0;
+                copy_rc = cmifCopyFromCurrentDomain(h, obj_id + 4u, &out_h);
+                handed = copy_rc == 0u && out_h != 0u;
+                if (handed) {
+                    svcCloseHandle(out_h);
+                }
+            }
+            svcCloseHandle(h);
+        }
+        const bool passed = ServiceJudgeCopyMissingObject(open_rc, convert_rc, copy_rc, handed,
+                                                          detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_DOMAIN_BAD_OBJECT, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+    }
+    if (Start(SERVICE_IPC_BAD_MAGIC)) {
+        Handle h;
+        const uint32_t open_rc = IpcOpenSet(&h);
+        uint32_t svc_rc = 0xFFFFFFFFu, reply_rc = 0xFFFFFFFFu;
+        if (open_rc == 0u) {
+            svc_rc = IpcSendRawCmif(h, 0x12345678u, 0u, 0u, &reply_rc);
+            svcCloseHandle(h);
+        }
+        const bool passed =
+            ServiceJudgeBadCmifHeader(open_rc, svc_rc, reply_rc, detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_BAD_MAGIC, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
+    }
+    if (Start(SERVICE_IPC_BAD_VERSION)) {
+        Handle h;
+        const uint32_t open_rc = IpcOpenSet(&h);
+        uint32_t svc_rc = 0xFFFFFFFFu, reply_rc = 0xFFFFFFFFu;
+        if (open_rc == 0u) {
+            svc_rc = IpcSendRawCmif(h, 0x49434653u, 2u, 0u, &reply_rc);
+            svcCloseHandle(h);
+        }
+        const bool passed =
+            ServiceJudgeBadCmifHeader(open_rc, svc_rc, reply_rc, detail, sizeof(detail));
+        ReportFrom(SERVICE_IPC_BAD_VERSION, CHECK_EXACT, REPORT_FROM_SPEC, passed, detail);
     }
 }
 

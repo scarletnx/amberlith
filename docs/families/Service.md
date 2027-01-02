@@ -709,6 +709,12 @@ smGetServiceOriginal, outside of libnx's own session to it.
 | a Close is answered SessionClosed, and so is the next request | a Close (cmifMakeCloseRequest) with svcSendSyncRequest, then GetLanguageCode on the handle | 0xF601 for both | exact |
 | sm refuses an empty service name as InvalidServiceName | GetServiceHandle (smGetServiceOriginal) of eight NULs | 0xC15 and no session | exact |
 | sm refuses a name with a byte past its first NUL as InvalidServiceName | GetServiceHandle of `s e \0 t` | 0xC15 and no session | exact |
+| converting a session of set to a domain serves GetLanguageCode on its object | ConvertCurrentObjectToDomain (control 0), then GetLanguageCode (0) on the returned object id | all succeed, object id and language code non-zero | exact |
+| CopyFromCurrentDomain gives a plain session that serves after the domain object closes | ConvertCurrentObjectToDomain, CopyFromCurrentDomain (control 1), domain Close, GetLanguageCode on both | closed domain object fails, copied plain session succeeds with a non-zero language code | exact |
+| CopyFromCurrentDomain on a plain session is refused as TargetNotDomain | CopyFromCurrentDomain (control 1) before converting to a domain | 0x3D60B and no handle | exact |
+| CopyFromCurrentDomain of an absent object id is refused as DomainObjectNotFound | ConvertCurrentObjectToDomain, CopyFromCurrentDomain of `object_id + 4` | 0x3D80B and no handle | exact |
+| a CMIF request without the SFCI magic is refused | raw Type 4 request with magic `0x12345678` | SessionClosed (0xF601) or InvalidCmifInHeader (0x1A60A) | exact |
+| a CMIF request with header version 2 is refused | raw Type 4 request with `"SFCI"` and version 2 | SessionClosed (0xF601) or InvalidCmifInHeader (0x1A60A) | exact |
 
 The last two hold sm to the name rule of the sm the consoles Amberlith runs on carry (Atmosphere's,
 `ValidateServiceName`): one to eight bytes, NUL padded, nothing past the first NUL; ScarletNX's sm
