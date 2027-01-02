@@ -780,6 +780,15 @@ void RunReferenceNvdecVic(void);
 /// emummc (GPT/CRC-16/FAT12/FAT32/alignment), dos (VBE/MZ/PSP/FAT8.3/freestanding), and input
 /// (gameport/deadzone/set-1 HID/buttons): part of the reference suite.
 void RunReferencePresentMisc(void);
+/// Wave-3 console hardware and HLE reference judges (source/wave3consoleref.c): Dreamcast, NES,
+/// GB/GBC, SMS/SG-1000, 3DO, CD-i, PC-FX, Virtual Boy, Neo Geo, PC Engine, Lynx, WonderSwan,
+/// and Pippin: part of the reference suite.
+void RunReferenceWave3Consoles(void);
+
+/// Wave-3 retro computer, Atari family, PC/Q35 and arcade board reference judges
+/// (source/wave3retroref.c): Atari 2600/800/5200/7800/Jaguar, C64, Amiga, PC/Q35 and arcade
+/// boards: part of the reference suite.
+void RunReferenceWave3Retro(void);
 
 #ifdef __cplusplus
 }

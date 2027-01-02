@@ -2647,4 +2647,6 @@ void RunReference(void) {
     RunReferenceStorageNet();
     RunReferenceNvdecVic();
     RunReferencePresentMisc();
+    RunReferenceWave3Consoles();
+    RunReferenceWave3Retro();
 }
