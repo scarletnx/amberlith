@@ -2639,4 +2639,5 @@ void RunReference(void) {
     RunReferenceGbaBios();
     RunReferenceMdBus();
     RunReferenceOunceInfo();
+    RunReferenceIsa();
 }

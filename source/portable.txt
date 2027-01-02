@@ -125,6 +125,7 @@ source/saturnscudspref.c
 source/gbabiosref.c
 source/mdbusref.c
 source/ounceinforef.c
+source/isaref.c
 source/tests/t_selfcheck.c
 source/tests/t_support.c
 source/tests/t_screens.c
@@ -215,5 +216,6 @@ source/tests/t_saturnscudspref.c
 source/tests/t_gbabiosref.c
 source/tests/t_mdbusref.c
 source/tests/t_ounceinforef.c
+source/tests/t_isaref.c
 source/tests/t_libc.c
 source/tests/t_clocks.c

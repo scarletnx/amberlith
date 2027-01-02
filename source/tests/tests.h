@@ -749,6 +749,10 @@ void RunReferenceMdBus(void);
 
 /// The Switch 2 (ounce) 31.25 MHz counter and Horizon GetInfo layout judge (source/ounceinforef.c).
 void RunReferenceOunceInfo(void);
+/// Portable CPU ISA, SIMD, floating-point, atomic, and edge-case reference models and judges
+/// across AArch64, x86-64, ARM32, PowerPC, MIPS/R5900, SH-4, and Motorola 68000 (source/isaref.c):
+/// part of the reference suite.
+void RunReferenceIsa(void);
 
 #ifdef __cplusplus
 }
