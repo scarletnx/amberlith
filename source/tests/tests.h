@@ -655,6 +655,14 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// Non-Horizon OS/HLE kernel judges (Cafe OS, Orbis, Vita SceKernel, Xbox/X360/XOne, and
+/// Win32/Android): part of the reference suite.
+void RunReferenceCafeOs(void);
+void RunReferenceOrbis(void);
+void RunReferenceVitaKern(void);
+void RunReferenceXboxKern(void);
+void RunReferenceOsHost(void);
+
 #ifdef __cplusplus
 }
 #endif
