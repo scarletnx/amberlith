@@ -655,6 +655,45 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// The Wii U Espresso tri-core, memory mirror and Latte HW_VERSION judge (source/wiiuref.c).
+void RunReferenceWiiU(void);
+
+/// The GameCube Flipper GX CP FIFO register and PI INT_CP judge (source/gccpfiforef.c).
+void RunReferenceGcCpFifo(void);
+
+/// The Wii Hollywood HW_RESETS and Starlet/Broadway IPC doorbell judge (source/wiiipcref.c).
+void RunReferenceWiiIpc(void);
+
+/// The PSP sceGe_user eDRAM, alignment, sync and error judge (source/pspgehleref.c).
+void RunReferencePspGeHle(void);
+
+/// The PS4 Orbis libkernel POSIX/cpuset/time-counter judge (source/ps4kernelref.c).
+void RunReferencePs4Kernel(void);
+
+/// The PS5 Prospero raw SYSCALL carry-flag ABI judge (source/ps5mleref.c).
+void RunReferencePs5Mle(void);
+
+/// The original Xbox XBEH, TLS, LockCount and NV2A DMA judge (source/xboxkrnlref.c).
+void RunReferenceXboxKrnl(void);
+
+/// The Xbox 360 Xenon KPCR, 512 MiB translate and XEX2 policy judge (source/x360krnlref.c).
+void RunReferenceX360Krnl(void);
+
+/// The N64 RDRAM lane, SP DMEM latch, MI_MASK and DP IRQ judge (source/n64busref.c).
+void RunReferenceN64Bus(void);
+
+/// The Saturn SCU DSP port, Q16.16 MAC and ENDI IRQ judge (source/saturnscudspref.c).
+void RunReferenceSaturnScuDsp(void);
+
+/// The GBA HLE BIOS immediate SWI judge (source/gbabiosref.c).
+void RunReferenceGbaBios(void);
+
+/// The Mega Drive bus mirror, Z80 BUSREQ, SRAM WP, 6-button pad and YM2612 judge (source/mdbusref.c).
+void RunReferenceMdBus(void);
+
+/// The Switch 2 (ounce) 31.25 MHz counter and Horizon GetInfo layout judge (source/ounceinforef.c).
+void RunReferenceOunceInfo(void);
+
 #ifdef __cplusplus
 }
 #endif

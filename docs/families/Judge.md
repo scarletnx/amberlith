@@ -8,8 +8,8 @@ family reports can be believed without them.
 |---|--:|--:|--:|--:|--:|--:|
 | selfcheck | 16 | 16 | 16 | 16 | 16 | 16 |
 | support | 272 | 244 | 237 | 271 | 39 | 252 |
-| reference | 649 | 573 | 547 | 649 | 14 | 592 |
-| **All** | **937** | **833** | **800** | **936** | **69** | **860** |
+| reference | 675 | 573 | 547 | 675 | 14 | 592 |
+| **All** | **963** | **833** | **800** | **962** | **69** | **860** |
 <!-- /counts -->
 
 - **selfcheck**, no hardware involved. That two neighbouring floats measure one unit
@@ -348,4 +348,30 @@ family reports can be believed without them.
   - six on the lod suite's rules, `source/lodref.c`: whole lambdas from its gradients, one along y
     scaled by the width landing a level up, nearest mip filtering's edges, its coordinate's margin
     on every level, an offset counted in a level's own texels against one in level nought's, and
-    its blended value exact in a float (see [the graphics family](Graphics.md#lod)).
+    its blended value exact in a float (see [the graphics family](Graphics.md#lod));
+  - two on the Wii U Espresso/Latte judge, `source/wiiuref.c`: tri-core PIR/UPIR, Core 1 HID2,
+    MEM1/MEM0/Locked-Cache mirrors and Latte HW_VERSION;
+  - two on the GameCube CP FIFO judge, `source/gccpfiforef.c`: lo/hi register reconstruction,
+    read-only CP_SR, CP_CR overflow/underflow IRQ masking and selective CP_CLEAR;
+  - two on the Wii Hollywood IPC judge, `source/wiiipcref.c`: HW_RESETS lifecycle, IOS 3-word
+    reply header, HW_PPCIRQFLAG re-assertion and PI_INTSR INT_ACR hold/ack;
+  - two on the PSP sceGe_user judge, `source/pspgehleref.c`: eDRAM geometry, address translation
+    width, list alignment, stall/done/paused sync states and SCE error codes;
+  - two on the PS4 libkernel judge, `source/ps4kernelref.c`: fcntl EBADF errno ABI,
+    cpuset_getaffinity mask and size/pid refusals, and monotonic process time counter;
+  - two on the PS5 Prospero MLE judge, `source/ps5mleref.c`: 16 KiB physical page size, ppoll
+    carry-flag ABI, cap_fcntls_get and NUMA affinity validation;
+  - two on the original Xbox kernel judge, `source/xboxkrnlref.c`: XBEH magic, TLS layout below
+    stack base, critical section LockCount balance, kernel contiguous range and NV2A DMA advance;
+  - two on the Xbox 360 Xenon judge, `source/x360krnlref.c`: 6-thread KPCR stride, 512 MiB
+    physical address translation, kernel version/CPU exports and XEX2 encryption/LZX refusal;
+  - two on the N64 bus/MI judge, `source/n64busref.c`: big-endian RDRAM lanes, SP DMEM whole-word
+    SB latch and 8 KiB mirror, MI_VERSION/MI_MASK bit-pairs, DP IRQ ack and Z64 ROM magic;
+  - two on the Saturn SCU DSP judge, `source/saturnscudspref.c`: PDA/PDD bank wrap, write-only
+    readback, busy PDD, EP/PR EX transitions, Q16.16 dot-product ALH and ENDI PPAF.E/IRQ;
+  - two on the GBA BIOS judge, `source/gbabiosref.c`: Div, Sqrt, ArcTan2, GetBiosChecksum,
+    BitUnPack, Diff8bitUnFilterWram, CpuFastSet fill rounding and MidiKey2Freq;
+  - two on the Mega Drive bus/I/O judge, `source/mdbusref.c`: 68k RAM mirror, Z80 BUSREQ and word
+    duplication, TMSS, SRAM write-protect, 6-button pad TH phases and YM2612 Timer A overflow;
+  - two on the Switch 2 (ounce) info judge, `source/ounceinforef.c`: 31.25 MHz CNTFRQ_EL0,
+    monotonic system counter, 128 GiB alias, 12 GiB heap, 2 GiB stack and 9152 MiB pool accounting.

@@ -946,6 +946,32 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	wiiu: Espresso/Latte judge accepts tri-core PIR, mirrors and HW_VERSION	judge	none	-	host
+reference	wiiu: Espresso/Latte judge refuses bad PIR, HID2, mirrors or HW_VERSION	judge	none	-	host
+reference	gccpfifo: CP FIFO judge accepts lo/hi registers, RO CP_SR and INT_CP masking	judge	none	-	host
+reference	gccpfifo: CP FIFO judge refuses bad base, writable CP_SR or broken IRQ/clear	judge	none	-	host
+reference	wiiipc: Hollywood IPC judge accepts HW_RESETS, IOS reply and INT_ACR hold/ack	judge	none	-	host
+reference	wiiipc: Hollywood IPC judge refuses bad reset, reply, premature drop or stuck IRQ	judge	none	-	host
+reference	pspgehle: sceGe_user judge accepts eDRAM geometry, stall/done/paused sync and errors	judge	none	-	host
+reference	pspgehle: sceGe_user judge refuses bad eDRAM, alignment, sync or queue errors	judge	none	-	host
+reference	ps4kernel: Orbis libkernel judge accepts fcntl EBADF, cpuset and time counter	judge	none	-	host
+reference	ps4kernel: Orbis libkernel judge refuses bad errno, empty cpuset or flat clock	judge	none	-	host
+reference	ps5mle: Prospero syscall judge accepts 16 KiB page, ppoll CF ABI and NUMA checks	judge	none	-	host
+reference	ps5mle: Prospero syscall judge refuses 4 KiB page, missing CF, bad cap or zero NUMA	judge	none	-	host
+reference	xboxkrnl: Xbox kernel judge accepts XBEH, TLS layout, LockCount and NV2A DMA	judge	none	-	host
+reference	xboxkrnl: Xbox kernel judge refuses bad XBEH, TLS, LockCount, contig or NV2A DMA	judge	none	-	host
+reference	x360krnl: Xenon kernel judge accepts 6-thread KPCR, 512 MiB xlate and XEX2 checks	judge	none	-	host
+reference	x360krnl: Xenon kernel judge refuses bad KPCR, xlate, CPU count or XEX2 policy	judge	none	-	host
+reference	n64bus: N64 bus/MI judge accepts lane writes, DMEM latch, MI_MASK and DP ack	judge	none	-	host
+reference	n64bus: N64 bus/MI judge refuses unlatched DMEM, bad MI_VERSION/MASK, stuck DP or swapped ROM	judge	none	-	host
+reference	saturnscudsp: SCU DSP judge accepts bank wrap, busy PDD, Q16.16 MAC and ENDI IRQ	judge	none	-	host
+reference	saturnscudsp: SCU DSP judge refuses readable WO ports, unblocked PDD, bad MAC or stuck PPAF.E	judge	none	-	host
+reference	gbabios: GBA BIOS judge accepts Div, Sqrt, ArcTan2, checksum, BitUnPack and MidiKey2Freq	judge	none	-	host
+reference	gbabios: GBA BIOS judge refuses wrong Div, checksum, BitUnPack, CpuFastSet or MidiKey2Freq	judge	none	-	host
+reference	mdbus: Mega Drive judge accepts RAM mirror, Z80 BUSREQ, SRAM WP, 6-btn pad and YM2612	judge	none	-	host
+reference	mdbus: Mega Drive judge refuses bad Z80 BUSREQ, SRAM WP bypass, pad phase or YM2612 timing	judge	none	-	host
+reference	ounceinfo: Switch 2 judge accepts 31.25 MHz counter, 128 GiB alias, 12 GiB heap and pool	judge	none	-	host
+reference	ounceinfo: Switch 2 judge refuses 19.2 MHz counter, flat tick, 64 GiB alias or bad pool	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro

@@ -2569,4 +2569,17 @@ void RunReference(void) {
     RunReferenceNdsBlend();
     RunReferenceAutotests();
     RunReferenceSpu();
+    RunReferenceWiiU();
+    RunReferenceGcCpFifo();
+    RunReferenceWiiIpc();
+    RunReferencePspGeHle();
+    RunReferencePs4Kernel();
+    RunReferencePs5Mle();
+    RunReferenceXboxKrnl();
+    RunReferenceX360Krnl();
+    RunReferenceN64Bus();
+    RunReferenceSaturnScuDsp();
+    RunReferenceGbaBios();
+    RunReferenceMdBus();
+    RunReferenceOunceInfo();
 }
