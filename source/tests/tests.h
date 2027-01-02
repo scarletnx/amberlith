@@ -655,6 +655,27 @@ void RunReferenceSpu(void);
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
 void RunReferencePace(void);
 
+/// Portable cryptographic and checksum reference checks (source/cryptoref.c): SHA-256, AES-128-CTR,
+/// AES-128-XTS, AES-128/256-GCM, parametric CRC-8/16/32 and XXH64: part of the reference suite.
+void RunReferenceCrypto(void);
+
+/// Portable compression reference checks (source/compref.c): Adler-32, zlib DEFLATE/inflate, LZ4,
+/// Yaz0, Zstandard and LZMA1: part of the reference suite.
+void RunReferenceComp(void);
+
+/// Portable audio and still-image codec reference checks (source/codecref.c): Opus packet framing,
+/// Vorbis IMDCT, Ogg page CRC/lacing, FLAC frame decode and BMP/PNM decoding: part of the reference
+/// suite.
+void RunReferenceCodec(void);
+
+/// Portable binary and text patcher reference checks (source/patchref.c): IPS, IPS32 and PCHTXT:
+/// part of the reference suite.
+void RunReferencePatch(void);
+
+/// Portable disc and archive reference checks (source/archiveref.c): XDVDFS, ISO 9660, ECMA-130
+/// Mode 1 P/Q ECC and CHD v3/v4/v5 headers: part of the reference suite.
+void RunReferenceArchive(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -261,14 +261,12 @@ support	a late copy is counted, with the longest wait rounded up	judge	none	-	nr
 support	a copy that never arrived is counted apart	judge	none	-	nro,ounce,host,ps2,ps3
 support	the note is cut to its buffer, never past it	judge	none	-	nro,ounce,host,ps2,ps3
 support	the running screen composed on a thread of its own leaves this thread's screens as they were, and they it	judge	none	-	host
-support	a backward seek drops a buffered line, and a report line never seeks back	judge	none	-	host
 support	a case that ends the program costs it alone: the next launch skips it and runs on	judge	none	-	host
 support	the word fatal changes nothing, said once a run over its launches	judge	none	-	host
 support	a case banned on the run's machine costs no launch: skipped as banned, its line said	judge	none	-	host
 support	unban runs a banned case, and a machine no line names changes nothing	judge	none	-	host
 support	skip= leaves its suite out of a run, each case a skip asked for, and says a name nothing came up for	judge	none	-	host
 support	a launch a runner stopped at its limit costs the case as a timeout, and the run after starts it again	judge	none	-	host
-support	baseline: a file that is there and cannot be read is said, not taken as none	judge	none	-	host
 support	a case that timed itself carries its time, counts, and rehearses mute	judge	none	-	host
 support	all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs	judge	none	-	nro,ounce,host,ps3
 support	a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing	judge	none	-	nro,ounce,host,ps3
@@ -946,6 +944,30 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	crypto: SHA-256 FIPS 180-4 vectors whole and chunked	judge	none	-	host
+reference	crypto: AES-128-CTR SP 800-38A F.5.1 encrypt and decrypt	judge	none	-	host
+reference	crypto: AES-128-XTS IEEE 1619 vector 2 little-endian tweak	judge	none	-	host
+reference	crypto: AES-128-XTS big-endian sector tweak sectors 5 and 6	judge	none	-	host
+reference	crypto: AES-128/256-GCM NIST SP 800-38D TC1..TC5 and TC14..TC16	judge	none	-	host
+reference	crypto: AES-GCM 1-bit tamper rejected and output zeroed	judge	none	-	host
+reference	crypto: CRC-8/16/32 check values, splits, empty, MODBUS and X-25 residual	judge	none	-	host
+reference	crypto: XXH64 of 0, 3 and 100 bytes	judge	none	-	host
+reference	comp: Adler-32 RFC 1950 vectors, split and 5553-byte 0xFF boundary	judge	none	-	host
+reference	comp: zlib DEFLATE/inflate round-trips (0B, 1B, mod-7, 20000B distance)	judge	none	-	host
+reference	comp: zlib short-room guard preservation and bad Adler-32 refusal	judge	none	-	host
+reference	comp: LZ4 block and Yaz0 overlapping matches and refusals	judge	none	-	host
+reference	comp: Zstandard frames (raw, predefined, RLE, repeat, skippable) match SHA-256	judge	none	-	host
+reference	comp: Zstandard refusals (bad log, OOB match, checksum, dict, truncated)	judge	none	-	host
+reference	comp: LZMA1 standalone and raw decode against xz vector and bad-header refusal	judge	none	-	host
+reference	codec: Opus 32 TOC configs, RFC 6716/8251 framing, self-delimited and R1..R7	judge	none	-	host
+reference	codec: Vorbis IMDCT symmetry and Ogg page CRC-32/lacing validation	judge	none	-	host
+reference	codec: FLAC stereo 588-sample frame (BE/LE CRC-32) and CRC-16 refusal	judge	none	-	host
+reference	codec: BMP-24 and PNM (P6/P3) RGBA8888 decode, stride guards and refusals	judge	none	-	host
+reference	patch: IPS and IPS32 standard, RLE, header-skip straddle and OOB atomicity	judge	none	-	host
+reference	patch: PCHTXT build ID, flags, endianness, strings, @stop and OOB atomicity	judge	none	-	host
+reference	archive: XDVDFS tree lookup, separators, cross-sector read and refusals	judge	none	-	host
+reference	archive: ISO 9660 PVD, version-suffix stripping, subdir read and refusals	judge	none	-	host
+reference	archive: ECMA-130 Mode 1 P/Q ECC parity and CHD v5 header validation	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
