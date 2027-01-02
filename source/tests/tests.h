@@ -604,6 +604,14 @@ void RunReferenceCpuFp(void);
 /// the ties, against answers worked out by hand: part of the reference suite.
 void RunReferenceLibc(void);
 
+/// The memory-ordering litmus judges (source/litmusref.c) against histograms worked out by hand
+/// from the memory model's forbidden outcome masks: part of the reference suite.
+void RunReferenceLitmus(void);
+
+/// The POSIX system judges (source/posixref.c) against observations worked out by hand from
+/// POSIX.1-2008: part of the reference suite.
+void RunReferencePosix(void);
+
 /// The clocks family's judges (source/clocksref.c) against reads, stretches, sleeps and dates
 /// worked out by hand, a machine's right answers and the timer defects the family is there for:
 /// part of the reference suite.
