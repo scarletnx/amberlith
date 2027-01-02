@@ -663,6 +663,10 @@ void RunReferenceSpu(void);
 /// PowerPC AltiVec/VMX, SPU ALU, x86-64 AVX/FMA, ARMv7/Thumb-2, Z80, 6502/65C02/65C816,
 /// MC6809, and SM53/SM86, GCN, RDNA, R700, PICA200, RSX, and GX shader/FIFO rules.
 void RunReferenceIsaWave2(void);
+/// The PS3 LV2 kernel specification reference and judges (source/lv2ref.c): error codes, syscall
+/// ABI, synchronization primitives, the 96-row mmapper page-fault notification table, SPU group
+/// lifecycle and chain/ring exit statuses, and PPU thread/TLS/timebase rules.
+void RunReferenceLv2(void);
 
 /// The pace family's arithmetic: its samples' summary, its line's number and sentence, and what
 /// its loops and its memory walk leave, held to tools/pace-expect.py: part of the reference suite.
