@@ -946,6 +946,27 @@ reference	nds3d: the texture blending modes and the fog are GBATEK's	judge	none	
 reference	nds3d: no judged dot depends on a rounding GBATEK leaves open, and the dots left out are those near edges	judge	none	-	host
 reference	nds3d: machines with one rule wrong show another screen	judge	none	-	host
 reference	nds3d: the judge refuses a frame kept too long, a lost alpha bit and an edge missing or too many	judge	none	-	host
+reference	isawave2: rv64 encoding, decoding, and round-trip against independent words	judge	none	-	host
+reference	isawave2: rv64 integer, shift, memory, branch, and x0 semantics	judge	none	-	host
+reference	isawave2: ppc altivec integer saturation, permute, pack, and merge	judge	none	-	host
+reference	isawave2: ppc altivec float lanes, rounding, and non-Java denormal flush	judge	none	-	host
+reference	isawave2: spu integer lanes, shufb, quadword rotates, and carry-generate	judge	none	-	host
+reference	isawave2: x86-64 avx integer lanes, cross-lane permutes, and upper-half zeroing	judge	none	-	host
+reference	isawave2: x86-64 avx/fma scalar rounding, embedded sae, and mxcsr flags	judge	none	-	host
+reference	isawave2: armv7 and thumb-2 decode, literal loads, vfpv3, and v7 feature gates	judge	none	-	host
+reference	isawave2: z80 alu, daa, ix/dd-cb indexed bit ops, ldir, and wz tracking	judge	none	-	host
+reference	isawave2: 6502 decimal quirks, indirect jmp wrap, undocumented ops, and 65c02	judge	none	-	host
+reference	isawave2: 65c816 native 16-bit mode, bcd, xba, long calls, and block move	judge	none	-	host
+reference	isawave2: mc6809 alu, daa, mul, sex, tfr/exg, indexed modes, and stacks	judge	none	-	host
+reference	isawave2: sm53 control-flow encoding, scheduling words, and ipa rules	judge	none	-	host
+reference	isawave2: sm86 128-bit opcode decode and predicated warp execution	judge	none	-	host
+reference	isawave2: gcn scalar and vector bit-ops and transcendentals	judge	none	-	host
+reference	isawave2: rdna instruction length, literal, dpp, sdwa, vop3, and nsa decode	judge	none	-	host
+reference	isawave2: r700 format bitfields, cf/alu/tex/vtx decode, and reserved slots	judge	none	-	host
+reference	isawave2: pica200 decoder, f24/f20/f16 floats, and vector alu semantics	judge	none	-	host
+reference	isawave2: rsx fragment shader halfword fetch, register aliasing, and control flow	judge	none	-	host
+reference	isawave2: rsx vertex shader dual-slot decode, condition loop, and addr stack	judge	none	-	host
+reference	isawave2: gx fifo bp mask, tev constant bit-23, flush, and token signals	judge	none	-	host
 cpu	clz counts each of sixteen 8-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of eight 16-bit lanes	cpu	exact	spec	nro
 cpu	clz counts each of four 32-bit lanes	cpu	exact	spec	nro
